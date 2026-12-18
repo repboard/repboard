@@ -85,11 +85,11 @@ test('the shared files match the hashes every Trace app pins', () => {
     '49e882c0ccb444ff5bd062deb1b818cfab9d4ddae62e8f3249ecf53349e271ed', 'src/components/ui/CookieWarning.svelte');
 });
 
-// INSECURE_COOKIES is explained in the same words in every Trace app's
-// README, DEPLOY.md and .env.example, and a value set in .env reaches the app.
-test('the docs explain INSECURE_COOKIES the same way as the other Trace apps', () => {
+// INSECURE_COOKIES is explained in DEPLOY.md and .env.example in upstream's words
+// (RepBoard's README is its own), and a value set in .env reaches the app.
+test('the docs explain INSECURE_COOKIES the same way as upstream (DEPLOY.md holds the configuration reference)', () => {
   const cell = 'Set `1` to send the sign-in cookie over plain HTTP too. The cookie is HTTPS-only by default, so at a plain `http://` address other than `localhost` (a LAN IP, an Unraid WebUI link) the browser drops it and signing in loops back to the sign-in page; the sign-in and setup screens say so. Use `1` only on a trusted LAN, and leave it `0` behind HTTPS. See [Plain-HTTP LAN](https://traceapps.github.io/docs/getting-started/lan-http/).';
-  for (const f of ['../README.md', '../DEPLOY.md']) assert.ok(read(f).includes(cell), `${f} describes INSECURE_COOKIES the shared way`);
+  for (const f of ['../DEPLOY.md']) assert.ok(read(f).includes(cell), `${f} describes INSECURE_COOKIES the shared way`);
   const env = read('../.env.example');
   assert.match(env, /# Optional: Sign in over plain HTTP \(no TLS in front\)\n(# .*\n)+# INSECURE_COOKIES=1\n/);
   assert.match(env, /leave it unset \(0\) behind HTTPS/);
