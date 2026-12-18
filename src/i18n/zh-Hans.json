@@ -135,9 +135,9 @@
     "or": "或",
     "cookie_warning": {
       "http_title": "在此地址上无法登录",
-      "http_body": "这个页面使用纯 HTTP，但服务器仅通过 HTTPS 发送登录 cookie，因此你的浏览器会丢弃它，登录后又会跳回登录页面。请通过 HTTPS 打开 LiftTrace，或者在可信的家庭网络中，在服务器上设置 INSECURE_COOKIES=1 并重启服务器。",
+      "http_body": "这个页面使用纯 HTTP，但服务器仅通过 HTTPS 发送登录 cookie，因此你的浏览器会丢弃它，登录后又会跳回登录页面。请通过 HTTPS 打开 RepBoard，或者在可信的家庭网络中，在服务器上设置 INSECURE_COOKIES=1 并重启服务器。",
       "dropped_title": "你的浏览器未能保持登录状态",
-      "dropped_body": "你的密码正确，但浏览器未保留登录 cookie。请检查是否允许此站点使用 cookie，如果 LiftTrace 位于反向代理之后，请确保代理传递 cookie。",
+      "dropped_body": "你的密码正确，但浏览器未保留登录 cookie。请检查是否允许此站点使用 cookie，如果 RepBoard 位于反向代理之后，请确保代理传递 cookie。",
       "fix_link": "如何修复"
     },
     "recovery": {
@@ -155,7 +155,7 @@
     "no_saved": "没有保存的登录信息。请先使用一次密码登录。",
     "saved_expired": "你保存的登录信息已过期。请使用密码登录。",
     "biometric_failed": "生物识别登录失败。请改用密码。",
-    "app_name": "LiftTrace",
+    "app_name": "RepBoard",
     "biometric_signin": "使用生物识别登录"
   },
   "forgot_password": {
@@ -190,7 +190,7 @@
     "verifying": "正在验证邀请…",
     "invalid_link": "此邀请链接无效或已过期。请向管理员索取新的链接。",
     "success": "账户已创建！正在重定向…",
-    "intro": "你已被邀请加入 LiftTrace。请选择用户名和密码以开始使用。",
+    "intro": "你已被邀请加入 RepBoard。请选择用户名和密码以开始使用。",
     "intro_with_email": "你以 <strong>{email}</strong> 的身份被邀请。请选择用户名和密码以开始使用。",
     "username_label": "用户名 *",
     "username_placeholder": "选择用户名",
@@ -317,7 +317,7 @@
       "continue": "继续"
     },
     "welcome": {
-      "title": "欢迎使用 LiftTrace",
+      "title": "欢迎使用 RepBoard",
       "desc": "记录每一次动作。你的个人举重伴侣 — 私密、自托管，专为认真训练者打造。"
     },
     "name": {
@@ -327,7 +327,7 @@
     },
     "profile": {
       "title": "关于你",
-      "desc": "一些详细信息，以便 LiftTrace 估算消耗的卡路里并定制 AI 助手。全部可选。",
+      "desc": "一些详细信息，以便 RepBoard 估算消耗的卡路里并定制 AI 助手。全部可选。",
       "dob": "出生日期",
       "height": "身高",
       "weight": "当前体重",
@@ -336,8 +336,8 @@
     "users": {
       "create_admin_title": "创建管理员账户",
       "multi_user_title": "多用户支持（可选）",
-      "create_admin_desc": "你的 LiftTrace 实例需要一个管理员账户。这是第一个用户，将拥有对应用的完全控制权。",
-      "multi_user_desc": "LiftTrace 可以运行在单用户模式（默认）或多用户模式，支持独立登录和密码重置。你随时可以在设置中启用此功能。",
+      "create_admin_desc": "你的 RepBoard 实例需要一个管理员账户。这是第一个用户，将拥有对应用的完全控制权。",
+      "multi_user_desc": "RepBoard 可以运行在单用户模式（默认）或多用户模式，支持独立登录和密码重置。你随时可以在设置中启用此功能。",
       "enable_toggle": "启用用户账户",
       "username_placeholder": "用户名（必填）",
       "fullname_placeholder": "全名（可选）",
@@ -374,10 +374,10 @@
     },
     "updates": {
       "title": "检查更新",
-      "desc": "当有新版本 LiftTrace 发布时，你的服务器可以通知你。",
+      "desc": "当有新版本 RepBoard 发布时，你的服务器可以通知你。",
       "toggle": "自动检查更新",
       "toggle_sub": "这是你了解新功能、修复和安全更新的方式",
-      "note": "你的服务器每隔几小时向 GitHub 查询是否有更新的 LiftTrace 版本。不会发送任何关于你或你的数据的信息。你可以随时在设置 → 更新中更改此设置。"
+      "note": "你的服务器每隔几小时向 GitHub 查询是否有更新的 RepBoard 版本。不会发送任何关于你或你的数据的信息。你可以随时在设置 → 更新中更改此设置。"
     },
     "appearance": {
       "title": "外观",
@@ -619,21 +619,21 @@
     "set_time": "设置时间"
   },
   "settings_about": {
-    "app_name": "LiftTrace",
+    "app_name": "RepBoard",
     "open_source": "开源",
     "family_line_prefix": "属于 ",
-    "description": "记录每一次动作 — 个人举重追踪器。LiftTrace 是一个为隐私而构建的自托管训练追踪器。你的数据存放在你的服务器上，而非云端。功能包括训练日志、计划构建器、多源动作库、AI 教练、统计等。",
+    "description": "记录每一次动作 — 个人举重追踪器。RepBoard 是一个为隐私而构建的自托管训练追踪器。你的数据存放在你的服务器上，而非云端。功能包括训练日志、计划构建器、多源动作库、AI 教练、统计等。",
     "feature_self_hosted": "自托管 — 你的数据，你的服务器",
     "feature_pwa": "PWA — 可安装到任何设备",
     "feature_privacy": "无追踪、无广告、无第三方分析",
     "disclaimer_heading": "免责声明。",
-    "disclaimer_medical": "LiftTrace 不是医疗、健康或健身专业软件。它不提供医疗建议、诊断、治疗或个性化训练处方。动作库内容、Trace AI 教练、计划模板、休息计时器指导以及任何分析输出（容量、PR、频率、体重趋势）仅供参考和自我追踪之用。",
+    "disclaimer_medical": "RepBoard 不是医疗、健康或健身专业软件。它不提供医疗建议、诊断、治疗或个性化训练处方。动作库内容、Trace AI 教练、计划模板、休息计时器指导以及任何分析输出（容量、PR、频率、体重趋势）仅供参考和自我追踪之用。",
     "disclaimer_risk": "抗阻训练存在固有受伤风险。动作选择、负荷、技术和进阶可能与健康状况（心脏和心血管疾病、高血压、既往手术、疝气、关节或脊柱问题、骨质疏松、怀孕、结缔组织疾病、近期受伤或康复状态）产生交互作用，而本应用无法评估这些情况。在开始新的训练计划、伤愈复出或对日常训练做出重大改变之前，请咨询合格的医疗保健专业人员、认证力量教练或持证物理治疗师。",
     "disclaimer_ai": "Trace AI 的回答可能不正确或不完整；请将其视为起点，而非人类判断或专业建议的替代品。动作库数据来源于公共数据库（wger、Free Exercise DB，可选通过 RapidAPI 使用 ExerciseDB），可能包含不准确之处。使用风险自负。",
     "family_line_suffix": " 家族"
   },
   "settings_support": {
-    "lead": "LiftTrace 是免费的，并且永远如此。支持是可选的，且永远不会解锁任何功能。",
+    "lead": "RepBoard 是免费的，并且永远如此。支持是可选的，且永远不会解锁任何功能。",
     "kofi": "Ko-fi",
     "github_sponsors": "GitHub Sponsors",
     "other_ways": "其他帮助方式",
@@ -642,7 +642,7 @@
     "report_bug": "报告 Bug",
     "report_bug_desc": "一份清晰的报告能为所有遇到同样问题的人修复它。",
     "translate": "帮助翻译",
-    "translate_desc": "在 Weblate 上让 LiftTrace 支持你的语言。"
+    "translate_desc": "在 Weblate 上让 RepBoard 支持你的语言。"
   },
   "template_spec": {
     "auto": "自动",
@@ -796,7 +796,7 @@
     "access_token_hint_prefix": "在 NutriTrace 的设置 → 用户管理 → API 令牌中生成，需具有",
     "access_token_hint_suffix": "作用域。",
     "wearable_priority": "可穿戴设备优先",
-    "wearable_priority_hint": "如果你在举重时佩戴 Fitbit / Garmin / Health Connect，NutriTrace 会优先使用可穿戴设备的消耗卡路里总数，以避免重复计算。无论哪种方式，训练仍会显示在 NutriTrace 的训练历史中。可在 NutriTrace → 设置 → 健康 → “优先使用可穿戴设备数据而非 LiftTrace”中切换。"
+    "wearable_priority_hint": "如果你在举重时佩戴 Fitbit / Garmin / Health Connect，NutriTrace 会优先使用可穿戴设备的消耗卡路里总数，以避免重复计算。无论哪种方式，训练仍会显示在 NutriTrace 的训练历史中。可在 NutriTrace → 设置 → 健康 → “优先使用可穿戴设备数据而非 RepBoard”中切换。"
   },
   "settings_api_tokens": {
     "intro_before": "个人访问令牌允许外部 MCP 客户端（如 Claude Desktop、",
@@ -852,10 +852,10 @@
       "copied": "已复制到剪贴板",
       "copy_failed": "无法复制 — 请手动选择文本"
     },
-    "intro_middle": " 直接与此 LiftTrace 实例通信。令牌限定于特定的一组能力，并连接到"
+    "intro_middle": " 直接与此 RepBoard 实例通信。令牌限定于特定的一组能力，并连接到"
   },
   "settings_webhooks": {
-    "intro": "传出 Webhook 会在 LiftTrace 中发生事件时立即通知另一个服务：训练完成、创下个人纪录、计划周推进或记录身体数据。每个 Webhook 会向你提供的 URL 发送一个签名的 HTTP POST。",
+    "intro": "传出 Webhook 会在 RepBoard 中发生事件时立即通知另一个服务：训练完成、创下个人纪录、计划周推进或记录身体数据。每个 Webhook 会向你提供的 URL 发送一个签名的 HTTP POST。",
     "disabled_notice": "此服务器未启用 Webhook。仍可创建 Webhook，但在设置 WEBHOOKS_ENABLED=1 之前它不会触发。",
     "just_created": {
       "title": "Webhook 已创建：",
@@ -1027,7 +1027,7 @@
     "password": "密码",
     "password_ph": "SMTP 密码或应用密码",
     "from_address": "发件地址",
-    "from_address_ph": "LiftTrace <noreply@example.com>",
+    "from_address_ph": "RepBoard <noreply@example.com>",
     "send_test_email": "发送测试邮件",
     "cancel": "取消",
     "send": "发送"
@@ -1125,7 +1125,7 @@
       "local_cleared": "本地数据已清除",
       "cant_clear_local": "无法清除本地数据"
     },
-    "title": "LiftTrace",
+    "title": "RepBoard",
     "subtitle": "记录每一次动作",
     "use_locally": "本地使用",
     "connect_server": "连接到服务器",
@@ -1686,7 +1686,7 @@
       "user_mgmt_required": "需要用户管理",
       "user_mgmt_required_desc": "单点登录作用于用户账户，因此必须先启用用户管理。请在设置 → 用户管理中完成设置，然后返回此处。",
       "admin_only": "仅管理员",
-      "admin_only_desc": "只有管理员才能配置身份提供商。如果你需要此权限，请让此 LiftTrace 实例的管理员提升你的账户。"
+      "admin_only_desc": "只有管理员才能配置身份提供商。如果你需要此权限，请让此 RepBoard 实例的管理员提升你的账户。"
     },
     "providers": {
       "section_title": "OIDC 提供商（单点登录）",
@@ -1716,7 +1716,7 @@
       "client_secret_edit": "Client Secret（留空以保留现有值）",
       "redirect_uris": "重定向 URI *",
       "add_redirect": "+ 添加重定向 URI",
-      "redirect_note": "必须与你的 IdP 配置完全一致。路径为你的 LiftTrace 基础 URL 下的 /api/auth/oidc/callback/<provider-id>。",
+      "redirect_note": "必须与你的 IdP 配置完全一致。路径为你的 RepBoard 基础 URL 下的 /api/auth/oidc/callback/<provider-id>。",
       "remove_title": "移除",
       "scope": "作用域",
       "token_auth": "令牌端点认证方式",
@@ -1724,9 +1724,9 @@
       "token_auth_basic": "",
       "token_auth_none": "none（仅 PKCE 公共客户端）",
       "auto_link": "自动关联现有用户（已验证邮箱）",
-      "auto_link_desc": "当 IdP 返回 email_verified=true 且邮箱与现有 LiftTrace 用户匹配时，在首次 SSO 登录时静默关联。对于任何你信任其验证邮箱的 IdP，建议开启。",
+      "auto_link_desc": "当 IdP 返回 email_verified=true 且邮箱与现有 RepBoard 用户匹配时，在首次 SSO 登录时静默关联。对于任何你信任其验证邮箱的 IdP，建议开启。",
       "auto_register": "自动注册新用户",
-      "auto_register_desc": "允许任何拥有此 IdP 账户的人在首次登录时创建全新的 LiftTrace 账户。关闭 = 必须先由管理员邀请。对于共享 IdP（Google、工作 SSO），除非你确实想要全面开放注册，否则请保持关闭。",
+      "auto_register_desc": "允许任何拥有此 IdP 账户的人在首次登录时创建全新的 RepBoard 账户。关闭 = 必须先由管理员邀请。对于共享 IdP（Google、工作 SSO），除非你确实想要全面开放注册，否则请保持关闭。",
       "provider_active": "提供商已启用",
       "provider_active_desc": "未启用的提供商不会显示在登录页面上。",
       "admin_group_claim": "管理员组声明（可选）",

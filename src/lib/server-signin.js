@@ -14,7 +14,7 @@ import { get, writable } from 'svelte/store';
 import { _ } from 'svelte-i18n';
 import { twoStepChallenge } from './two-step.js';
 
-const WEB_PAGE = "Something other than LiftTrace answered with a web page: often a sign-in proxy (Authentik, Authelia, Cloudflare Access), or this isn't your server's address. Let the app reach /api on your server.";
+const WEB_PAGE = "Something other than RepBoard answered with a web page: often a sign-in proxy (Authentik, Authelia, Cloudflare Access), or this isn't your server's address. Let the app reach /api on your server.";
 const OPTIONS_FAILED = "Couldn't load this server's sign-in options. Retry, or sign in with your password if the server allows it.";
 
 /** A translated string, or the English one when i18n isn't loaded. */
@@ -114,7 +114,7 @@ export async function serverReady(url) {
 // the server's Access-Control-Allow-Origin (Cosmos Cloud's header hardening
 // does by default) lets sign-in through, then refuses every answer after
 // it: the app looked offline for good.
-const CORS = "Your server answered, but the app can't read its answers: usually a reverse proxy in front of it removed the headers the app needs (CORS). Let the proxy pass LiftTrace's Access-Control-Allow-Origin header, or allow https://app.lifttrace.local in its CORS settings.";
+const CORS = "Your server answered, but the app can't read its answers: usually a reverse proxy in front of it removed the headers the app needs (CORS). Let the proxy pass RepBoard's Access-Control-Allow-Origin header, or allow https://app.lifttrace.local in its CORS settings.";
 
 /** The error for a server the app's pages can't read. */
 export function corsError() {

@@ -26,7 +26,7 @@ globalThis.localStorage = {
 };
 
 const signin = await import('../src/lib/server-signin.js');
-const WEB_PAGE = /^Something other than LiftTrace answered with a web page: often a sign-in proxy \(Authentik, Authelia, Cloudflare Access\), or this isn't your server's address\. Let the app reach \/api on your server\.$/;
+const WEB_PAGE = /^Something other than RepBoard answered with a web page: often a sign-in proxy \(Authentik, Authelia, Cloudflare Access\), or this isn't your server's address\. Let the app reach \/api on your server\.$/;
 const PROXY_PAGE = '<!doctype html><html><head><title>Sign in</title></head><body>Authentik</body></html>';
 const GATEWAY_PAGE = '<html><body><h1>502 Bad Gateway</h1></body></html>';
 const isWebPage = (e) => e.webPage === true && WEB_PAGE.test(e.message);
@@ -170,7 +170,7 @@ test('a Settings sign-in takes only the code it asked for, never a token another
   assert.deepEqual(act({ code: 'c1', connecting: null, challengeSent: true, local: true }), { do: 'expired' });
   assert.deepEqual(act({}), { do: 'none' });
   const en = JSON.parse(read('../src/i18n/en.json')).server_signin;
-  assert.match(en.token_refused, /older than LiftTrace 1\.4, update it, or connect with your password/);
+  assert.match(en.token_refused, /older than RepBoard 1\.4, update it, or connect with your password/);
   assert.match(en.sso_expired, /took too long\. Start again from Settings → Server Connection\./);
 });
 

@@ -149,8 +149,8 @@ export default defineConfig({
         ]
       },
       manifest: {
-        name: 'LiftTrace',
-        short_name: 'LiftTrace',
+        name: 'RepBoard',
+        short_name: 'RepBoard',
         description: 'Trace Every Rep — Personal Weightlifting Tracker',
         theme_color: '#0A0B0F',
         background_color: '#0A0B0F',

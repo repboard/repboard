@@ -114,7 +114,7 @@
     "no_saved": "No hay ningún inicio de sesión guardado. Usa tu contraseña una primera vez.",
     "saved_expired": "Tu inicio de sesión guardado ha caducado. Usa tu contraseña para entrar.",
     "biometric_failed": "El inicio de sesión biométrico ha fallado. Usa tu contraseña.",
-    "app_name": "LiftTrace",
+    "app_name": "RepBoard",
     "biometric_signin": "Iniciar sesión con biometría"
   },
   "forgot_password": {
@@ -149,7 +149,7 @@
     "verifying": "Verificando la invitación…",
     "invalid_link": "Este enlace de invitación no es válido o ha caducado. Pide uno nuevo a tu administrador.",
     "success": "¡Cuenta creada! Redirigiendo…",
-    "intro": "Te han invitado a LiftTrace. Elige un usuario y una contraseña para empezar.",
+    "intro": "Te han invitado a RepBoard. Elige un usuario y una contraseña para empezar.",
     "intro_with_email": "Te han invitado como <strong>{email}</strong>. Elige un usuario y una contraseña para empezar.",
     "username_label": "Usuario *",
     "username_placeholder": "Elige un usuario",
@@ -273,7 +273,7 @@
       "continue": "Seguir"
     },
     "welcome": {
-      "title": "Bienvenido a LiftTrace",
+      "title": "Bienvenido a RepBoard",
       "desc": "Registra cada repetición. Tu compañero personal de levantamiento de pesas: privado, autoalojado y hecho para quien se lo toma en serio."
     },
     "name": {
@@ -283,7 +283,7 @@
     },
     "profile": {
       "title": "Sobre ti",
-      "desc": "Unos pocos datos para que LiftTrace pueda estimar las calorías quemadas y ajustar el asistente de IA. Todo es opcional.",
+      "desc": "Unos pocos datos para que RepBoard pueda estimar las calorías quemadas y ajustar el asistente de IA. Todo es opcional.",
       "dob": "Fecha de nacimiento",
       "height": "Altura",
       "weight": "Peso actual",
@@ -292,8 +292,8 @@
     "users": {
       "create_admin_title": "Crear la cuenta de administrador",
       "multi_user_title": "Varios usuarios (opcional)",
-      "create_admin_desc": "Tu instancia de LiftTrace necesita una cuenta de administrador. Es el primer usuario y tendrá control total sobre la aplicación.",
-      "multi_user_desc": "LiftTrace puede funcionar en modo de un solo usuario (lo predeterminado) o con varios usuarios, con inicios de sesión separados y restablecimiento de contraseña. Siempre puedes activarlo más tarde en Ajustes.",
+      "create_admin_desc": "Tu instancia de RepBoard necesita una cuenta de administrador. Es el primer usuario y tendrá control total sobre la aplicación.",
+      "multi_user_desc": "RepBoard puede funcionar en modo de un solo usuario (lo predeterminado) o con varios usuarios, con inicios de sesión separados y restablecimiento de contraseña. Siempre puedes activarlo más tarde en Ajustes.",
       "enable_toggle": "Activar las cuentas de usuario",
       "username_placeholder": "Usuario (obligatorio)",
       "fullname_placeholder": "Nombre completo (opcional)",
@@ -562,15 +562,15 @@
     "set_time": "Establecer la hora"
   },
   "settings_about": {
-    "app_name": "LiftTrace",
+    "app_name": "RepBoard",
     "open_source": "Código abierto",
-    "disclaimer_medical": "LiftTrace no es software médico, sanitario ni de profesionales del fitness. No ofrece consejo médico, diagnóstico, tratamiento ni prescripciones de entrenamiento personalizadas. El contenido de la biblioteca de ejercicios, el coaching de Trace AI, las plantillas de programas, las indicaciones del temporizador de descanso y cualquier salida analítica (volumen, PRs, frecuencia, tendencias de peso corporal) tienen únicamente fines informativos y de autorregistro.",
+    "disclaimer_medical": "RepBoard no es software médico, sanitario ni de profesionales del fitness. No ofrece consejo médico, diagnóstico, tratamiento ni prescripciones de entrenamiento personalizadas. El contenido de la biblioteca de ejercicios, el coaching de Trace AI, las plantillas de programas, las indicaciones del temporizador de descanso y cualquier salida analítica (volumen, PRs, frecuencia, tendencias de peso corporal) tienen únicamente fines informativos y de autorregistro.",
     "disclaimer_risk": "El entrenamiento de fuerza conlleva un riesgo inherente de lesión. La selección de ejercicios, la carga, la técnica y la progresión pueden interactuar con condiciones médicas (afecciones cardíacas y cardiovasculares, hipertensión, cirugías previas, hernias, problemas articulares o de columna, osteoporosis, embarazo, trastornos del tejido conectivo, lesiones recientes o procesos de rehabilitación) de formas que esta app no puede evaluar. Consulta a un profesional sanitario cualificado, a un entrenador de fuerza certificado o a un fisioterapeuta titulado antes de empezar un programa de entrenamiento nuevo, volver de una lesión o hacer cambios significativos en tu rutina.",
     "disclaimer_heading": "Descargo de responsabilidad.",
     "feature_privacy": "Sin rastreo, sin anuncios, sin analíticas de terceros",
     "feature_pwa": "PWA: instalable en cualquier dispositivo",
     "disclaimer_ai": "Las respuestas de Trace AI pueden ser incorrectas o incompletas; trátalas como un punto de partida, no como sustituto del juicio humano o del consejo profesional. Los datos de la biblioteca de ejercicios proceden de bases de datos públicas (wger, Free Exercise DB y, opcionalmente, ExerciseDB vía RapidAPI) y pueden contener imprecisiones. Úsala bajo tu propia responsabilidad.",
-    "description": "Registra cada repetición: tu registro personal de entrenamiento con pesas. LiftTrace es una aplicación de registro de entrenamientos autoalojada y pensada para la privacidad. Tus datos viven en tu servidor, no en la nube. Incluye diario de entrenamiento, creador de programas, biblioteca de ejercicios multifuente, coaching con IA, estadísticas y más.",
+    "description": "Registra cada repetición: tu registro personal de entrenamiento con pesas. RepBoard es una aplicación de registro de entrenamientos autoalojada y pensada para la privacidad. Tus datos viven en tu servidor, no en la nube. Incluye diario de entrenamiento, creador de programas, biblioteca de ejercicios multifuente, coaching con IA, estadísticas y más.",
     "feature_self_hosted": "Autoalojado: tus datos, tu servidor"
   },
   "template_spec": {
@@ -662,7 +662,7 @@
     "instance_url": "URL de la instancia",
     "access_token": "Token de acceso",
     "wearable_priority": "Prioridad del wearable",
-    "wearable_priority_hint": "Si llevas un Fitbit / Garmin / Health Connect durante el entrenamiento, NutriTrace prioriza las calorías del wearable para no contarlas dos veces. Los entrenamientos aparecen igualmente en el Historial de entrenamientos de NutriTrace. Se activa en NutriTrace → Ajustes → Bienestar → \"Priorizar los datos del wearable sobre LiftTrace\".",
+    "wearable_priority_hint": "Si llevas un Fitbit / Garmin / Health Connect durante el entrenamiento, NutriTrace prioriza las calorías del wearable para no contarlas dos veces. Los entrenamientos aparecen igualmente en el Historial de entrenamientos de NutriTrace. Se activa en NutriTrace → Ajustes → Bienestar → \"Priorizar los datos del wearable sobre RepBoard\".",
     "access_token_hint_suffix": "activado.",
     "instance_url_hint": "Tu servidor de NutriTrace, p. ej.",
     "access_token_hint_prefix": "Genéralo en NutriTrace, en Ajustes → Gestión de usuarios → Tokens de API, con el ámbito",
@@ -772,7 +772,7 @@
     "password": "Contraseña",
     "password_ph": "Contraseña de SMTP o contraseña de aplicación",
     "from_address": "Dirección del remitente",
-    "from_address_ph": "LiftTrace <noreply@example.com>",
+    "from_address_ph": "RepBoard <noreply@example.com>",
     "send_test_email": "Enviar un correo de prueba",
     "cancel": "Cancelar",
     "send": "Enviar"
@@ -866,7 +866,7 @@
       "local_cleared": "Datos locales borrados",
       "cant_clear_local": "No se pudieron borrar los datos locales"
     },
-    "title": "LiftTrace",
+    "title": "RepBoard",
     "subtitle": "Registra cada repetición",
     "use_locally": "Usar en local",
     "connect_server": "Conectar con el servidor",
@@ -1338,7 +1338,7 @@
       "user_mgmt_required": "Hace falta la gestión de usuarios",
       "user_mgmt_required_desc": "El inicio de sesión único va ligado a las cuentas de usuario, así que primero hay que activar la gestión de usuarios. Configúrala en Ajustes → Usuarios y vuelve aquí.",
       "admin_only": "Solo administradores",
-      "admin_only_desc": "Solo los administradores pueden configurar proveedores de identidad. Si necesitas este acceso, pide al administrador de esta instancia de LiftTrace que ascienda tu cuenta."
+      "admin_only_desc": "Solo los administradores pueden configurar proveedores de identidad. Si necesitas este acceso, pide al administrador de esta instancia de RepBoard que ascienda tu cuenta."
     },
     "providers": {
       "section_title": "Proveedores OIDC (inicio de sesión único)",
@@ -1368,7 +1368,7 @@
       "client_secret_edit": "Client Secret (déjalo en blanco para mantener el actual)",
       "redirect_uris": "URI de redirección *",
       "add_redirect": "+ Añadir URI de redirección",
-      "redirect_note": "Tiene que coincidir exactamente con lo que tenga configurado tu IdP. La ruta es /api/auth/oidc/callback/<provider-id> bajo la URL base de tu LiftTrace.",
+      "redirect_note": "Tiene que coincidir exactamente con lo que tenga configurado tu IdP. La ruta es /api/auth/oidc/callback/<provider-id> bajo la URL base de tu RepBoard.",
       "remove_title": "Quitar",
       "scope": "Scope",
       "token_auth": "Método de autenticación del endpoint de token",
@@ -1376,16 +1376,16 @@
       "token_auth_basic": "client_secret_basic",
       "token_auth_none": "none (cliente público solo con PKCE)",
       "auto_link": "Vincular automáticamente usuarios existentes (correo verificado)",
-      "auto_link_desc": "Cuando el IdP dice email_verified=true y el correo coincide con un usuario existente de LiftTrace, se vinculan sin preguntar en el primer inicio de sesión por SSO. Recomendado activarlo para cualquier IdP en el que confíes para verificar correos.",
+      "auto_link_desc": "Cuando el IdP dice email_verified=true y el correo coincide con un usuario existente de RepBoard, se vinculan sin preguntar en el primer inicio de sesión por SSO. Recomendado activarlo para cualquier IdP en el que confíes para verificar correos.",
       "auto_register": "Registrar automáticamente usuarios nuevos",
-      "auto_register_desc": "Permite que cualquiera con cuenta en este IdP cree una cuenta nueva de LiftTrace en su primer inicio de sesión. Desactivado = el administrador tiene que invitar primero. Déjalo desactivado para IdP compartidos (Google, el SSO del trabajo) salvo que de verdad quieras dar entrada a todo el mundo.",
+      "auto_register_desc": "Permite que cualquiera con cuenta en este IdP cree una cuenta nueva de RepBoard en su primer inicio de sesión. Desactivado = el administrador tiene que invitar primero. Déjalo desactivado para IdP compartidos (Google, el SSO del trabajo) salvo que de verdad quieras dar entrada a todo el mundo.",
       "provider_active": "Proveedor activo",
       "provider_active_desc": "Los proveedores inactivos no aparecen en la página de inicio de sesión.",
       "admin_group_claim": "Claim del grupo de administradores (opcional)",
       "admin_group_claim_ph": "groups",
       "admin_group_claim_desc": "Nombre del claim que lista los grupos del usuario. Lo habitual: groups.",
       "admin_group_value": "Valor del grupo de administradores (opcional)",
-      "admin_group_value_ph": "LiftTraceAdmins",
+      "admin_group_value_ph": "RepBoardAdmins",
       "admin_group_value_desc": "Si el claim groups de un usuario contiene este valor, se le pone como administrador en cada inicio de sesión.",
       "logo_url": "URL del logotipo (opcional)",
       "logo_url_ph": "https://…/authentik.png",
@@ -1686,7 +1686,7 @@
   "settings_api_tokens": {
     "intro_before": "Los tokens de acceso personal permiten que un cliente MCP externo (como Claude Desktop",
     "intro_dev": "u otro agente compatible con MCP",
-    "intro_middle": " se comunique directamente con esta instancia de LiftTrace. Cada token se limita a un conjunto concreto de capacidades y se conecta a",
+    "intro_middle": " se comunique directamente con esta instancia de RepBoard. Cada token se limita a un conjunto concreto de capacidades y se conecta a",
     "intro_see": "Consulta",
     "just_created": {
       "title": "Token creado:",

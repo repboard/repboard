@@ -159,9 +159,9 @@
     },
     "cookie_warning": {
       "http_title": "Signing in won't work on this address",
-      "http_body": "This page uses plain HTTP, but the server only sends its sign-in cookie over HTTPS, so your browser throws it away and signing in sends you back to the sign-in page. Open LiftTrace over HTTPS, or, on a trusted home network, set INSECURE_COOKIES=1 on the server and restart it.",
+      "http_body": "This page uses plain HTTP, but the server only sends its sign-in cookie over HTTPS, so your browser throws it away and signing in sends you back to the sign-in page. Open RepBoard over HTTPS, or, on a trusted home network, set INSECURE_COOKIES=1 on the server and restart it.",
       "dropped_title": "Your browser didn't keep you signed in",
-      "dropped_body": "Your password was right, but the browser didn't keep the sign-in cookie. Check that cookies are allowed for this site, and if LiftTrace is behind a reverse proxy, that the proxy passes cookies through.",
+      "dropped_body": "Your password was right, but the browser didn't keep the sign-in cookie. Check that cookies are allowed for this site, and if RepBoard is behind a reverse proxy, that the proxy passes cookies through.",
       "fix_link": "How to fix it"
     },
     "recovery": {
@@ -179,7 +179,7 @@
     "no_saved":              "No saved sign-in. Please use your password once first.",
     "saved_expired":         "Your saved sign-in expired. Use your password to sign in.",
     "biometric_failed":      "Biometric sign-in failed. Use your password instead.",
-    "app_name":              "LiftTrace",
+    "app_name":              "RepBoard",
     "biometric_signin":      "Sign In with Biometric"
   },
   "forgot_password": {
@@ -214,7 +214,7 @@
     "verifying":              "Verifying invite…",
     "invalid_link":           "This invite link is invalid or has expired. Ask your admin for a new one.",
     "success":                "Account created! Redirecting…",
-    "intro":                  "You've been invited to LiftTrace. Choose a username and password to get started.",
+    "intro":                  "You've been invited to RepBoard. Choose a username and password to get started.",
     "intro_with_email":       "You were invited as <strong>{email}</strong>. Choose a username and password to get started.",
     "username_label":         "Username *",
     "username_placeholder":   "Choose a username",
@@ -399,7 +399,7 @@
       "continue":   "Keep going"
     },
     "welcome": {
-      "title": "Welcome to LiftTrace",
+      "title": "Welcome to RepBoard",
       "desc":  "Trace every rep. Your personal weightlifting companion — private, self-hosted, and built for serious lifters."
     },
     "name": {
@@ -409,7 +409,7 @@
     },
     "profile": {
       "title":      "About you",
-      "desc":       "A few details so LiftTrace can estimate calories burned and tailor the AI assistant. All optional.",
+      "desc":       "A few details so RepBoard can estimate calories burned and tailor the AI assistant. All optional.",
       "dob":        "Date of birth",
       "height":     "Height",
       "weight":     "Current weight",
@@ -418,8 +418,8 @@
     "users": {
       "create_admin_title":     "Create Admin Account",
       "multi_user_title":       "Multi-User Support (Optional)",
-      "create_admin_desc":      "Your LiftTrace instance requires an admin account. This is the first user and will have full control over the app.",
-      "multi_user_desc":        "LiftTrace can run in single-user mode (default) or multi-user mode with separate logins and password resets. You can always enable this later in Settings.",
+      "create_admin_desc":      "Your RepBoard instance requires an admin account. This is the first user and will have full control over the app.",
+      "multi_user_desc":        "RepBoard can run in single-user mode (default) or multi-user mode with separate logins and password resets. You can always enable this later in Settings.",
       "enable_toggle":          "Enable user accounts",
       "username_placeholder":   "Username (required)",
       "fullname_placeholder":   "Full name (optional)",
@@ -456,10 +456,10 @@
     },
     "updates": {
       "title": "Check For Updates",
-      "desc": "Your server can tell you when a new LiftTrace is out.",
+      "desc": "Your server can tell you when a new RepBoard is out.",
       "toggle": "Check for updates automatically",
       "toggle_sub": "It's how you hear about new features, fixes and security updates",
-      "note": "Your server asks GitHub every few hours whether a newer LiftTrace is out. Nothing about you or your data is sent. You can change this any time in Settings, Updates."
+      "note": "Your server asks GitHub every few hours whether a newer RepBoard is out. Nothing about you or your data is sent. You can change this any time in Settings, Updates."
     },
     "appearance": {
       "title": "Appearance",
@@ -696,21 +696,21 @@
     "set_time":              "Set Time"
   },
   "settings_about": {
-    "app_name":              "LiftTrace",
+    "app_name":              "RepBoard",
     "open_source":           "Open source",
     "family_line_prefix":    "Part of the ",
     "family_line_suffix":    " family",
-    "description":           "Track Every Rep — Personal Weightlifting Tracker. LiftTrace is a self-hosted workout tracker built for privacy. Your data lives on your server, not in the cloud. Features workout diary, program builder, multi-source exercise library, AI coaching, statistics, and more.",
+    "description":           "Track Every Rep — Personal Weightlifting Tracker. RepBoard is a self-hosted workout tracker built for privacy. Your data lives on your server, not in the cloud. Features workout diary, program builder, multi-source exercise library, AI coaching, statistics, and more.",
     "feature_self_hosted":   "Self-hosted — your data, your server",
     "feature_pwa":           "PWA — installable on any device",
     "feature_privacy":       "No tracking, no ads, no third-party analytics",
     "disclaimer_heading":    "Disclaimer.",
-    "disclaimer_medical":    "LiftTrace is not medical, health, or fitness-professional software. It does not provide medical advice, diagnosis, treatment, or personalized training prescriptions. Exercise library content, Trace AI coaching, program templates, rest-timer guidance, and any analytical output (volume, PRs, frequency, body-weight trends) are for informational and self-tracking purposes only.",
+    "disclaimer_medical":    "RepBoard is not medical, health, or fitness-professional software. It does not provide medical advice, diagnosis, treatment, or personalized training prescriptions. Exercise library content, Trace AI coaching, program templates, rest-timer guidance, and any analytical output (volume, PRs, frequency, body-weight trends) are for informational and self-tracking purposes only.",
     "disclaimer_risk":       "Resistance training carries inherent risk of injury. Exercise selection, load, technique, and progression can interact with medical conditions (heart and cardiovascular conditions, high blood pressure, prior surgery, hernias, joint or spinal issues, osteoporosis, pregnancy, connective-tissue disorders, recent injury or rehabilitation status) in ways this app cannot assess. Consult a qualified healthcare professional, certified strength coach, or licensed physical therapist before starting a new training program, returning from injury, or making significant changes to your routine.",
     "disclaimer_ai":         "Trace AI answers can be incorrect or incomplete; treat them as a starting point, not a substitute for human judgment or professional advice. Exercise library data is sourced from public databases (wger, Free Exercise DB, optionally ExerciseDB via RapidAPI) and may contain inaccuracies. Use at your own risk."
   },
   "settings_support": {
-    "lead":                  "LiftTrace is free and always will be. Support is optional and never unlocks anything.",
+    "lead":                  "RepBoard is free and always will be. Support is optional and never unlocks anything.",
     "kofi":                  "Ko-fi",
     "github_sponsors":       "GitHub Sponsors",
     "other_ways":            "Other Ways to Help",
@@ -719,7 +719,7 @@
     "report_bug":            "Report a Bug",
     "report_bug_desc":       "A clear report fixes it for everyone who hits the same thing.",
     "translate":             "Help Translate",
-    "translate_desc":        "Make LiftTrace usable in your language, on Weblate."
+    "translate_desc":        "Make RepBoard usable in your language, on Weblate."
   },
   "template_spec": {
     "auto":                  "Auto",
@@ -832,8 +832,8 @@
     "last_time":      "Last time {set}"
   },
   "trace_ai": {
-    "unreachable": "Couldn't get an answer from {host}. Check the Base URL in Settings → AI Assistant. If it's right, that server has to allow requests from {origin} on every answer, errors included (with nginx, add_header … always), or Trace can be set up on the LiftTrace server instead.",
-    "unreachable_insecure": "This page is on HTTPS, so the browser won't call {host} over plain HTTP. Give your provider an https:// address, or set Trace up on the LiftTrace server instead.",
+    "unreachable": "Couldn't get an answer from {host}. Check the Base URL in Settings → AI Assistant. If it's right, that server has to allow requests from {origin} on every answer, errors included (with nginx, add_header … always), or Trace can be set up on the RepBoard server instead.",
+    "unreachable_insecure": "This page is on HTTPS, so the browser won't call {host} over plain HTTP. Give your provider an https:// address, or set Trace up on the RepBoard server instead.",
     "unreachable_official": "{host} didn't answer. Check this device's connection.",
     "voice_error":           "Voice error: {reason}",
     "voice_unknown":         "unknown",
@@ -926,7 +926,7 @@
     "access_token_hint_prefix": "Generate in NutriTrace under Settings → User Management → API Tokens with the",
     "access_token_hint_suffix": "scope.",
     "wearable_priority":     "Wearable Priority",
-    "wearable_priority_hint": "If you wear a Fitbit / Garmin / Health Connect during your lift, NutriTrace prefers the wearable's calories-burned total to avoid double-counting. Workouts still show in NutriTrace's Workout History either way. Toggle in NutriTrace → Settings → Wellness → \"Prefer Wearable Data Over LiftTrace\".",
+    "wearable_priority_hint": "If you wear a Fitbit / Garmin / Health Connect during your lift, NutriTrace prefers the wearable's calories-burned total to avoid double-counting. Workouts still show in NutriTrace's Workout History either way. Toggle in NutriTrace → Settings → Wellness → \"Prefer Wearable Data Over RepBoard\".",
     "calories_off": "Calorie estimation is off in Settings → Workout. Federation needs it on to have anything to send.",
     "saved": "Saved",
     "toast": {
@@ -937,7 +937,7 @@
   "settings_api_tokens": {
     "intro_before": "Personal access tokens let an external MCP client (like Claude Desktop",
     "intro_dev": "or another MCP-aware agent",
-    "intro_middle": " talk to this LiftTrace instance directly. Tokens are scoped to a specific set of capabilities and connect to",
+    "intro_middle": " talk to this RepBoard instance directly. Tokens are scoped to a specific set of capabilities and connect to",
     "intro_see": "See",
     "intro_guide_link": "the MCP setup guide",
     "just_created": {
@@ -1000,7 +1000,7 @@
     }
   },
   "settings_webhooks": {
-    "intro": "Outgoing webhooks notify another service the instant something happens in LiftTrace: a workout completed, a personal record set, a program week advanced, or a body stat logged. Each webhook fires a signed HTTP POST to a URL you provide.",
+    "intro": "Outgoing webhooks notify another service the instant something happens in RepBoard: a workout completed, a personal record set, a program week advanced, or a body stat logged. Each webhook fires a signed HTTP POST to a URL you provide.",
     "disabled_notice": "Webhooks are not enabled on this server. A webhook can still be created, but it won't fire until WEBHOOKS_ENABLED=1 is set.",
     "just_created": {
       "title": "Webhook created:",
@@ -1067,8 +1067,8 @@
     "github_issue":          "GitHub issue",
     "no_lines": "(no log lines captured yet)",
     "cleared": "(cleared)",
-    "share_title": "LiftTrace diagnostic logs",
-    "share_dialog_title": "Share LiftTrace logs",
+    "share_title": "RepBoard diagnostic logs",
+    "share_dialog_title": "Share RepBoard logs",
     "foldable": "Foldable",
     "fold_flat": "Open flat. Hinge at {start}-{end}px, so columns can line up with it.",
     "fold_half_book": "Half open, like a book. Crease at {start}-{end}px.",
@@ -1128,7 +1128,7 @@
       "replace_existing":      "Replace existing",
       "skip_duplicates":       "Skip duplicates"
     },
-    "intro": "Bring in your workout history from another gym app via CSV, or a Garmin strength-training session via its raw FIT file. Your exercises are auto-matched against your LiftTrace library; anything without a match stays as free-text so nothing is lost.",
+    "intro": "Bring in your workout history from another gym app via CSV, or a Garmin strength-training session via its raw FIT file. Your exercises are auto-matched against your RepBoard library; anything without a match stays as free-text so nothing is lost.",
     "sources": {
       "strong": "iPhone or Android CSV · set-level + RPE",
       "hevy": "Comma CSV · supersets preserved",
@@ -1202,7 +1202,7 @@
       "delete_catalog_msg":   "All {count} exercises from this catalog will be hidden from your library. Workout history keeps its links — re-importing the same catalog later restores them in place."
     },
     "share": {
-      "template_title": "LiftTrace catalog template",
+      "template_title": "RepBoard catalog template",
       "save_template": "Save Template"
     },
     "toast": {
@@ -1226,7 +1226,7 @@
       "import_failed_status": "Import failed ({status})",
       "import_failed": "Import failed"
     },
-    "byok_note": "Bring your own RapidAPI key. By enabling this source you confirm you have an active subscription (free tier available) and accept RapidAPI's and the API provider's terms. LiftTrace is not affiliated with RapidAPI or ExerciseDB and has no relationship with either; you are the API consumer.",
+    "byok_note": "Bring your own RapidAPI key. By enabling this source you confirm you have an active subscription (free tier available) and accept RapidAPI's and the API provider's terms. RepBoard is not affiliated with RapidAPI or ExerciseDB and has no relationship with either; you are the API consumer.",
     "import": "Import",
     "importing": "Importing…",
     "reimport": "Re-Import",
@@ -1303,7 +1303,7 @@
     "password":              "Password",
     "password_ph":           "SMTP password or app password",
     "from_address":          "From Address",
-    "from_address_ph":       "LiftTrace <noreply@example.com>",
+    "from_address_ph":       "RepBoard <noreply@example.com>",
     "send_test_email":       "Send Test Email",
     "cancel":                "Cancel",
     "send":                  "Send",
@@ -1428,7 +1428,7 @@
       "local_cleared":         "Local data cleared",
       "cant_clear_local":      "Could not clear local data"
     },
-    "title":                   "LiftTrace",
+    "title":                   "RepBoard",
     "subtitle":                "Track Every Rep",
     "use_locally":             "Use Locally",
     "connect_server":          "Connect to Server",
@@ -1463,9 +1463,9 @@
     "blocked": "Plain HTTP to {origin} isn't allowed. Use an https:// address, or a server on your own network."
   },
   "server_signin": {
-    "web_page":                "Something other than LiftTrace answered with a web page: often a sign-in proxy (Authentik, Authelia, Cloudflare Access), or this isn't your server's address. Let the app reach /api on your server.",
+    "web_page":                "Something other than RepBoard answered with a web page: often a sign-in proxy (Authentik, Authelia, Cloudflare Access), or this isn't your server's address. Let the app reach /api on your server.",
     "options_failed":          "Couldn't load this server's sign-in options. Retry, or sign in with your password if the server allows it.",
-    "token_refused":           "This sign-in couldn't be checked, so it was stopped. If your server is older than LiftTrace 1.4, update it, or connect with your password.",
+    "token_refused":           "This sign-in couldn't be checked, so it was stopped. If your server is older than RepBoard 1.4, update it, or connect with your password.",
     "sso_expired":             "That sign-in took too long. Start again from Settings → Server Connection.",
     "retry":                   "Retry",
     "unreachable":             "Can't reach your server right now. Check that it's running, then Retry.",
@@ -1474,7 +1474,7 @@
     "checking":                "Checking sign-in options…",
     "sign_in_with":            "Sign In with {provider}",
     "or":                      "or",
-    "cors":                    "Your server answered, but the app can't read its answers: usually a reverse proxy in front of it removed the headers the app needs (CORS). Let the proxy pass LiftTrace's Access-Control-Allow-Origin header, or allow https://app.lifttrace.local in its CORS settings."
+    "cors":                    "Your server answered, but the app can't read its answers: usually a reverse proxy in front of it removed the headers the app needs (CORS). Let the proxy pass RepBoard's Access-Control-Allow-Origin header, or allow https://app.lifttrace.local in its CORS settings."
   },
   "radio": {
     "toast": {
@@ -1949,7 +1949,7 @@
     },
     "needs_server": {
       "title":                 "Coaching Needs a Server",
-      "body":                  "A coach and a client are two accounts on one LiftTrace server. Connect this app to a server to use coaching.",
+      "body":                  "A coach and a client are two accounts on one RepBoard server. Connect this app to a server to use coaching.",
       "connect":               "Connect to a Server"
     },
     "confirm": {
@@ -2250,7 +2250,7 @@
       "user_mgmt_required":           "User Management Is Required",
       "user_mgmt_required_desc":      "Single Sign-On is scoped to user accounts, so User Management has to be enabled first. Set it up in Settings → User Management, then come back here.",
       "admin_only":                   "Admin Only",
-      "admin_only_desc":              "Only admins can configure identity providers. If you need this access, ask the admin of this LiftTrace instance to promote your account."
+      "admin_only_desc":              "Only admins can configure identity providers. If you need this access, ask the admin of this RepBoard instance to promote your account."
     },
     "providers": {
       "section_title":                "OIDC Providers (Single Sign-On)",
@@ -2280,7 +2280,7 @@
       "client_secret_edit":           "Client Secret (Leave Blank to Keep Existing)",
       "redirect_uris":                "Redirect URIs *",
       "add_redirect":                 "+ Add Redirect URI",
-      "redirect_note":                "Must match exactly what your IdP has configured. The path is /api/auth/oidc/callback/<provider-id> under your LiftTrace base URL.",
+      "redirect_note":                "Must match exactly what your IdP has configured. The path is /api/auth/oidc/callback/<provider-id> under your RepBoard base URL.",
       "remove_title":                 "Remove",
       "scope":                        "Scope",
       "token_auth":                   "Token Endpoint Auth Method",
@@ -2288,16 +2288,16 @@
       "token_auth_basic":             "client_secret_basic",
       "token_auth_none":              "none (PKCE-only public client)",
       "auto_link":                    "Auto-Link Existing Users (Verified Email)",
-      "auto_link_desc":               "When the IdP says email_verified=true and the email matches an existing LiftTrace user, link them silently on first SSO sign-in. Recommended ON for any IdP you trust to verify emails.",
+      "auto_link_desc":               "When the IdP says email_verified=true and the email matches an existing RepBoard user, link them silently on first SSO sign-in. Recommended ON for any IdP you trust to verify emails.",
       "auto_register":                "Auto-Register New Users",
-      "auto_register_desc":           "Allow anyone with an account at this IdP to create a brand-new LiftTrace account on first sign-in. OFF = admin must invite first. Leave OFF for shared IdPs (Google, work SSO) unless you actually want blanket onboarding.",
+      "auto_register_desc":           "Allow anyone with an account at this IdP to create a brand-new RepBoard account on first sign-in. OFF = admin must invite first. Leave OFF for shared IdPs (Google, work SSO) unless you actually want blanket onboarding.",
       "provider_active":              "Provider Active",
       "provider_active_desc":         "Inactive providers won't show on the Login page.",
       "admin_group_claim":            "Admin Group Claim (Optional)",
       "admin_group_claim_ph":         "groups",
       "admin_group_claim_desc":       "Name of the claim that lists user groups. Common: groups.",
       "admin_group_value":            "Admin Group Value (Optional)",
-      "admin_group_value_ph":         "LiftTraceAdmins",
+      "admin_group_value_ph":         "RepBoardAdmins",
       "admin_group_value_desc":       "If a user's groups claim contains this value, they're set to admin on each login.",
       "logo_url":                     "Logo URL (Optional)",
       "logo_url_ph":                  "https://…/authentik.png",
