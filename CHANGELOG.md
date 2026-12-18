@@ -1,3 +1,12 @@
+# RepBoard
+
+## Unreleased
+
+- **Forked from LiftTrace** on 18 December 2026, from `dev` at `fe2f72c` (v1.5.0-dev04). The project is renamed RepBoard and will be reshaped for CrossFit- and Hyrox-style training. LiftTrace's changelog follows unchanged.
+- **Images publish to `ghcr.io/repboard/repboard`**: `edge` from `main`, and a version tag (plus `latest`) for each release tag.
+
+---
+
 # Changelog
 
 All notable changes to LiftTrace are documented here.
