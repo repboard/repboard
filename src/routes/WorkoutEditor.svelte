@@ -1272,7 +1272,7 @@
     border-radius: var(--radius-md);
     font-size: 13px; color: var(--warning);
   }
-  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--mini-player-h, 0px) + 16px); }
+  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px); }
 
   /* page-header styled globally in base.css */
   .back-btn { background: none; border: none; cursor: pointer; color: var(--text-2); padding: 6px; display: flex; border-radius: var(--radius-sm); flex-shrink: 0; }

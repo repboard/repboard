@@ -148,7 +148,7 @@
   .hold-card {
     position: fixed;
     left: 12px; right: 12px;
-    bottom: calc(var(--nav-bar-h, var(--nav-h)) + var(--safe-bottom, 0px) + var(--mini-player-h, 0px) + 12px);
+    bottom: calc(var(--nav-bar-h, var(--nav-h)) + var(--safe-bottom, 0px) + 12px);
     max-width: 520px;
     margin: 0 auto;
     z-index: 42;

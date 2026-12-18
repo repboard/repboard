@@ -4,8 +4,7 @@
     "exercises": "Esercizi",
     "programs": "Programmi",
     "statistics": "Statistiche",
-    "settings": "Impostazioni",
-    "radio": "Radio"
+    "settings": "Impostazioni"
   },
   "sync": {
     "retry": "Riprova",
@@ -78,9 +77,6 @@
     },
     "settings": {
       "title": "Impostazioni"
-    },
-    "radio": {
-      "title": "Radio"
     },
     "profile": {
       "title": "Profilo"
@@ -410,9 +406,6 @@
     "trace": {
       "section": "Assistente AI"
     },
-    "radio": {
-      "section": "Radio"
-    },
     "federation": {
       "section": "NutriTrace"
     },
@@ -593,42 +586,6 @@
     "importing": "Importazione…",
     "import_count": "{count, plural, one {Importa # allenamento} other {Importa # allenamenti}}"
   },
-  "settings_radio": {
-    "off": "Disattivato",
-    "streaming_stations": "Stazioni di streaming",
-    "provider": "Provider",
-    "emby": "Emby",
-    "jellyfin": "Jellyfin",
-    "plex": "Plex",
-    "server_url": "URL del server",
-    "crossfade": "Dissolvenza incrociata",
-    "crossfade_hint": "Unisci le tracce durante le transizioni",
-    "highest_quality": "Riproduzione alla massima qualità",
-    "streaming_stations_hint": "Ascolta la radio via internet. Aggiungi stazioni dall'elenco o incolla l'URL di uno stream.",
-    "self_hosted": "Musica self-hosted",
-    "self_hosted_hint": "Streaming da un server compatibile con Subsonic (Navidrome, Jellyfin, Airsonic, ecc.)",
-    "plex_token": "Token Plex",
-    "plex_token_ph": "Token da plex.tv/claim",
-    "username": "Nome utente",
-    "username_ph": "nome utente",
-    "api_key": "Chiave API",
-    "api_key_ph": "Chiave API dalla dashboard di Emby",
-    "password": "Password",
-    "password_ph": "password",
-    "crossfade_seconds": "{s}s",
-    "highest_quality_hint": "Trasmette il formato originale quando la libreria è omogenea; ripiega automaticamente con code miste",
-    "banner": {
-      "configured": "Configurato",
-      "test_ok": "Ultimo test riuscito; clicca di nuovo Test per riverificare",
-      "test_hint": "Clicca Test per verificare queste credenziali",
-      "test_failed_named": "Test di {provider} non riuscito. Controlla l'URL e le credenziali qui sotto.",
-      "test_failed": "Test del server non riuscito. Controlla l'URL e le credenziali qui sotto."
-    },
-    "toast": {
-      "connected_to": "Connesso a {provider}",
-      "connected": "Connesso al tuo server musicale"
-    }
-  },
   "settings_email": {
     "password": "Password",
     "cancel": "Annulla",
@@ -784,55 +741,6 @@
     "migration_complete": "Migrazione completata",
     "continue": "Continua",
     "skip_keep_server": "Salta, mantieni solo il server"
-  },
-  "radio": {
-    "name": "Nome",
-    "toast": {
-      "name_url_required": "Nome e URL sono obbligatori",
-      "station_added": "Stazione aggiunta",
-      "station_updated": "Stazione aggiornata",
-      "renamed_to": "Rinominato in \"{name}\"",
-      "moved_ungrouped": "Stazioni spostate in Non raggruppate",
-      "no_metadata": "Nessun metadato della stazione trovato",
-      "cant_probe": "Impossibile analizzare la stazione",
-      "no_icon": "Nessuna icona trovata, prova a incollare l'URL della home page sopra",
-      "rb_search_failed": "Ricerca su Radio-Browser non riuscita",
-      "added_named": "Aggiunto \"{name}\"",
-      "no_artists": "Nessun artista trovato, controlla la libreria del tuo server multimediale",
-      "cant_update_fav": "Impossibile aggiornare i preferiti",
-      "add_station_first": "Aggiungi prima una stazione",
-      "added_to_queue": "Aggiunto alla coda",
-      "playing_next": "Verrà riprodotto dopo"
-    },
-    "search_library": "Cerca nella libreria",
-    "search": "Cerca",
-    "play_random_station": "Riproduci una stazione casuale dall'elenco",
-    "play_random_mix": "Riproduci un mix casuale di 50 brani dalla tua libreria",
-    "search_ph": "Cerca artisti, album, brani…",
-    "songs": "Brani",
-    "albums": "Album",
-    "artists": "Artisti",
-    "unstar": "Rimuovi dai preferiti",
-    "my_stations": "Le mie stazioni",
-    "browse": "Sfoglia",
-    "rename_group": "Rinomina gruppo",
-    "drag_reorder": "Trascina per riordinare",
-    "move_up": "Sposta su",
-    "move_down": "Sposta giù",
-    "name_ph": "SomaFM Groove Salad",
-    "stream_url": "URL dello streaming",
-    "genre": "Genere",
-    "optional": "(opzionale)",
-    "homepage": "Sito web",
-    "for_icon_lookup": "(utilizzato per la ricerca delle icone)",
-    "group": "Gruppo",
-    "icon_url": "URL dell'icona",
-    "new_name": "Nuovo nome",
-    "leave_empty_ungroup": "(lascia vuoto per togliere dal gruppo)",
-    "confirm": {
-      "delete_station_title": "Eliminare la stazione?",
-      "delete_station_msg": "\"{name}\" verrà rimossa dall'elenco delle stazioni."
-    }
   },
   "workout_editor": {
     "sets": "Serie",

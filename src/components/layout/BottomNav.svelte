@@ -2,7 +2,6 @@
   import { location } from 'svelte-spa-router';
   import { goTab } from '../../lib/tab-nav.js';
   import { _ } from 'svelte-i18n';
-  import { radioEnabled, radioUrl, radioStationsEnabled } from '../../stores/settings.js';
   import { updateAvailable } from '../../lib/updates.js';
   import { coachingBadge } from '../../stores/coaching.js';
   import { pwaUpdateReady } from '../../lib/pwa-update.js';
@@ -13,14 +12,9 @@
     { path: '/programs',   icon: 'calendar_month', label: $_('nav.programs')   },
     { path: '/statistics', icon: 'bar_chart',      label: $_('nav.statistics') },
   ];
-  $: RADIO_TAB    = { path: '/radio',    icon: 'radio',    label: $_('nav.radio')    };
   $: SETTINGS_TAB = { path: '/settings', icon: 'settings', label: $_('nav.settings') };
 
-  // Show the Radio tab if EITHER self-hosted music is configured OR streaming
-  // stations is on. The two features are independent — stations work without
-  // any music server configured.
-  $: showRadio = ($radioEnabled && $radioUrl) || $radioStationsEnabled;
-  $: TABS = showRadio ? [...BASE_TABS, RADIO_TAB, SETTINGS_TAB] : [...BASE_TABS, SETTINGS_TAB];
+  $: TABS = [...BASE_TABS, SETTINGS_TAB];
 
   $: activeIdx = (() => {
     const base = $location.split('?')[0];

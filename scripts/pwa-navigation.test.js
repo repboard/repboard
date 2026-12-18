@@ -39,7 +39,7 @@ test('no cached page answers a page load before the server does', () => {
 test('the app page loads go to the server, under a base path too', () => {
   for (const isApp of [isAppPageLoad, standalone(isAppPageLoad)]) {
     for (const p of ['/', '/?workout=4', '/index.html', '/lifttrace/', '/workouts']) assert.equal(isApp(load(p)), true, p);
-    for (const p of ['/api/auth/oidc/login', '/api/subsonic/stream', '/uploads/a.png']) assert.equal(isApp(load(p)), false, p);
+    for (const p of ['/api/auth/oidc/login', '/uploads/a.png']) assert.equal(isApp(load(p)), false, p);
     assert.equal(isApp(load('/', 'cors')), false, 'not a page load');
   }
   const underBase = standalone(isAppPageLoad, { self: { registration: { scope: 'https://lift.example.com/lifttrace/' } }, URL });

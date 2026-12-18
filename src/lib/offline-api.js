@@ -857,12 +857,12 @@ const _bodyOf = (init) => {
   try { return JSON.parse(raw); } catch { return undefined; }
 };
 
-// Reads the server answers by asking another service (Trace, the music and
-// radio proxies, NutriTrace, update checks, the exercise sources) or that
+// Reads the server answers by asking another service (Trace, the image
+// proxy, NutriTrace, update checks, the exercise sources) or that
 // carry a whole account (backups, imports) wait as long as they take
 // (request-deadline.js). Stats, history and whole lists get longer, for a
 // small server with years of training. Under BASE_URL the path starts with it.
-const _SLOW_READS = /\/api\/(ai(?!\/history)|proxy|radio-proxy|subsonic|updates|nt|full-backup|exercise-import|workout-import|exercises\/sources)(\/|\?|$)/;
+const _SLOW_READS = /\/api\/(ai(?!\/history)|proxy|updates|nt|full-backup|exercise-import|workout-import|exercises\/sources)(\/|\?|$)/;
 // The server's own routes (server/routes/stats.js, workout.js, exercises.js,
 // cardio.js, body-stats.js, set-media.js).
 const _HEAVY_READS = /\/api\/(stats\/[^/?]+(\/[^/?]+)?|workout\/(recent|history\/[^/?]+)|exercises(\/usage)?|cardio(\/stats\/weekly)?|body-stats\/(range|photos)|set-media(\/usage)?)(\?|$)/;

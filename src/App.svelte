@@ -204,16 +204,11 @@
   import WorkoutEditor   from './routes/WorkoutEditor.svelte';
   import Statistics      from './routes/Statistics.svelte';
   import Progress        from './routes/Progress.svelte';
-  import Radio           from './routes/Radio.svelte';
   import Settings        from './routes/Settings.svelte';
   import Coaching        from './routes/Coaching.svelte';
   import Coach           from './routes/Coach.svelte';
-  import MiniPlayer      from './components/radio/MiniPlayer.svelte';
   import RestTimer       from './components/diary/RestTimer.svelte';
-  import FullPlayer      from './components/radio/FullPlayer.svelte';
   import WorkoutModeBar  from './components/WorkoutModeBar.svelte';
-  import { miniPlayerVisible } from './stores/player.js';
-  let fullPlayerOpen = false;
   import Wizard          from './routes/Wizard.svelte';
   import Login           from './routes/Login.svelte';
   import Profile         from './routes/Profile.svelte';
@@ -232,7 +227,6 @@
     // Reached from Statistics and the Body Stats sheet rather than the
     // nav bar: occasional-use content, but a real page with its own URL.
     '/progress':              Progress,
-    '/radio':                 Radio,
     '/settings':              Settings,
     '/settings/:section':     Settings,
     '/coach':                 Coach,
@@ -364,7 +358,6 @@
       document.documentElement.classList.add(`banner-animation-${$bannerAnimation || 'shimmer'}`);
     }
   }
-  $: document.documentElement.style.setProperty('--mini-player-h', $miniPlayerVisible ? '56px' : '0px');
   $: {
     const hasBottomNav = _showNav && ($navStyle === 'bottom' || $navStyle === 'both');
     document.documentElement.style.setProperty('--nav-bar-h', hasBottomNav ? 'var(--nav-h)' : '0px');
@@ -993,8 +986,6 @@
   <BottomNav />
 {/if}
 
-<MiniPlayer on:expand={() => fullPlayerOpen = true} />
-<FullPlayer bind:open={fullPlayerOpen} />
 <RestTimer />
 <WorkoutModeBar />
 <Toast />

@@ -143,12 +143,17 @@ test('secrets in settings: encrypted, server-only ones never sent back, placehol
     await as('PUT', '/api/settings', { key: 'ntfyUrl', value: svc.base });
     await as('PUT', '/api/settings', { key: 'ntfyTopic', value: 'kitchen' });
     await as('PUT', '/api/settings', { key: 'ntfyToken', value: 'tk_ntfy' });
-    // The music server password: the app uses it, so it comes back.
-    await as('PUT', '/api/settings', { key: 'radioPassword', value: 'music-pw' });
+    // The ExerciseDB key: the app uses it, so it comes back.
+    await as('PUT', '/api/settings', { key: 'exerciseDbApiKey', value: 'edb-pw' });
     got = await as('GET', '/api/settings');
     assert.equal(got.ntfyToken, SET);
-    assert.equal(got.radioPassword, 'music-pw');
+    assert.equal(got.exerciseDbApiKey, 'edb-pw');
     assert.match(JSON.parse(stored('ntfyToken')), /^enc:v1:/);
+    assert.match(JSON.parse(stored('exerciseDbApiKey')), /^enc:v1:/);
+    // The retired radio's password stays write-only, sealed and never sent.
+    await as('PUT', '/api/settings', { key: 'radioPassword', value: 'music-pw' });
+    got = await as('GET', '/api/settings');
+    assert.equal(got.radioPassword, SET);
     assert.match(JSON.parse(stored('radioPassword')), /^enc:v1:/);
     // The save answers with what the app is to show, never the token.
     const put = await as('PUT', '/api/settings', { key: 'gotifyToken', value: 'gt-first' });
@@ -204,7 +209,7 @@ test('a backup restore, the server readers and the phone sync all go through the
   const read = p => readFileSync(new URL(`../server/${p}`, import.meta.url), 'utf8');
   assert.match(read('routes/full-backup.js'), /sealStoredSecrets\(db\)/, 'a restored backup is sealed');
   assert.match(read('index.js'), /sealStoredSecrets\(db\)/, 'sealed at start');
-  for (const f of ['lib/push-notify.js', 'lib/scheduler.js', 'routes/subsonic-proxy.js', 'routes/nt-federation.js', 'routes/settings.js']) {
+  for (const f of ['lib/push-notify.js', 'lib/scheduler.js', 'routes/nt-federation.js', 'routes/settings.js']) {
     const src = read(f);
     assert.match(src, /readSettingRaw\(key, /, `${f} reads secrets in the clear through readSettingRaw`);
   }

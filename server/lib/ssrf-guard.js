@@ -10,10 +10,10 @@
  *   - Loopback, RFC1918, CGNAT, IPv6 ULA (the server's own network):
  *     refused unless the caller allows them. Callers decide by purpose:
  *     features made for services on the home network (push, Mealie,
- *     CookTrace, NutriTrace, Navidrome) allow them for everyone; features
- *     made for the public web (recipe URLs, link previews, radio streams,
- *     a user's own AI address) allow them for the owner only, unless the
- *     owner opts everyone in with that feature's ALLOW_PRIVATE_* variable.
+ *     CookTrace, NutriTrace) allow them for everyone; features made for
+ *     the public web (recipe URLs, link previews, a user's own AI
+ *     address) allow them for the owner only, unless the owner opts
+ *     everyone in with that feature's ALLOW_PRIVATE_* variable.
  *
  * fetchChecked() is the way to make such a request: it checks every
  * address the host resolves to, connects only to those addresses, and
@@ -135,10 +135,10 @@ async function _checkedTarget(url, { allowPrivate = false, allowPrivateEnvHint =
 }
 
 /**
- * The base address of a service a user configured (push server, NutriTrace,
- * music server): origin and path only, without a trailing slash. A query or
- * fragment is dropped, so a path the app appends stays a path. Null when it
- * isn't an http(s) address.
+ * The base address of a service a user configured (push server, NutriTrace):
+ * origin and path only, without a trailing slash. A query or fragment is
+ * dropped, so a path the app appends stays a path. Null when it isn't an
+ * http(s) address.
  */
 export function serviceBase(url) {
   let u;

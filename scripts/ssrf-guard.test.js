@@ -1,11 +1,10 @@
 /**
- * Unit tests for server/lib/ssrf-guard.js, the shared SSRF guard
- * extracted from server/routes/radio-proxy.js so outgoing webhooks
- * (issue #79) don't carry a second, potentially-drifting copy of
- * security-critical logic. Pure functions plus one DNS lookup against
- * 'localhost' (resolved via the OS hosts file, no external network
- * needed), no db.js import, runs without a compiled better-sqlite3
- * native binding.
+ * Unit tests for server/lib/ssrf-guard.js, the shared SSRF guard, so
+ * outgoing webhooks (issue #79) and the other callers don't carry a
+ * second, potentially-drifting copy of security-critical logic. Pure
+ * functions plus one DNS lookup against 'localhost' (resolved via the
+ * OS hosts file, no external network needed), no db.js import, runs
+ * without a compiled better-sqlite3 native binding.
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';

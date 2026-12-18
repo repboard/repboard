@@ -293,7 +293,7 @@
 </div>
 
 <style>
-  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--mini-player-h, 0px) + 16px); }
+  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px); }
   .back-btn {
     background: none; border: none; cursor: pointer; color: var(--text-2);
     padding: 6px; border-radius: var(--radius-sm); display: flex;

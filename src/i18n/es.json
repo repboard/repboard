@@ -4,7 +4,6 @@
     "exercises": "Ejercicios",
     "programs": "Programas",
     "statistics": "Stats",
-    "radio": "Radio",
     "settings": "Ajustes"
   },
   "sync": {
@@ -44,9 +43,6 @@
     },
     "statistics": {
       "title": "Estadísticas"
-    },
-    "radio": {
-      "title": "Radio"
     },
     "coaching": {
       "title": "Coaching"
@@ -406,9 +402,6 @@
     "trace": {
       "section": "Asistente de IA"
     },
-    "radio": {
-      "section": "Radio"
-    },
     "federation": {
       "section": "NutriTrace"
     },
@@ -745,21 +738,6 @@
       "delete_catalog_msg": "Los {count} ejercicios de este catálogo se ocultarán de tu biblioteca. El historial de entrenamientos conserva sus enlaces; volver a importar el mismo catálogo más tarde los restaura en su sitio."
     }
   },
-  "settings_radio": {
-    "streaming_stations": "Emisoras de streaming",
-    "provider": "Proveedor",
-    "emby": "Emby",
-    "jellyfin": "Jellyfin",
-    "plex": "Plex",
-    "server_url": "URL del servidor",
-    "crossfade": "Fundido cruzado",
-    "crossfade_hint": "Mezcla las pistas en las transiciones",
-    "off": "Desactivado",
-    "highest_quality": "Reproducción con la máxima calidad",
-    "streaming_stations_hint": "Escucha radio por internet. Añade emisoras desde el directorio o pega la URL de un stream.",
-    "self_hosted": "Música autoalojada",
-    "self_hosted_hint": "Reproduce desde un servidor compatible con Subsonic (Navidrome, Jellyfin, Airsonic, etc.)"
-  },
   "settings_email": {
     "smtp_host_required": "La prueba de SMTP ha fallado: falta el host",
     "invalid_email": "Introduce una dirección de correo válida",
@@ -882,55 +860,6 @@
     "merge_both": "Combinar ambos",
     "migration_complete": "Migración completada",
     "continue": "Continuar"
-  },
-  "radio": {
-    "toast": {
-      "name_url_required": "El nombre y la URL son obligatorios",
-      "station_added": "Emisora añadida",
-      "station_updated": "Emisora actualizada",
-      "renamed_to": "Renombrado a \"{name}\"",
-      "moved_ungrouped": "Emisoras movidas a Sin grupo",
-      "no_metadata": "No se encontraron metadatos de la emisora",
-      "cant_probe": "No se pudo sondear la emisora",
-      "no_icon": "No se encontró icono; prueba a pegar arriba la URL de la página web",
-      "rb_search_failed": "La búsqueda en Radio-Browser ha fallado",
-      "added_named": "Se ha añadido \"{name}\"",
-      "no_artists": "No se encontraron artistas; comprueba la biblioteca de tu servidor multimedia",
-      "cant_update_fav": "No se pudo actualizar el favorito",
-      "add_station_first": "Añade primero una emisora",
-      "added_to_queue": "Añadido a la cola",
-      "playing_next": "Se reproducirá a continuación"
-    },
-    "search_library": "Buscar en la biblioteca",
-    "search": "Buscar",
-    "play_random_station": "Reproduce una emisora al azar de tu lista",
-    "play_random_mix": "Reproduce una mezcla al azar de 50 canciones de tu biblioteca",
-    "search_ph": "Buscar artistas, álbumes, canciones…",
-    "songs": "Canciones",
-    "albums": "Álbumes",
-    "artists": "Artistas",
-    "unstar": "Quitar de favoritos",
-    "my_stations": "Mis emisoras",
-    "browse": "Explorar",
-    "rename_group": "Renombrar el grupo",
-    "drag_reorder": "Arrastra para reordenar",
-    "move_up": "Subir",
-    "move_down": "Bajar",
-    "name": "Nombre",
-    "name_ph": "SomaFM Groove Salad",
-    "stream_url": "URL del stream",
-    "genre": "Estilo",
-    "optional": "(opcional)",
-    "homepage": "Página web",
-    "for_icon_lookup": "(se usa para buscar el icono)",
-    "group": "Grupo",
-    "icon_url": "URL del icono",
-    "new_name": "Nombre nuevo",
-    "leave_empty_ungroup": "(déjalo vacío para desagrupar)",
-    "confirm": {
-      "delete_station_title": "¿Eliminar la emisora?",
-      "delete_station_msg": "\"{name}\" se quitará de tu lista de emisoras."
-    }
   },
   "workout_editor": {
     "toast": {

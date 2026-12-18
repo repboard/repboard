@@ -12,7 +12,6 @@
     "exercises": "Упражнения",
     "programs": "Программы",
     "statistics": "Статистика",
-    "radio": "Радио",
     "settings": "Настройки"
   },
   "sync": {
@@ -83,9 +82,6 @@
     },
     "progress": {
       "title": "Прогресс"
-    },
-    "radio": {
-      "title": "Радио"
     },
     "coaching": {
       "title": "Тренер"
@@ -531,9 +527,6 @@
     },
     "trace": {
       "section": "ИИ-помощник"
-    },
-    "radio": {
-      "section": "Радио"
     },
     "federation": {
       "section": "NutriTrace"
@@ -1242,42 +1235,6 @@
     },
     "delete_catalog": "Удалить каталог"
   },
-  "settings_radio": {
-    "self_hosted": "Музыка с собственного сервера",
-    "self_hosted_hint": "Воспроизведение с сервера, совместимого с Subsonic (Navidrome, Jellyfin, Airsonic и др.)",
-    "streaming_stations": "Интернет-радиостанции",
-    "streaming_stations_hint": "Слушайте интернет-радио. Добавляйте станции из каталога или вставляйте URL потока.",
-    "provider": "Провайдер",
-    "emby": "Emby",
-    "jellyfin": "Jellyfin",
-    "plex": "Plex",
-    "server_url": "URL сервера",
-    "crossfade": "Плавные переходы",
-    "crossfade_hint": "Плавное наложение треков при переходе",
-    "off": "Выкл.",
-    "highest_quality": "Воспроизведение в максимальном качестве",
-    "plex_token": "Токен Plex",
-    "plex_token_ph": "Токен с plex.tv/claim",
-    "username": "Имя пользователя",
-    "username_ph": "имя пользователя",
-    "api_key": "Ключ API",
-    "api_key_ph": "Ключ API из панели Emby",
-    "password": "Пароль",
-    "password_ph": "пароль",
-    "crossfade_seconds": "{s} с",
-    "highest_quality_hint": "Использовать исходный формат при одинаковых форматах в библиотеке. Для смешанных очередей способ воспроизведения выбирается автоматически.",
-    "banner": {
-      "configured": "Настроено",
-      "test_ok": "Последняя проверка успешна. Нажмите «Проверить» для повторной проверки",
-      "test_hint": "Нажмите «Проверить», чтобы проверить данные для входа",
-      "test_failed_named": "Проверка {provider} не прошла. Проверьте URL и учётные данные ниже.",
-      "test_failed": "Проверка сервера не прошла. Проверьте URL и учётные данные ниже."
-    },
-    "toast": {
-      "connected_to": "Подключено к {provider}",
-      "connected": "Подключено к музыкальному серверу"
-    }
-  },
   "settings_email": {
     "smtp_host_required": "Ошибка проверки SMTP: укажите сервер",
     "invalid_email": "Укажите корректный адрес почты",
@@ -1461,55 +1418,6 @@
     "checking": "Проверка вариантов входа…",
     "sign_in_with": "Войти через {provider}",
     "or": "или"
-  },
-  "radio": {
-    "toast": {
-      "name_url_required": "Укажите название и URL",
-      "station_added": "Станция добавлена",
-      "station_updated": "Станция обновлена",
-      "renamed_to": "Переименовано в «{name}»",
-      "moved_ungrouped": "Станции перенесены в «Без группы»",
-      "no_metadata": "Сведения о станции не найдены",
-      "cant_probe": "Не удалось проверить станцию",
-      "no_icon": "Значок не найден. Попробуйте указать выше адрес сайта станции",
-      "rb_search_failed": "Ошибка поиска Radio-Browser",
-      "added_named": "Добавлено «{name}»",
-      "no_artists": "Исполнители не найдены. Проверьте библиотеку музыкального сервера",
-      "cant_update_fav": "Не удалось обновить избранное",
-      "add_station_first": "Сначала добавьте станцию",
-      "added_to_queue": "Добавлено в очередь",
-      "playing_next": "Следующее к воспроизведению"
-    },
-    "search_library": "Поиск в библиотеке",
-    "search": "Поиск",
-    "play_random_station": "Воспроизвести случайную станцию из вашего списка",
-    "play_random_mix": "Воспроизвести случайные 50 песен из библиотеки",
-    "search_ph": "Поиск исполнителей, альбомов, песен…",
-    "songs": "Песни",
-    "albums": "Альбомы",
-    "artists": "Исполнители",
-    "unstar": "Убрать из избранного",
-    "my_stations": "Мои станции",
-    "browse": "Обзор",
-    "rename_group": "Переименовать группу",
-    "drag_reorder": "Перетащите, чтобы изменить порядок",
-    "move_up": "Переместить выше",
-    "move_down": "Переместить ниже",
-    "name": "Название",
-    "name_ph": "SomaFM Groove Salad",
-    "stream_url": "URL аудиопотока",
-    "genre": "Жанр",
-    "optional": "(необязательно)",
-    "homepage": "Сайт станции",
-    "for_icon_lookup": "(используется для поиска значка)",
-    "group": "Группа",
-    "icon_url": "URL значка",
-    "new_name": "Новое название",
-    "leave_empty_ungroup": "(оставьте пустым для удаления из группы)",
-    "confirm": {
-      "delete_station_title": "Удалить станцию?",
-      "delete_station_msg": "«{name}» будет удалена из списка ваших станций."
-    }
   },
   "workout_editor": {
     "toast": {

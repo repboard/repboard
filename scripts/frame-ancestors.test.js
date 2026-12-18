@@ -68,9 +68,6 @@ test('the server sends them first, before anything that can answer or refuse a b
 });
 
 test('routes with their own Content-Security-Policy carry the framing rule too', async () => {
-  for (const f of ['../server/routes/radio-proxy.js', '../server/routes/subsonic-proxy.js']) {
-    assert.match(read(f), /'Content-Security-Policy', `default-src 'none';[^`]*sandbox; \$\{frameAncestorsDirective\(process\.env\.FRAME_ANCESTORS\)\}`/, f);
-  }
   const saved = process.env.FRAME_ANCESTORS;
   try {
     delete process.env.FRAME_ANCESTORS;

@@ -295,7 +295,7 @@ test('wiring: a saved http server is asked about at start, before auth goes to i
   assert.match(app, /askPlainHttp\(saved, \{ kind: plain, stored: true \}\)/);
 });
 
-test('wiring: the radio and music player reach plain HTTP only at your confirmed server', () => {
+test('wiring: the Android radio player reaches plain HTTP only at your confirmed server', () => {
   const dir = '../android/app/src/main/java/com/lifttrace/app/';
   const gate = read(dir + 'PlainHttpGate.java');
   assert.match(gate, /connectionSpecs\(Collections\.singletonList\(ConnectionSpec\.MODERN_TLS\)\)/, 'https: no cleartext, a redirect to http included');
@@ -310,10 +310,6 @@ test('wiring: the radio and music player reach plain HTTP only at your confirmed
   assert.doesNotMatch(proxy, /_http\.newCall\(/);
   const service = read(dir + 'RadioPlaybackService.java');
   assert.ok(service.indexOf('if (!PlainHttpGate.allowed(s)) return null;') < service.indexOf('url.openConnection()'));
-  const np = read('../src/lib/native-player.js');
-  assert.match(np, /httpOrigin: confirmedServerOrigin\(getServerUrl\(\)\),/);
-  assert.match(np, /p\.setQueue\(\{ items, startIndex, httpOrigin: confirmedServerOrigin\(getServerUrl\(\)\) \}\)/);
-  assert.match(read('../src/lib/stream-proxy.js'), /plugin\.start\(\{ url: upstreamUrl, httpOrigin: confirmedServerOrigin\(getServerUrl\(\)\) \}\)/);
 });
 
 test('wiring: the watch uses plain HTTP only for the server the phone confirmed, and updates over HTTPS only', () => {

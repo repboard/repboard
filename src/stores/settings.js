@@ -31,7 +31,6 @@ const SERVER_SETTINGS = new Set([
   'screenKeepAwake', 'goalCelebrations', 'autoFillLastWeights', 'showCompletionSummary', 'favoriteExercises', 'customEquipment',
   'exerciseReorderMethod', 'autoCollapseCompleted', 'autoNameWorkouts', 'confirmExerciseRemoval',
   'autoGenerateWarmups', 'trackRpe',
-  'radioStations',
   'restTimerEnabled', 'restDuration', 'restAutoStart', 'restAlert',
   'restAlertVibrate', 'restAlertTone', 'restAlertToneId', 'restAlertOutput', 'restPerExercise',
   'notifLocalEnabled', 'notifPushService',
@@ -43,8 +42,6 @@ const SERVER_SETTINGS = new Set([
   'notifCoachRecommendation', 'notifClientAnswer', 'notifCoachMessage', 'notifCoachMessageEmail',
   'notifWeeklySummary', 'weeklySummaryDay', 'weeklySummaryTime',
   'bodyStatsVisible', 'exerciseLoadTypes', 'exerciseSetTypes', 'exerciseDistanceUnits',
-  'radioEnabled', 'radioProvider', 'radioUrl', 'radioUser', 'radioPassword', 'radioCrossfade', 'radioOriginalFormat',
-  'radioStationsEnabled',
   'updateCheckInterval', // hours between checks: 1, 4, 12, 24, or 0 for manual only
 ]);
 
@@ -151,9 +148,8 @@ export async function loadServerSettings() {
 // Every setting store, so a change of account can read them all again
 // (reloadSettingStores). Settings are kept per account in storage (lib/db.js),
 // but a store holds the value it read last: without this, the next account
-// to sign in saw the last one's values (notification tokens, the radio
-// password, favorites, rest kept per exercise) and could save them as its
-// own.
+// to sign in saw the last one's values (notification tokens, favorites,
+// rest kept per exercise) and could save them as its own.
 const _settingStores = [];
 const _userKey = () => { try { return localStorage.getItem('wl:userId') || ''; } catch { return ''; } };
 let _storesUser = _userKey();
@@ -331,10 +327,6 @@ export const confirmExerciseRemoval = createSettingStore('confirmExerciseRemoval
 export const autoGenerateWarmups    = createSettingStore('autoGenerateWarmups', false);
 export const trackRpe               = createSettingStore('trackRpe', false);
 
-// Radio stations (user-managed list of streaming URLs): [{id, name, url, genre}]
-export const radioStations = createSettingStore('radioStations', []);
-export const radioStationsEnabled = createSettingStore('radioStationsEnabled', false);
-
 // Rest timer
 export const restTimerEnabled = createSettingStore('restTimerEnabled', false);
 export const restDuration     = createSettingStore('restDuration',     90);
@@ -414,15 +406,6 @@ export const exerciseSetTypes = createSettingStore('exerciseSetTypes', {});
 // Shape: { [exercise_id]: 'm' | 'km' | 'yd' | 'mi' }. An entry's own
 // distance_unit wins; see distanceUnitOf in src/lib/workout.js.
 export const exerciseDistanceUnits = createSettingStore('exerciseDistanceUnits', {});
-
-// Radio / Music
-export const radioEnabled  = createSettingStore('radioEnabled',  false);
-export const radioProvider = createSettingStore('radioProvider',  'subsonic');
-export const radioUrl      = createSettingStore('radioUrl',      '');
-export const radioUser     = createSettingStore('radioUser',     '');
-export const radioPassword = createSettingStore('radioPassword', '');
-export const radioCrossfade = createSettingStore('radioCrossfade', 0); // 0 = off, 1-12 seconds
-export const radioOriginalFormat = createSettingStore('radioOriginalFormat', false);
 
 // Units
 export const weightUnit  = createSettingStore('weightUnit',  'lbs');

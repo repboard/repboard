@@ -3720,7 +3720,7 @@
   .page {
     min-height: 100dvh;
     background: var(--bg);
-    padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--mini-player-h, 0px) + 80px);
+    padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 80px);
   }
 
   /* Pull-to-refresh indicator. Lives above the page header at translate
@@ -4507,7 +4507,7 @@
   /* FABs */
   .fab-group {
     position: fixed;
-    bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--mini-player-h, 0px) + 16px);
+    bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px);
     right: 16px;
     display: flex; flex-direction: column; gap: 10px;
     z-index: 30;

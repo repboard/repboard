@@ -43,7 +43,6 @@
     "exercises":  "Exercises",
     "programs":   "Programs",
     "statistics": "Stats",
-    "radio":      "Radio",
     "settings":   "Settings"
   },
   "sync": {
@@ -99,7 +98,6 @@
     "workout_editor":  { "title": "Workout Editor" },
     "statistics":      { "title": "Statistics" },
     "progress":        { "title": "Progress" },
-    "radio":           { "title": "Radio" },
     "coaching":        { "title": "Coaching" },
     "settings":        { "title": "Settings" },
     "profile":         { "title": "Profile" }
@@ -548,7 +546,6 @@
     "workout":         { "section": "Workout" },
     "statistics":      { "section": "Statistics" },
     "trace":           { "section": "AI Assistant" },
-    "radio":           { "section": "Radio" },
     "federation":      { "section": "NutriTrace" },
     "catalog":         { "section": "Exercise Catalog" },
     "backup":          { "section": "Backup & Restore" },
@@ -1254,42 +1251,6 @@
     },
     "delete_catalog": "Delete Catalog"
   },
-  "settings_radio": {
-    "self_hosted":           "Self-Hosted Music",
-    "self_hosted_hint":      "Stream from a Subsonic-compatible server (Navidrome, Jellyfin, Airsonic, etc.)",
-    "streaming_stations":    "Streaming Stations",
-    "streaming_stations_hint": "Listen to internet radio. Add stations from the directory or paste a stream URL.",
-    "provider":              "Provider",
-    "emby":                  "Emby",
-    "jellyfin":              "Jellyfin",
-    "plex":                  "Plex",
-    "server_url":            "Server URL",
-    "crossfade":             "Crossfade",
-    "crossfade_hint":        "Blend tracks together during transitions",
-    "off":                   "Off",
-    "highest_quality":       "Highest Quality Playback",
-    "plex_token": "Plex Token",
-    "plex_token_ph": "Token from plex.tv/claim",
-    "username": "Username",
-    "username_ph": "username",
-    "api_key": "API Key",
-    "api_key_ph": "API key from Emby dashboard",
-    "password": "Password",
-    "password_ph": "password",
-    "crossfade_seconds": "{s}s",
-    "highest_quality_hint": "Stream original format when your library is homogeneous; falls back automatically for mixed queues",
-    "banner": {
-      "configured": "Configured",
-      "test_ok": "Last test succeeded; click Test again to re-verify",
-      "test_hint": "Click Test to verify these credentials",
-      "test_failed_named": "{provider} test failed. Check the URL and credentials below.",
-      "test_failed": "Server test failed. Check the URL and credentials below."
-    },
-    "toast": {
-      "connected_to": "Connected to {provider}",
-      "connected": "Connected to your music server"
-    }
-  },
   "settings_email": {
     "smtp_host_required":    "SMTP test failed: host required",
     "invalid_email":         "Enter a valid email address",
@@ -1475,55 +1436,6 @@
     "sign_in_with":            "Sign In with {provider}",
     "or":                      "or",
     "cors":                    "Your server answered, but the app can't read its answers: usually a reverse proxy in front of it removed the headers the app needs (CORS). Let the proxy pass RepBoard's Access-Control-Allow-Origin header, or allow https://app.lifttrace.local in its CORS settings."
-  },
-  "radio": {
-    "toast": {
-      "name_url_required":     "Name and URL are required",
-      "station_added":         "Station added",
-      "station_updated":       "Station updated",
-      "renamed_to":            "Renamed to \"{name}\"",
-      "moved_ungrouped":       "Stations moved to Ungrouped",
-      "no_metadata":           "No station metadata found",
-      "cant_probe":            "Could not probe station",
-      "no_icon":               "No icon found, try pasting homepage URL above",
-      "rb_search_failed":      "Radio-Browser search failed",
-      "added_named":           "Added \"{name}\"",
-      "no_artists":            "No artists found, check your media server library",
-      "cant_update_fav":       "Could not update favorite",
-      "add_station_first":     "Add a station first",
-      "added_to_queue":        "Added to queue",
-      "playing_next":          "Playing next"
-    },
-    "search_library":          "Search Library",
-    "search":                  "Search",
-    "play_random_station":     "Play a random station from your list",
-    "play_random_mix":         "Play a random mix of 50 songs from your library",
-    "search_ph":               "Search artists, albums, songs…",
-    "songs":                   "Songs",
-    "albums":                  "Albums",
-    "artists":                 "Artists",
-    "unstar":                  "Unstar",
-    "my_stations":             "My Stations",
-    "browse":                  "Browse",
-    "rename_group":            "Rename Group",
-    "drag_reorder":            "Drag to Reorder",
-    "move_up":                 "Move Up",
-    "move_down":               "Move Down",
-    "name":                    "Name",
-    "name_ph":                 "SomaFM Groove Salad",
-    "stream_url":              "Stream URL",
-    "genre":                   "Genre",
-    "optional":                "(optional)",
-    "homepage":                "Homepage",
-    "for_icon_lookup":         "(used for icon lookup)",
-    "group":                   "Group",
-    "icon_url":                "Icon URL",
-    "new_name":                "New Name",
-    "leave_empty_ungroup":     "(leave empty to ungroup)",
-    "confirm": {
-      "delete_station_title": "Delete station?",
-      "delete_station_msg":   "\"{name}\" will be removed from your stations list."
-    }
   },
   "workout_editor": {
     "gone": "This workout was deleted elsewhere, so your changes here can't be saved.",

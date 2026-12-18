@@ -2093,7 +2093,7 @@ const scenarios = {
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
     await syncNow();
     st.gotifyToken.set('athlete-secret');
-    st.radioPassword.set('athlete-radio');
+    st.exerciseDbApiKey.set('athlete-edb');
     st.favoriteExercises.set([101]);
     st.restPerExercise.set({ 101: 90 });
     const settings = async (who) => web(who, 'GET', '/api/settings');
@@ -2102,13 +2102,13 @@ const scenarios = {
     // Changed just before the switch: still waiting to be sent. (A setting the
     // server sends back: a token only the server uses comes back as dots,
     // TraceApps/cooktrace#92.)
-    st.radioPassword.set('athlete-late');
+    st.exerciseDbApiKey.set('athlete-late');
     // The coach signs in on this phone.
     platform.setAuthToken(tokens.other);
     localStorage.setItem('wl:userId', String(coach.id));
     await la.prepareLocalAccount(coach, { confirm: async () => true });
     const seen = {
-      gotify: get(st.gotifyToken), radio: get(st.radioPassword), favorites: get(st.favoriteExercises),
+      gotify: get(st.gotifyToken), exerciseDb: get(st.exerciseDbApiKey), favorites: get(st.favoriteExercises),
       rest: get(st.restPerExercise), workout: get(wk.todayLog),
     };
     // What the rest timer does at the end of a rest: its value, plus one.
@@ -2122,8 +2122,8 @@ const scenarios = {
     await auth.logout();
     return {
       seen,
-      coachServer: { gotify: coachServer.gotifyToken ?? null, radio: coachServer.radioPassword ?? null, favorites: coachServer.favoriteExercises ?? null, rest: coachServer.restPerExercise },
-      athleteServer: (await settings('phone')).radioPassword,
+      coachServer: { gotify: coachServer.gotifyToken ?? null, exerciseDb: coachServer.exerciseDbApiKey ?? null, favorites: coachServer.favoriteExercises ?? null, rest: coachServer.restPerExercise },
+      athleteServer: (await settings('phone')).exerciseDbApiKey,
       afterSignOut: get(st.ntfyToken),
     };
   },
@@ -2497,14 +2497,14 @@ const scenarios = {
     await syncNow();
     localStorage.setItem(`wl_u${coach}_forceMobileLayout`, 'true');
     // A setting the server sends back (TraceApps/cooktrace#92).
-    st.radioPassword.set('athlete-radio-late');
+    st.exerciseDbApiKey.set('athlete-edb-late');
     await auth.logout();
-    const afterSignOut = { token: platform.getAuthToken(), radio: get(st.radioPassword) };
+    const afterSignOut = { token: platform.getAuthToken(), exerciseDb: get(st.exerciseDbApiKey) };
     platform.setAuthToken(tokens.other);
     await auth.loadAuthState();
     return {
       afterSignOut,
-      athleteServer: (await web('phone', 'GET', '/api/settings')).radioPassword ?? null,
+      athleteServer: (await web('phone', 'GET', '/api/settings')).exerciseDbApiKey ?? null,
       coachLocal: get(st.forceMobileLayout),
     };
   },

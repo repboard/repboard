@@ -12,7 +12,6 @@
     "exercises": "Oefeningen",
     "programs": "Programma",
     "statistics": "Statistieken",
-    "radio": "Radio",
     "settings": "Instellingen"
   },
   "sync": {
@@ -75,9 +74,6 @@
     },
     "progress": {
       "title": "Voortgang"
-    },
-    "radio": {
-      "title": "Radio"
     },
     "coaching": {
       "title": "Begeleiding"

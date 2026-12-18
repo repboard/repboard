@@ -378,7 +378,7 @@
 
 
 <style>
-  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--mini-player-h, 0px) + 16px); }
+  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px); }
 
   /* page-header styled globally in base.css */
   .header-actions { display: flex; gap: 8px; align-items: center; }

@@ -12,7 +12,7 @@
    `will-change: transform` would promote this element to its own
    stacking context + containing block for fixed descendants — risky
    on mobile WebViews where it can mis-position position:fixed siblings
-   (BottomNav on the Radio route was being pushed below the viewport). */
+   (a pinned BottomNav was being pushed below the viewport). */
 .page-transition {
   will-change: opacity;
 }

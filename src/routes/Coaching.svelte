@@ -1321,7 +1321,7 @@
   on:noted={onClipNoted} />
 
 <style>
-  .page { padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--mini-player-h, 0px) + 16px); }
+  .page { padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px); }
   .content { padding: 16px var(--page-px); display: flex; flex-direction: column; gap: 12px; }
   .back-btn { background: none; border: none; cursor: pointer; color: var(--text-2); padding: 6px; display: flex; border-radius: var(--radius-sm); }
   .back-btn:hover { background: var(--surface-2); }

@@ -167,7 +167,7 @@
 </div>
 
 <style>
-  .page { padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--mini-player-h, 0px) + 16px); }
+  .page { padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px); }
   .content { padding: 4px var(--page-px) 16px; display: flex; flex-direction: column; gap: 12px; }
   .coach-page { max-width: 720px; }
   .card { border-left: 3px solid var(--accent); padding: 16px; }

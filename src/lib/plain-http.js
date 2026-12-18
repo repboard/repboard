@@ -15,7 +15,7 @@
  *   - images, audio, video and frames, through a Content-Security-Policy
  *     (mediaPolicy below);
  *   - native downloads and players, given only an address that passed
- *     requestAllowed() (and, for the radio player, the one origin it may use);
+ *     requestAllowed();
  *   - the watch, by its own Kotlin copy of the rule and the confirmation
  *     mirroredConfirmation() hands it with the server address.
  * Anything else over http:// is refused, as Android refused it before.

@@ -200,15 +200,15 @@ export function resolveAssetUrl(path) {
       const fullUrl = path.startsWith('http') ? path : url + path;
       if (_imageMap[fullUrl]) return _imageMap[fullUrl];
     }
-    // External URLs (radio station logos, iHeart amgArtworkURL, etc.) load
-    // directly through the WebView. capacitor.config.ts has
-    // allowMixedContent: true so HTTP-only URLs work too. We do NOT proxy
-    // them through /api/proxy — that endpoint is JSON-only with a strict
-    // domain allowlist (wger / RapidAPI), it 403s on everything else.
+    // External URLs load directly through the WebView. capacitor.config.ts
+    // has allowMixedContent: true so HTTP-only URLs work too. We do NOT
+    // proxy them through /api/proxy — that endpoint is JSON-only with a
+    // strict domain allowlist (wger / RapidAPI), it 403s on everything
+    // else.
     if (path.startsWith('http')) return path;
-    // Server-hosted relative paths (/api/subsonic/getCoverArt, /uploads/…)
-    // need the server origin + an auth-query token because the WebView's
-    // <img> loader can't carry an Authorization header.
+    // Server-hosted relative paths (/uploads/…) need the server origin +
+    // an auth-query token because the WebView's <img> loader can't carry
+    // an Authorization header.
     if (url) return _withAuthQuery(url + path);
   }
   // PWA: prefix server-relative paths with base path so they resolve under

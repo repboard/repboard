@@ -10,8 +10,8 @@
  * path began /api/ or /uploads/, so an OpenAI-compatible base URL of
  * https://openrouter.ai/api became https://<lifttrace-server>/api/v1/chat/
  * completions and answered 404 (issue #118, found by @kgenerozov). Any third
- * party with an /api/ path went the same way: a shared exercise link, a music
- * server's stream.
+ * party with an /api/ path went the same way: a shared exercise link, another
+ * service's own API.
  *
  * Kept pure, with the app's own origins passed in, so the routing rules can
  * be tested without a browser.

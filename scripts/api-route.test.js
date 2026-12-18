@@ -34,7 +34,7 @@ test('no third party is claimed for having an /api/ or /uploads/ path', () => {
   for (const url of [
     'https://example.com/api/test',
     'https://example.com/uploads/photo.jpg',
-    'https://music.example.net/api/stream/42',       // a music server's stream
+    'https://media.example.net/api/stream/42',       // another service's own API
     'https://gist.example.org/api/exercise.json',    // a shared exercise link
   ]) {
     assert.equal(isInterceptable(url, NATIVE), false, url);

@@ -3,7 +3,6 @@
   import AttachImageButton from './AttachImageButton.svelte';
   import { closeOnBack } from '../../lib/back-stack.js';
   import { onMount, onDestroy, tick } from 'svelte';
-  import { writable } from 'svelte/store';
   import { fly, fade } from 'svelte/transition';
   import { cubicOut } from 'svelte/easing';
   import { _ } from 'svelte-i18n';
@@ -24,20 +23,12 @@
   import { trainedDates, shiftDate, hasWorkingSet, exercisesOf } from '../../lib/trained-day.js';
   import { LtApi } from '../../lib/api.js';
   import { currentDate, todayLog, activeProgram, saveWorkout } from '../../stores/workout.js';
-  import { isPlaying, currentTrack, getAudioForAnalyser } from '../../stores/player.js';
   import { showError } from '../../stores/toast.js';
   import { createToolsNotice } from '../../lib/tool-support.js';
   import { confirmDialog } from '../../stores/confirmDialog.js';
   import { parseInput as smartParse, matchExercises, mergeIntoWorkout } from '../../lib/smartLogWorkout.js';
   import SmartLogModal from '../diary/SmartLogModal.svelte';
-  import TraceFaceMusic from './TraceFaceMusic.svelte';
-  // TraceFaceMusic is always mounted; the `playing` prop drives a CSS
-  // transition that drops the headphones onto the head when music
-  // starts and slips them off when it stops. Gate on both isPlaying
-  // and a non-null currentTrack as defense-in-depth, pause flips
-  // isPlaying false on its own, but some stop paths only clear
-  // currentTrack, so checking both keeps the overlay in sync.
-  $: _headphonesOn = $isPlaying && $currentTrack != null;
+  import TraceFace from './TraceFace.svelte';
   // (Component is named "Trace", the AI persona used across TraceApps.
   // Originally shipped as "LiftBot"; renamed for brand cohesion with NutriTrace.)
 
@@ -70,147 +61,7 @@
     } catch {}
   });
 
-  // ── Frequency visualizer ring (reacts to currently playing music) ─────────
-  // Two paths feed the same `freqBars` store:
-  //   1. Web Audio AnalyserNode (music tracks via the audio element)
-  //   2. Native LtRadioPlayer FFT events (radio streams on Capacitor ,
-  //      audio plays natively via ExoPlayer, the AnalyserNode can't see it)
-  // Uses a writable store rather than `let freqBars = …`. Under Svelte 5
-  // compat mode, reassigning a `let` array from inside a RAF callback
-  // doesn't reliably re-trigger `{#each}`, so the bars rendered as a
-  // frozen frame (looks "always at max" because the first non-zero frame
-  // sticks). Stores update through `subscribe`, which is the same in
-  // both Svelte 4 and 5.
-  const VIZ_N = 32;
-  const freqBars = writable(new Array(VIZ_N).fill(0));
-  let _vizCtx = null;
-  let _vizAnalyser = null;
-  let _vizData = null;
-  let _vizRaf = null;
-  let _nativeFftUnsub = null;
-
-  async function _setupViz() {
-    // Native ExoPlayer path, radio streams on Capacitor. The audio doesn't
-    // pass through the WebView's <audio> element so AnalyserNode sees
-    // nothing; instead the LtRadioPlayer plugin emits real FFT data
-    // captured by android.media.audiofx.Visualizer attached to the
-    // ExoPlayer audio session.
-    try {
-      const { isAvailable, onFft } = await import('../../lib/native-player.js');
-      if (isAvailable() && !_nativeFftUnsub) {
-        _nativeFftUnsub = onFft(_onNativeFft);
-      }
-    } catch {}
-
-    if (_vizAnalyser) {
-      if (_vizCtx?.state === 'suspended') _vizCtx.resume().catch(() => {});
-      if (!_vizRaf) _tickViz();
-      return;
-    }
-    const a = getAudioForAnalyser();
-    if (!a) return;
-    try {
-      _vizCtx = new (window.AudioContext || window.webkitAudioContext)();
-      const node = _vizCtx.createMediaElementSource(a);
-      _vizAnalyser = _vizCtx.createAnalyser();
-      _vizAnalyser.fftSize = 64;           // 32 frequency bins
-      _vizAnalyser.smoothingTimeConstant = 0.75;
-      node.connect(_vizAnalyser);
-      _vizAnalyser.connect(_vizCtx.destination);
-      _vizData = new Uint8Array(_vizAnalyser.frequencyBinCount);
-      _tickViz();
-    } catch(e) {
-      console.warn('[trace-viz] setup failed:', e?.message);
-      _vizCtx = null; _vizAnalyser = null;
-    }
-  }
-
-
-  function _tickViz() {
-    if (!_vizAnalyser || !_vizData) { _vizRaf = null; return; }
-    _vizAnalyser.getByteFrequencyData(_vizData);
-    freqBars.set(Array.from(_vizData).map(v => v / 255));
-    _vizRaf = requestAnimationFrame(_tickViz);
-  }
-
-  /**
-   * Native FFT capture from FftAudioProcessor. Java side matches
-   * Chromium's RealtimeAnalyser (fftSize=64, Blackman + window-gain
-   * compensation, 1/N normalization, smoothingTimeConstant=0.75 on
-   * linear magnitudes before dB, dB [-100, -30]).
-   *
-   * The FFT bytes are stored as a TARGET; a separate RAF loop
-   * (_renderTick) eases the displayed bars toward the target every
-   * frame. This decouples data updates from render updates so the ring
-   * stays fluid even when the WebView's SVG render pipeline misses a
-   * frame, the bars keep gliding toward the most recent FFT.
-   */
-  const _targetBars = new Float32Array(VIZ_N);
-  const _displayBars = new Float32Array(VIZ_N);
-  // RENDER_LERP at 0.08 over-dampened the Android visualizer: the Java
-  // side already applies the W3C-spec 0.75 smoothing on linear magnitudes
-  // BEFORE dB conversion (FftAudioProcessor.SMOOTHING), so a second lerp
-  // layer of 8%/frame meant the displayed bars couldn't catch up to peaks
-  // before the source decayed. The PWA path writes data directly to the
-  // store with no second-layer smoothing, it relies entirely on
-  // AnalyserNode's internal 0.75 STC. 0.35 keeps just enough easing to
-  // hide occasional Capacitor-bridge frame drops while letting bars reach
-  // ~93% of any peak within five 60Hz frames (~80ms).
-  const RENDER_LERP = 0.35;
-  let _renderRaf = null;
-
-  function _onNativeFft(bins) {
-    if (!bins || !bins.length) return;
-    const n = Math.min(VIZ_N, bins.length);
-    // bins are already Float32Array of 0..1 magnitudes (decoded by
-    // _decodeFft in native-player.js, byte/255). Copy straight in.
-    for (let i = 0; i < n; i++) _targetBars[i] = bins[i];
-    for (let i = n; i < VIZ_N; i++) _targetBars[i] = 0;
-    if (!_renderRaf) _renderTick();
-  }
-
-  function _renderTick() {
-    // Lerp every bar 30% of the way toward its current target. Bars
-    // settle within ~10 frames of any change. Cheaper than re-rendering
-    // 32 SVG lines at the raw data rate, smoother than rendering at
-    // exactly the data rate.
-    const out = new Array(VIZ_N);
-    let anyMoving = false;
-    for (let i = 0; i < VIZ_N; i++) {
-      const delta = _targetBars[i] - _displayBars[i];
-      if (Math.abs(delta) > 0.001) {
-        _displayBars[i] += delta * RENDER_LERP;
-        anyMoving = true;
-      } else if (_displayBars[i] !== _targetBars[i]) {
-        _displayBars[i] = _targetBars[i];
-      }
-      out[i] = _displayBars[i];
-    }
-    freqBars.set(out);
-    // Keep the loop alive as long as something's still moving OR data is
-    // still arriving. _onNativeFft restarts the loop if it stops between
-    // FFT frames.
-    _renderRaf = anyMoving ? requestAnimationFrame(_renderTick) : null;
-  }
-
-  function _stopViz() {
-    if (_vizRaf) { cancelAnimationFrame(_vizRaf); _vizRaf = null; }
-    if (_renderRaf) { cancelAnimationFrame(_renderRaf); _renderRaf = null; }
-    if (_nativeFftUnsub) { try { _nativeFftUnsub(); } catch {} _nativeFftUnsub = null; }
-    _targetBars.fill(0);
-    _displayBars.fill(0);
-    freqBars.set(new Array(VIZ_N).fill(0));
-  }
-
-  $: if ($isPlaying) {
-    setTimeout(_setupViz, 150);
-  } else {
-    _stopViz();
-  }
-
   onDestroy(() => {
-    _stopViz();
-    try { _vizCtx?.close(); } catch {}
     if (typeof window !== 'undefined') window.removeEventListener('resize', _clampFab);
   });
 
@@ -810,41 +661,12 @@ To act, call the tool. Never write a tool call or tool syntax into your reply as
       aria-label={$_('trace.fab_label')}
       title={$_('trace.fab_tooltip')}
     >
-      {#if $isPlaying && !recordingMode}
-        <svg class="lb-viz-ring" viewBox="0 0 128 128" aria-hidden="true" transition:fade={{ duration: 400 }}>
-          <defs>
-            <filter id="lb-viz-glow" x="-60%" y="-60%" width="220%" height="220%">
-              <feGaussianBlur in="SourceGraphic" stdDeviation="1.8" result="blur" />
-              <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-            </filter>
-          </defs>
-          <g filter="url(#lb-viz-glow)">
-            {#each $freqBars as v, i}
-              {@const angle = (i / VIZ_N) * Math.PI * 2 - Math.PI / 2}
-              {@const r1 = 34}
-              {@const barLen = v * 20}
-              {#if barLen > 0.5}
-                <line
-                  x1={64 + r1 * Math.cos(angle)}
-                  y1={64 + r1 * Math.sin(angle)}
-                  x2={64 + (r1 + barLen) * Math.cos(angle)}
-                  y2={64 + (r1 + barLen) * Math.sin(angle)}
-                  stroke="currentColor"
-                  stroke-width="2.5"
-                  stroke-linecap="round"
-                  opacity={0.3 + v * 0.7}
-                />
-              {/if}
-            {/each}
-          </g>
-        </svg>
-      {/if}
       {#if recordingMode}
         <span class="material-symbols-rounded" style="font-size:30px;color:#fff;position:relative;z-index:1">mic</span>
       {:else if panelOpen}
         <span class="material-symbols-rounded" style="font-size:26px;position:relative;z-index:1">close</span>
       {:else}
-        <div class="fab-robot-wrap"><TraceFaceMusic size={38} playing={_headphonesOn} /></div>
+        <div class="fab-robot-wrap"><TraceFace size={38} /></div>
       {/if}
       {#if hasUnread && !panelOpen && !recordingMode}
         <div class="lb-badge" transition:fade={{ duration: 120 }}></div>
@@ -870,7 +692,7 @@ To act, call the tool. Never write a tool call or tool syntax into your reply as
         <div class="lb-header">
           <div class="lb-header-brand">
             <div class="lb-avatar">
-              <TraceFaceMusic size={28} playing={_headphonesOn} />
+              <TraceFace size={28} />
             </div>
             <div>
               <div class="lb-header-name">{botName}</div>
@@ -891,7 +713,7 @@ To act, call the tool. Never write a tool call or tool syntax into your reply as
           {#if messages.length === 0}
             <div class="lb-welcome">
               <div class="lb-welcome-avatar">
-                <TraceFaceMusic size={52} playing={_headphonesOn} />
+                <TraceFace size={52} />
               </div>
               <div class="lb-welcome-name">{botName}</div>
               <p class="lb-welcome-desc">Ask me anything, workout programming, exercise form, progressive overload, recovery. You can attach photos for form checks!</p>
@@ -914,7 +736,7 @@ To act, call the tool. Never write a tool call or tool syntax into your reply as
             <div class="lb-msg" class:user={msg.role === 'user'}>
               {#if msg.role === 'assistant'}
                 <div class="lb-msg-avatar">
-                  <TraceFaceMusic size={22} playing={_headphonesOn} />
+                  <TraceFace size={22} />
                 </div>
               {/if}
               <div class="lb-msg-body">
@@ -951,7 +773,7 @@ To act, call the tool. Never write a tool call or tool syntax into your reply as
           {#if sending}
             <div class="lb-msg">
               <div class="lb-msg-avatar">
-                <TraceFaceMusic size={22} playing={_headphonesOn} />
+                <TraceFace size={22} />
               </div>
               <div class="lb-msg-body">
                 <div class="lb-bubble lb-typing">
@@ -1090,16 +912,6 @@ To act, call the tool. Never write a tool call or tool syntax into your reply as
     0%   { box-shadow: 0 8px 32px rgba(0,0,0,0.35), 0 0 0 0   transparent; }
     50%  { box-shadow: 0 8px 32px rgba(0,0,0,0.35), 0 0 0 16px var(--accent-dim); }
     100% { box-shadow: 0 8px 32px rgba(0,0,0,0.35), 0 0 0 0   transparent; }
-  }
-
-  /* Frequency visualizer ring, radiates outward from the FAB edge */
-  .lb-viz-ring {
-    position: absolute;
-    top: -34px; left: -34px; right: -34px; bottom: -34px;
-    pointer-events: none;
-    z-index: 0;
-    overflow: visible;
-    color: var(--accent);
   }
 
   /* FAB robot wrapper */

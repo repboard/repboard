@@ -20,7 +20,6 @@ const FILES = [
 // Text that is the same in every language: names, addresses, formats, code.
 const KEEP = new Set([
   'LiftTrace', 'TraceApps', '(AGPL-3.0)', 'RGB', '/api/mcp',
-  'Subsonic (Navidrome, Airsonic, Gonic)',
   'https://nutritrace.example.com', 'write:workouts', 'nt_pat_…', 'you@example.com',
   'https://lifttrace.example.com', '#rrggbb',
   'console.anthropic.com', 'platform.openai.com', 'aistudio.google.com',
@@ -76,7 +75,7 @@ test('the Settings messages are valid ICU, and the new ones have no long dashes'
     if (IntlMessageFormat) assert.doesNotThrow(() => new IntlMessageFormat(v, 'en', undefined, { ignoreTag: true }), k); // svelte-i18n's default
   }
   const DASHES = new RegExp(`[${String.fromCharCode(0x2013)}${String.fromCharCode(0x2014)}]`);
-  for (const k of ['connection_status', 'settings_workout.goals.weekly_cardio_desc', 'settings_units', 'settings_email.banner', 'settings_radio.banner', 'settings_diagnostics.fold_flat']) {
+  for (const k of ['connection_status', 'settings_workout.goals.weekly_cardio_desc', 'settings_units', 'settings_email.banner', 'settings_diagnostics.fold_flat']) {
     const v = k.split('.').reduce((o, p) => o?.[p], en);
     assert.doesNotMatch(JSON.stringify(v), DASHES, k);
   }

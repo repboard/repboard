@@ -4,7 +4,6 @@
     "exercises": "动作",
     "programs": "计划",
     "statistics": "统计",
-    "radio": "电台",
     "settings": "设置"
   },
   "sync": {
@@ -73,9 +72,6 @@
     },
     "progress": {
       "title": "进度"
-    },
-    "radio": {
-      "title": "电台"
     },
     "coaching": {
       "title": "教练"
@@ -456,9 +452,6 @@
     },
     "trace": {
       "section": "AI 助手"
-    },
-    "radio": {
-      "section": "电台"
     },
     "federation": {
       "section": ""
@@ -999,21 +992,6 @@
       "delete_catalog_msg": "此目录中的所有 {count} 个动作将从你的动作库中隐藏。训练历史会保留其链接 — 稍后重新导入同一目录即可原位恢复。"
     }
   },
-  "settings_radio": {
-    "self_hosted": "自托管音乐",
-    "self_hosted_hint": "从兼容 Subsonic 的服务器串流音乐（Navidrome、Jellyfin、Airsonic 等）",
-    "streaming_stations": "流媒体电台",
-    "streaming_stations_hint": "收听网络电台。从目录中添加电台，或粘贴流媒体 URL。",
-    "provider": "提供商",
-    "emby": "",
-    "jellyfin": "",
-    "plex": "",
-    "server_url": "服务器 URL",
-    "crossfade": "淡入淡出",
-    "crossfade_hint": "在过渡期间将曲目混合",
-    "off": "关闭",
-    "highest_quality": "最高质量播放"
-  },
   "settings_email": {
     "smtp_host_required": "SMTP 测试失败：需要主机",
     "invalid_email": "请输入有效的电子邮箱地址",
@@ -1141,55 +1119,6 @@
     "merge_both": "合并两者",
     "migration_complete": "迁移完成",
     "continue": "继续"
-  },
-  "radio": {
-    "toast": {
-      "name_url_required": "名称和 URL 为必填项",
-      "station_added": "电台已添加",
-      "station_updated": "电台已更新",
-      "renamed_to": "已重命名为“{name}”",
-      "moved_ungrouped": "电台已移至未分组",
-      "no_metadata": "未找到电台元数据",
-      "cant_probe": "无法探测电台",
-      "no_icon": "未找到图标，请尝试在上方粘贴主页 URL",
-      "rb_search_failed": "Radio-Browser 搜索失败",
-      "added_named": "已添加“{name}”",
-      "no_artists": "未找到艺术家，请检查你的媒体服务器库",
-      "cant_update_fav": "无法更新收藏",
-      "add_station_first": "请先添加一个电台",
-      "added_to_queue": "已添加到队列",
-      "playing_next": "接下来播放"
-    },
-    "search_library": "搜索库",
-    "search": "搜索",
-    "play_random_station": "从你的列表中随机播放一个电台",
-    "play_random_mix": "从你的库中随机播放 50 首歌曲的混合",
-    "search_ph": "搜索艺术家、专辑、歌曲…",
-    "songs": "歌曲",
-    "albums": "专辑",
-    "artists": "艺术家",
-    "unstar": "取消星标",
-    "my_stations": "我的电台",
-    "browse": "浏览",
-    "rename_group": "重命名分组",
-    "drag_reorder": "拖动以重新排序",
-    "move_up": "上移",
-    "move_down": "下移",
-    "name": "名称",
-    "name_ph": "",
-    "stream_url": "流媒体 URL",
-    "genre": "流派",
-    "optional": "（可选）",
-    "homepage": "主页",
-    "for_icon_lookup": "（用于图标查找）",
-    "group": "分组",
-    "icon_url": "图标 URL",
-    "new_name": "新名称",
-    "leave_empty_ungroup": "（留空以取消分组）",
-    "confirm": {
-      "delete_station_title": "删除电台？",
-      "delete_station_msg": "“{name}”将从你的电台列表中移除。"
-    }
   },
   "workout_editor": {
     "toast": {

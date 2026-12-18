@@ -24,7 +24,6 @@
   import SettingsWorkout from '../components/settings/SettingsWorkout.svelte';
   import SettingsStatistics from '../components/settings/SettingsStatistics.svelte';
   import SettingsTrace from '../components/settings/SettingsTrace.svelte';
-  import SettingsRadio from '../components/settings/SettingsRadio.svelte';
   import SettingsFederation from '../components/settings/SettingsFederation.svelte';
   import SettingsCatalog from '../components/settings/SettingsCatalog.svelte';
   import SettingsBackup from '../components/settings/SettingsBackup.svelte';
@@ -566,7 +565,6 @@
     units:          ['language','languages','units','measurement','measurement system','format','date','time','12h','24h','locale','region','regional','weight unit','height unit','lbs','kg','cm','ft','imperial','metric'],
     statistics:     ['statistics','stats','chart','bar','line','average','trend','y-axis','zero','calorie','calories','kcal'],
     trace:          ['trace','ai','assistant','test connection','connection','failed to fetch','cors','v1','without','chat','provider','model','custom model','model id','claude','openai','gemini','sonnet','opus','haiku','fable','gpt','gpt-6','luna','sol','terra','gemini 3','flash','flash lite','pro preview','ollama','lm studio','deepseek','groq','localai','vllm','llama.cpp','mistral','base url','oai-compat','openai compatible','api key','rapidapi','artificial intelligence','bot','voice','hold to record','smart log','smart add','microphone','speech','attach','image','voice language','voice input','language','environment','env','locked'],
-    radio:          ['radio','music','player','subsonic','navidrome','jellyfin','streaming','audio','playlist'],
     federation:     ['federation','nutritrace','nt','sync','integration','calorie sync','log workouts','log calories','api','api token','access token','instance','wearable','double count'],
     catalog:        ['catalog','catalogue','exercise','exercises','source','sources','wger','free','db','exercisedb','rapidapi','import','sync','library','custom','custom exercise','custom exercises','my exercises','create exercise','offline','offline exercise library','image cache'],
     data:           ['data','export','import','backup','reset','json','defaults','local backup','full backup','restore','schedule'],
@@ -666,7 +664,6 @@
     statistics:       { titleKey: 'settings.statistics.section',        icon: 'bar_chart' },
     catalog:          { titleKey: 'settings.catalog.section',           icon: 'library_books' },
     trace:            { titleKey: 'settings.trace.section',             icon: 'smart_toy' },
-    radio:            { titleKey: 'settings.radio.section',             icon: 'radio' },
     federation:       { titleKey: 'settings.federation.section',        icon: 'link' },
     serverConnection: { titleKey: 'settings.server.section',            icon: 'cloud' },
     notifications:    { titleKey: 'settings.notifications.section',     icon: 'notifications' },
@@ -746,7 +743,6 @@
     units: false,
     statistics: false,
     trace: false,
-    radio: false,
     federation: false,
     catalog: false,
     data: false,
@@ -789,7 +785,7 @@
 
   // User management + enable flow moved into SettingsUserManagement.svelte
   // Exercise import + Catalog state moved into SettingsCatalog.svelte
-  // AI key + Radio config moved into SettingsTrace.svelte / SettingsRadio.svelte
+  // AI key config moved into SettingsTrace.svelte
   // Push test moved into SettingsNotifications.svelte
   // Reset to defaults + clear-data + delete-account moved into SettingsBackup.svelte
 
@@ -990,11 +986,6 @@
   <button class="section-toggle rail-btn" class:hidden={!sectionVisible(settingsQuery, 'trace')} class:active={currentSection === 'trace'} aria-current={currentSection === 'trace' ? 'page' : undefined} on:click={() => toggleSection('trace')}>
     <span class="material-symbols-rounded si">smart_toy</span>
     <span>{$_('settings.trace.section')}</span>
-    <span class="material-symbols-rounded chevron">chevron_right</span>
-  </button>
-  <button class="section-toggle rail-btn" class:hidden={!sectionVisible(settingsQuery, 'radio')} class:active={currentSection === 'radio'} aria-current={currentSection === 'radio' ? 'page' : undefined} on:click={() => toggleSection('radio')}>
-    <span class="material-symbols-rounded si">radio</span>
-    <span>{$_('settings.radio.section')}</span>
     <span class="material-symbols-rounded chevron">chevron_right</span>
   </button>
   <button class="section-toggle rail-btn" class:hidden={!sectionVisible(settingsQuery, 'federation')} class:active={currentSection === 'federation'} aria-current={currentSection === 'federation' ? 'page' : undefined} on:click={() => toggleSection('federation')}>
@@ -1324,8 +1315,6 @@
             <SettingsCatalog visible={true} expanded={true} onToggle={backToIndex} {localOnly} />
           {:else if currentSection === 'trace'}
             <SettingsTrace visible={true} expanded={true} onToggle={backToIndex} />
-          {:else if currentSection === 'radio'}
-            <SettingsRadio visible={true} expanded={true} onToggle={backToIndex} />
           {:else if currentSection === 'federation'}
             <SettingsFederation visible={true} expanded={true} onToggle={backToIndex} />
           {:else if currentSection === 'notifications'}
@@ -1459,12 +1448,6 @@
       visible={sectionVisible(settingsQuery, 'trace')}
       expanded={expanded.trace}
       onToggle={() => toggleSection('trace')}
-    />
-
-    <SettingsRadio
-      visible={sectionVisible(settingsQuery, 'radio')}
-      expanded={expanded.radio}
-      onToggle={() => toggleSection('radio')}
     />
 
     {#if !localOnly}
@@ -1937,7 +1920,7 @@
   .page {
     min-height: 100dvh;
     background: var(--bg);
-    padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--mini-player-h, 0px) + 32px);
+    padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 32px);
   }
 
   /* Profile hero — identity card at the top of Settings (mirrors NutriTrace) */

@@ -570,7 +570,7 @@
 </Sheet>
 
 <style>
-  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--mini-player-h, 0px) + 16px); }
+  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px); }
 
   /* page-header styled globally in base.css */
   .back-btn { background: none; border: none; cursor: pointer; color: var(--text-2); padding: 6px; display: flex; border-radius: var(--radius-sm); }
@@ -759,9 +759,8 @@
       flex-direction: column;
       min-height: 0;
       /* The region fills the page, so the page is what has to leave room for
-         the nav and for the mini player and timer bars. --bottom-overlays
-         already includes the mini player, so it replaces it here rather than
-         being added on top. */
+         the nav and for the timer bars. --bottom-overlays already includes
+         them, so it replaces them here rather than being added on top. */
       padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--bottom-overlays, 0px) + 16px);
     }
     :global(html.wide-content) .page > .content,

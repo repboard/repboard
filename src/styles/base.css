@@ -193,11 +193,11 @@ input, select, textarea { font-family: inherit; }
   backdrop-filter: blur(8px) saturate(140%);
   -webkit-backdrop-filter: blur(8px) saturate(140%);
   /* Intentionally NOT setting position here. The base `.page-header { position: sticky }`
-     handles standalone routes (Programs, Statistics, Radio when banner mode is gradient/off, etc.)
-     and routes that wrap the page-header in a sticky-top container (Radio, Diary, Exercises,
-     Settings) force the inner header to `position: static` so the wrapper alone handles pinning.
-     Setting `position: sticky` here would create a nested sticky inside the wrapper that breaks
-     the outer sticky's pin behavior on Radio specifically. */
+     handles standalone routes (Programs, etc.) and routes that wrap the page-header in a
+     sticky-top container (Diary, Exercises, Statistics, Settings) force the inner header to
+     `position: static` so the wrapper alone handles pinning. Setting `position: sticky` here
+     would create a nested sticky inside the wrapper that breaks the outer sticky's pin
+     behavior on those routes. */
   overflow: hidden;          /* clip the moving pseudo-elements to the header bounds */
 }
 .page-header.banner-animated h1 {

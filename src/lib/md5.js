@@ -1,6 +1,6 @@
 /**
- * Minimal MD5 implementation for Subsonic API token auth.
- * Subsonic requires: token = md5(password + salt)
+ * Minimal MD5 implementation. Used by lib/migrate.js to build stable
+ * upload IDs from a record's identity fields.
  */
 export default function md5(str) {
   function rotl(v, s) { return (v << s) | (v >>> (32 - s)); }

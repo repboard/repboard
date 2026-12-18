@@ -1449,7 +1449,7 @@
 </Sheet>
 
 <style>
-  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--mini-player-h, 0px) + 16px); }
+  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px); }
 
   /* Metric pills */
   .metric-bar {
@@ -1955,7 +1955,7 @@
       min-width: 0;
     }
     /* Banner stays full-viewport-width at wide (matches Diary /
-       Settings / Programs / Radio pattern). Grid below aligns to
+       Settings / Programs pattern). Grid below aligns to
        its own max-width. */
     /* Top range-bar + metric-bar both hidden on wide — the left
        .stats-metric-rail owns metric navigation and the right

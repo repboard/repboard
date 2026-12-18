@@ -656,7 +656,7 @@
      scroll. `hidden` would break that. Don't change this without
      re-confirming BOTH: BottomNav stays at the screen bottom AND the
      sticky header + filter bar stay at the top during scroll. */
-  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--mini-player-h, 0px) + 16px); overflow-x: clip; }
+  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px); overflow-x: clip; }
 
   /* page-header styled globally in base.css */
   .exercise-count { font-size: 14px; color: var(--text-3); background: var(--surface-2); padding: 4px 10px; border-radius: var(--radius-full); font-variant-numeric: tabular-nums; }

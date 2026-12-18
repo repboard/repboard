@@ -1720,9 +1720,9 @@ async function _applySettings(rows, result, guard = _NO_GUARD) {
     );
     // ALSO write to localStorage + dispatch the wl:setting event so
     // running Svelte stores update without a full reload. Without this
-    // step, e.g. radioStations added on PWA only became visible on
-    // Android after a force-restart, because the in-memory store kept
-    // its localStorage-loaded value while the sync was quietly updating
+    // step, e.g. a setting added on PWA only became visible on Android
+    // after a force-restart, because the in-memory store kept its
+    // localStorage-loaded value while the sync was quietly updating
     // local SQLite in the background.
     try {
       let parsedValue = s.value;

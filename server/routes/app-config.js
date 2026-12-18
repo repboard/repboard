@@ -13,7 +13,6 @@ const ALLOWED_KEYS = new Set([
   'smtp_host', 'smtp_port', 'smtp_secure', 'smtp_user', 'smtp_pass', 'smtp_from',
   'ai_enabled', 'ai_provider', 'ai_api_key', 'ai_model',
   'session_hours',
-  'radio_url',
   'password_policy',
   // Require Two-Step Sign-In for Everyone (nutritrace#222): 'true' or off.
   'two_step_required',

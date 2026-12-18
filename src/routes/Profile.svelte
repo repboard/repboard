@@ -632,7 +632,7 @@
   /* The shared Two-Step Sign-In card (nutritrace#222) spaces its rows with gap,
      which LiftTrace's .card (a block) doesn't give it. */
   :global(.ts-card.settings-card) { display: flex; flex-direction: column; }
-  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + var(--mini-player-h, 0px) + 16px); }
+  .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px); }
 
   /* OIDC linked accounts */
   .oidc-link-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }

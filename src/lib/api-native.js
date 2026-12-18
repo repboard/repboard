@@ -1883,27 +1883,8 @@ async function handle(method, path, body, query) {
       : { url: written.url, mimeType: written.mimeType };
   }
 
-  // ── /api/proxy + /api/radio-proxy ─────────────────────────────────────
+  // ── /api/proxy ────────────────────────────────────────────────────────
   if (r === 'proxy')        throw new _Unsupported('Image proxying requires a server.');
-  if (r === 'radio-proxy') {
-    // /api/radio-proxy/now-playing?url=…   → fetch from station's own
-    //                                         status-json.xsl / stats endpoint
-    // /api/radio-proxy/info?url=…          → not available standalone
-    //                                         (would need raw header read)
-    // /api/radio-proxy/icon-suggest?url=…  → not available standalone
-    if (id === 'now-playing' && m === 'GET') {
-      const u = query?.url;
-      if (!u) return { title: '', updatedAt: null };
-      const { getNowPlaying } = await import('./radio-icy.js');
-      const r = await getNowPlaying(u);
-      return r ? { title: r.title, updatedAt: r.updatedAt, source: r.source }
-               : { title: '', updatedAt: null };
-    }
-    throw new _Unsupported('This radio proxy endpoint requires a server.');
-  }
-
-  // ── /api/subsonic ─────────────────────────────────────────────────────
-  if (r === 'subsonic') throw new _Unsupported('Subsonic music library requires a server.');
 
   // ── /api/workout-import ──────────────────────────────────────────────
   // Standalone parity for the Strong/Hevy/FitNotes/JEFit CSV importers.

@@ -2,7 +2,6 @@
   import { push } from 'svelte-spa-router';
   import { timerState, timerMs, formatTimerMs, pauseTimer, resumeTimer, resetTimer } from '../stores/workoutTimer.js';
   import { wantScreenOn, screenOn, toggleWakeLock } from '../stores/wakeLock.js';
-  import { miniPlayerVisible } from '../stores/player.js';
 
   $: active = !!$timerState;              // running OR paused
   $: running = $timerState && !$timerState.paused;
@@ -22,7 +21,7 @@
 </script>
 
 {#if visible}
-  <div class="wm-bar" class:above-miniplayer={$miniPlayerVisible}>
+  <div class="wm-bar">
     {#if active}
       <button class="wm-toggle" class:paused on:click={toggle}
         title={paused ? 'Resume timer' : 'Pause timer'}
@@ -68,10 +67,6 @@
     backdrop-filter: blur(28px) saturate(200%);
     -webkit-backdrop-filter: blur(28px) saturate(200%);
   }
-  .wm-bar.above-miniplayer {
-    bottom: calc(var(--nav-bar-h, var(--nav-h)) + var(--safe-bottom, 0px) + var(--mini-player-h, 0px) + var(--rest-h, 0px) + var(--hold-h, 0px) + 12px);
-  }
-
   .wm-toggle {
     display: flex; align-items: center; justify-content: center;
     background: var(--accent); color: var(--accent-text);

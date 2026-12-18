@@ -198,7 +198,7 @@ test('reads by kind: the services the server asks wait as long as they take, sta
   for (const p of ['/api/stats/volume?start=a&end=b', '/api/stats/progress/12?start=a&end=b', '/api/stats/records', '/api/workout/recent?limit=365', '/api/workout/history/12', '/api/exercises', '/api/exercises?search=a&limit=5', '/api/exercises/usage', '/api/cardio?start=a&end=b', '/api/cardio/stats/weekly?start=a&end=b', '/api/body-stats/range?start=a&end=b', '/api/body-stats/photos?start=a&end=b', '/api/set-media?date=2026-04-01', '/lifttrace/api/stats/streaks']) {
     assert.equal(readDeadlineMsFor(p), deadline.HEAVY_READ_MS, p);
   }
-  for (const p of ['/api/ai/models', '/api/nt/test', '/api/radio-proxy/info', '/api/exercises/sources/list', '/api/updates/server-status']) assert.equal(readDeadlineMsFor(p), null, p);
+  for (const p of ['/api/ai/models', '/api/nt/test', '/api/exercises/sources/list', '/api/updates/server-status']) assert.equal(readDeadlineMsFor(p), null, p);
 });
 
 test('a change that is sent has no deadline; while the server is known quiet, it goes into the queue unsent', async () => {
@@ -228,8 +228,8 @@ test('work that asks another service, or brings its own deadline, keeps it', asy
   const { mod } = await page();
   const given = [];
   const ok = async (url, init = {}) => { given.push([String(url), init.signal ?? null]); return new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }); };
-  for (const url of ['/api/ai/models', '/api/full-backup', '/api/nt/status', '/lifttrace/api/subsonic/ping']) await mod.offlineFetch(url, { method: 'GET' }, ok);
-  assert.deepEqual(given.map(g => g[1]), [null, null, null, null]);
+  for (const url of ['/api/ai/models', '/api/full-backup', '/api/nt/status']) await mod.offlineFetch(url, { method: 'GET' }, ok);
+  assert.deepEqual(given.map(g => g[1]), [null, null, null]);
   const own = AbortSignal.timeout(60_000);
   await mod.offlineFetch('/api/auth/me', { method: 'GET', signal: own }, ok);
   assert.equal(given.at(-1)[1], own, 'the sign-in check keeps its own deadline');

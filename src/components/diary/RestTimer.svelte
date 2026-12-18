@@ -53,9 +53,9 @@
   .rest-sticky {
     position: fixed;
     left: 12px; right: 12px;
-    /* Sit directly above the mini-player. The workout-mode pill floats
-       above us via `--rest-h` (published by this component). */
-    bottom: calc(var(--nav-bar-h, var(--nav-h)) + var(--safe-bottom, 0px) + var(--mini-player-h, 0px) + 12px);
+    /* The workout-mode pill floats above us via `--rest-h`
+       (published by this component). */
+    bottom: calc(var(--nav-bar-h, var(--nav-h)) + var(--safe-bottom, 0px) + 12px);
     max-width: 520px;
     margin: 0 auto;
     z-index: 41;

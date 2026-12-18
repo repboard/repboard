@@ -9,7 +9,6 @@
   import { APP_VERSION } from '../../lib/version.js';
   import { syncState } from '../../lib/sync.js';
   import { resolveAssetUrl, iconUrl, isNative, getNativeMode } from '../../lib/platform.js';
-  import { radioEnabled, radioUrl, radioStationsEnabled } from '../../stores/settings.js';
   import { updateAvailable } from '../../lib/updates.js';
   import { coachingBadge } from '../../stores/coaching.js';
   import { pwaUpdateReady } from '../../lib/pwa-update.js';
@@ -33,7 +32,6 @@
     { path: '/exercises',  icon: 'fitness_center', label: $_('nav.exercises')  },
     { path: '/programs',   icon: 'calendar_month', label: $_('nav.programs')   },
     { path: '/statistics', icon: 'bar_chart',      label: $_('routes.statistics.title') },
-    ...((($radioEnabled && $radioUrl) || $radioStationsEnabled) ? [{ path: '/radio', icon: 'radio', label: $_('nav.radio') }] : []),
     { path: '/settings',   icon: 'settings',       label: $_('nav.settings')   },
   ];
 

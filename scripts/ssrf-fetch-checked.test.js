@@ -127,17 +127,17 @@ test('every cloud metadata address is always refused', () => {
 test('a service address keeps only its origin and path', () => {
   assert.equal(serviceBase('http://ntfy.lan:8080/'), 'http://ntfy.lan:8080');
   assert.equal(serviceBase('http://docker:2375/containers/json?x='), 'http://docker:2375/containers/json');
-  assert.equal(serviceBase('https://jelly.example/jf#frag'), 'https://jelly.example/jf');
+  assert.equal(serviceBase('https://cook.example/recipe#frag'), 'https://cook.example/recipe');
   assert.equal(serviceBase('ftp://x'), null);
   assert.equal(serviceBase('not a url'), null);
 });
 
 test('a redirect stays on the same server only for its origin or an https upgrade', () => {
-  assert.equal(isSameServer('http://music.lan/rest/ping', 'http://music.lan/rest/x'), true);
-  assert.equal(isSameServer('http://music.lan/rest/ping', 'https://music.lan/rest/ping'), true);
-  assert.equal(isSameServer('http://music.lan:4533/', 'https://music.lan/'), false, 'a port changes the server');
-  assert.equal(isSameServer('https://music.lan/', 'http://music.lan/'), false, 'never a downgrade');
-  assert.equal(isSameServer('http://music.lan/', 'https://evil.example/'), false);
+  assert.equal(isSameServer('http://api.lan/v1/ping', 'http://api.lan/v1/x'), true);
+  assert.equal(isSameServer('http://api.lan/v1/ping', 'https://api.lan/v1/ping'), true);
+  assert.equal(isSameServer('http://api.lan:4533/', 'https://api.lan/'), false, 'a port changes the server');
+  assert.equal(isSameServer('https://api.lan/', 'http://api.lan/'), false, 'never a downgrade');
+  assert.equal(isSameServer('http://api.lan/', 'https://evil.example/'), false);
   assert.equal(isSameServer('http://127.0.0.1:1/', 'http://localhost:1/'), false);
 });
 
