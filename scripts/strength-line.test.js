@@ -1,0 +1,64 @@
+/**
+ * strength-line.test.js — parseStrengthLine (issue #1, slice 2). Acceptance tests written by the
+ * orchestrator before implementation; the implementer must not edit them.
+ *
+ * Usage:  node --test scripts/strength-line.test.js
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseStrengthLine as parse } from '../src/lib/strength-line.js';
+
+const same = (n, reps, percent) => Array.from({ length: n }, () => ({ reps, percent }));
+
+test('sets x reps at one percentage', () => {
+  assert.deepEqual(parse('Back squat 5x3 @ 75%'), { exercise: 'Back squat', sets: same(5, 3, 75) });
+  assert.deepEqual(parse('Deadlift 3 x 5 at 70 %'), { exercise: 'Deadlift', sets: same(3, 5, 70) });
+  assert.deepEqual(parse('Bench press: 4X6@72.5%'), { exercise: 'Bench press', sets: same(4, 6, 72.5) });
+  assert.deepEqual(parse('  Push press 2×4 @ 65%  '), { exercise: 'Push press', sets: same(2, 4, 65) });
+});
+
+test('a list of reps@percent, in order', () => {
+  assert.deepEqual(parse('Snatch 2@70%, 2@75%, 1@80%'), {
+    exercise: 'Snatch',
+    sets: [{ reps: 2, percent: 70 }, { reps: 2, percent: 75 }, { reps: 1, percent: 80 }],
+  });
+  assert.deepEqual(parse('Clean and jerk: 1 at 85%,1 at 90%'), {
+    exercise: 'Clean and jerk',
+    sets: [{ reps: 1, percent: 85 }, { reps: 1, percent: 90 }],
+  });
+});
+
+test('build to a percentage in 5-point steps', () => {
+  assert.deepEqual(parse('Clean: build to 80% over 5 sets'), {
+    exercise: 'Clean',
+    sets: [60, 65, 70, 75, 80].map(percent => ({ reps: null, percent })),
+  });
+  assert.deepEqual(parse('Front squat build to 90% over 4 sets of 2'), {
+    exercise: 'Front squat',
+    sets: [75, 80, 85, 90].map(percent => ({ reps: 2, percent })),
+  });
+  assert.deepEqual(parse('Snatch: Build To 72.5% Over 2 Sets'), {
+    exercise: 'Snatch',
+    sets: [67.5, 72.5].map(percent => ({ reps: null, percent })),
+  });
+});
+
+test('a build whose steps would reach 0 or below is not understood', () => {
+  assert.equal(parse('Clean: build to 20% over 5 sets'), null);
+});
+
+test('lines without percentage work are not understood', () => {
+  for (const line of ['21-15-9 thrusters 43/30 kg', 'Run 400m', 'Back squat 5x3', 'AMRAP 12: 5 pull-ups, 10 push-ups', '75%', '']) {
+    assert.equal(parse(line), null, line);
+  }
+});
+
+test('invalid numbers are not understood', () => {
+  for (const line of ['Back squat 0x3 @ 75%', 'Back squat 5x0 @ 75%', 'Back squat 5x3 @ 0%', 'Back squat 5x3 @ 105%', 'Clean: build to 80% over 0 sets']) {
+    assert.equal(parse(line), null, line);
+  }
+});
+
+test('non-string input is not understood', () => {
+  for (const v of [null, undefined, 42, {}, ['Back squat 5x3 @ 75%']]) assert.equal(parse(v), null);
+});
