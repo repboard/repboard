@@ -62,3 +62,9 @@ test('invalid numbers are not understood', () => {
 test('non-string input is not understood', () => {
   for (const v of [null, undefined, 42, {}, ['Back squat 5x3 @ 75%']]) assert.equal(parse(v), null);
 });
+
+test('exercise names may contain digits', () => {
+  assert.deepEqual(parse('Zone 2 row 3@70%'), { exercise: 'Zone 2 row', sets: [{ reps: 3, percent: 70 }] });
+  assert.deepEqual(parse('1-arm DB row 2@60%, 2@65%'), { exercise: '1-arm DB row', sets: [{ reps: 2, percent: 60 }, { reps: 2, percent: 65 }] });
+  assert.deepEqual(parse('Zone 2 row 2x3 @ 70%'), { exercise: 'Zone 2 row', sets: [{ reps: 3, percent: 70 }, { reps: 3, percent: 70 }] });
+});
