@@ -30,11 +30,14 @@ function validPercent(value) {
 
 function cleanExercise(raw) {
   const exercise = raw.trim().replace(/:$/, '').trim();
-  return exercise || null;
+  // An exercise name never contains @ or % (those belong to the sets part).
+  if (!exercise || /[@%]/.test(exercise)) return null;
+  return exercise;
 }
 
 export function parseStrengthLine(text) {
   if (typeof text !== 'string') return null;
+  if (/[\r\n]/.test(text)) return null;
   const line = text.trim();
   if (!line) return null;
 
