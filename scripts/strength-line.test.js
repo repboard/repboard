@@ -68,3 +68,9 @@ test('exercise names may contain digits', () => {
   assert.deepEqual(parse('1-arm DB row 2@60%, 2@65%'), { exercise: '1-arm DB row', sets: [{ reps: 2, percent: 60 }, { reps: 2, percent: 65 }] });
   assert.deepEqual(parse('Zone 2 row 2x3 @ 70%'), { exercise: 'Zone 2 row', sets: [{ reps: 3, percent: 70 }, { reps: 3, percent: 70 }] });
 });
+
+test('an invalid item in a list makes the whole line not understood', () => {
+  for (const line of ['Snatch 2@70%, 0@75%, 3@80%', 'Snatch 2@105%, 2@75%', 'Snatch 2@70%, 2@75%x, 1@80%', 'Press 3x5 @ 70%\nBench 3x5 @ 70%']) {
+    assert.equal(parse(line), null, line);
+  }
+});
