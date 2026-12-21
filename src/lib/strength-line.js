@@ -22,7 +22,6 @@ const SETS_REPS_RE = new RegExp(
   String.raw`^(.+?)\s*:?\s*(\d+)\s*[x×]\s*(\d+)\s*${AT}\s*${PCT}\s*$`,
   'i',
 );
-const LIST_RE = /^(.+?)\s*:?\s*(?=\d)(.+)$/s;
 const LIST_ITEM_RE = new RegExp(String.raw`^\s*(\d+)\s*${AT}\s*${PCT}\s*$`, 'i');
 
 function validPercent(value) {
@@ -75,21 +74,24 @@ export function parseStrengthLine(text) {
     };
   }
 
-  // 2. A list of reps@percent.
-  m = LIST_RE.exec(line);
-  if (m) {
-    const exercise = cleanExercise(m[1]);
-    if (!exercise) return null;
+  // 2. A list of reps@percent. The exercise name may itself contain
+  // digits, so try each digit as the start of the list (earliest first)
+  // and accept the first split whose remainder is a complete list.
+  for (let i = 0; i < line.length; i++) {
+    if (!/\d/.test(line[i])) continue;
+    const exercise = cleanExercise(line.slice(0, i));
+    if (!exercise) continue;
     const sets = [];
-    for (const part of m[2].split(',')) {
+    let ok = true;
+    for (const part of line.slice(i).split(',')) {
       const item = LIST_ITEM_RE.exec(part);
-      if (!item) return null;
+      if (!item) { ok = false; break; }
       const reps = Number(item[1]);
       const percent = Number(item[2]);
-      if (reps < 1 || !validPercent(percent)) return null;
+      if (reps < 1 || !validPercent(percent)) { ok = false; break; }
       sets.push({ reps, percent });
     }
-    return sets.length ? { exercise, sets } : null;
+    if (ok && sets.length) return { exercise, sets };
   }
 
   return null;
