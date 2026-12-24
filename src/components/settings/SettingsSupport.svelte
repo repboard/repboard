@@ -15,6 +15,7 @@
 
   // Full key literals (not built from a suffix) so i18n:check can verify them.
   const HELP = [
+    { icon: 'favorite',   titleKey: 'settings_support.sponsor',    descKey: 'settings_support.sponsor_desc',    href: 'https://github.com/sponsors/jackpenny101' },
     { icon: 'star',       titleKey: 'settings_support.star',       descKey: 'settings_support.star_desc',       href: 'https://github.com/repboard/repboard' },
     { icon: 'bug_report', titleKey: 'settings_support.report_bug', descKey: 'settings_support.report_bug_desc', href: 'https://github.com/repboard/repboard/issues/new/choose' },
   ];

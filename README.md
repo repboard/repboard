@@ -25,6 +25,10 @@ RepBoard is one log for both, running on your own server.
 
 What it won't do: run your gym's programming or coaching. Your box already has a programme and coaches; RepBoard records what you did.
 
+## Support
+
+RepBoard is free. If you find it useful, you can [sponsor its development](https://github.com/sponsors/jackpenny101).
+
 ## Origins
 
 RepBoard is a fork of [LiftTrace](https://github.com/TraceApps/lifttrace) by TraceApps, an excellent self-hosted lifting tracker, taken in a CrossFit- and Hyrox-style direction. Thanks to its authors and contributors for the foundation.

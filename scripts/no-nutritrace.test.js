@@ -1,4 +1,4 @@
-/** RepBoard has no NutriTrace connection and asks nobody for money. */
+/** RepBoard has no NutriTrace connection, and its only donation link is its own. */
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,8 +27,10 @@ test('a NutriTrace token an old database still holds is never sent to the browse
   assert.match(read('server/lib/secret-setting-keys.js'), /WRITE_ONLY_SETTINGS = [^;]*'ntInstanceToken'/);
 });
 
-test('no donation links', () => {
-  for (const f of [...files('src'), 'README.md']) assert.doesNotMatch(read(f), /ko-fi|github\.com\/sponsors|github_sponsors/i, f);
+test('the only donation link is RepBoard\'s own', () => {
+  for (const f of [...files('src'), 'README.md']) assert.doesNotMatch(read(f), /ko-fi|github\.com\/sponsors\/(?!jackpenny101\b)/i, f);
+  assert.match(read('src/components/settings/SettingsSupport.svelte'), /github\.com\/sponsors\/jackpenny101/);
+  assert.match(read('.github/FUNDING.yml'), /^github: jackpenny101$/m);
 });
 
 test('About still credits LiftTrace', () => {

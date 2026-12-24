@@ -641,6 +641,8 @@
     "disclaimer_ai":         "Trace AI answers can be incorrect or incomplete; treat them as a starting point, not a substitute for human judgment or professional advice. Exercise library data is sourced from Free Exercise DB and may contain inaccuracies. Use at your own risk."
   },
   "settings_support": {
+    "sponsor": "Sponsor RepBoard",
+    "sponsor_desc": "Make a donation through GitHub Sponsors. RepBoard stays free either way.",
     "lead":                  "RepBoard is free and open source, and always will be.",
     "other_ways":            "Other Ways to Help",
     "star":                  "Star on GitHub",
