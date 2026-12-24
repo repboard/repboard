@@ -1578,7 +1578,10 @@
       "warmups": "Genera automaticamente serie di riscaldamento",
       "warmups_desc": "Quando un modello viene caricato con pesi obiettivo, aggiunge all'inizio i riscaldamenti con bilanciere / 50% / 70% / 85%. Puoi sempre aggiungerli o rimuoverli per ogni esercizio.",
       "rpe": "Registra RPE per serie",
-      "rpe_desc": "Registra la percezione dello sforzo (scala 6–10) su ogni serie completata. Utile per programmi autoregolati."
+      "rpe_desc": "Registra la percezione dello sforzo (scala 6–10) su ogni serie completata. Utile per programmi autoregolati.",
+      "weight_step": "Passo del peso",
+      "weight_step_desc": "La variazione minima di peso totale che puoi caricare; i pesi suggeriti vengono arrotondati a questo passo.",
+      "weight_step_default": "Predefinito ({step} {unit})"
     },
     "rest": {
       "enabled": "Timer recupero",
@@ -2201,6 +2204,17 @@
   "gym_tools": {
     "plates": "Dischi",
     "convert": "Converti",
+    "percent": "Lavoro in %",
+    "percent_work": {
+      "label": "Linea di forza",
+      "placeholder": "Back squat 5x3 @ 75%",
+      "load_failed": "Impossibile caricare i tuoi record. Riprova tra poco.",
+      "from_1rm": "Dal tuo 1RM stimato di {weight} {unit}. Pesi arrotondati a {step} {unit}.",
+      "which_lift": "Che esercizio è?",
+      "no_records": "Per {name} non ci sono ancora record, quindi non è possibile suggerire un peso.",
+      "no_match": "Nessun esercizio corrisponde a {name}.",
+      "not_understood": "Questa riga non è stata capita. Prova con “Back squat 5x3 @ 75%” oppure “Deadlift 2@70%, 2@75%, 1@80%”."
+    },
     "target_weight": "Peso obiettivo",
     "weight_ph_lb": "ad es. 225",
     "weight_ph_kg": "ad es. 100",

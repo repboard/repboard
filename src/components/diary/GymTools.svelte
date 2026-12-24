@@ -1,4 +1,5 @@
 <script>
+  import PercentWork from './PercentWork.svelte';
   import { closeOnBack } from '../../lib/back-stack.js';
   import { _ } from 'svelte-i18n';
   import { portal } from '../../lib/portal.js';
@@ -13,7 +14,7 @@
    */
   export let embed = false;
 
-  let tab = 'plates'; // 'plates' | 'convert'
+  let tab = 'plates'; // 'plates' | 'convert' | 'percent'
 
   // ── Plate Calculator ────────────────────────────────────────
   $: barWeight = $weightUnit === 'kg' ? 20 : 45;
@@ -81,6 +82,9 @@
       <span class="gt-embed-title">{$_('diary.actions.gym_tools')}</span>
     </div>
     <div class="gt-tabs gt-tabs-embed">
+      <button class="gt-tab" class:active={tab === 'percent'} on:click={() => tab = 'percent'}>
+        {$_('gym_tools.percent')}
+      </button>
       <button class="gt-tab" class:active={tab === 'plates'} on:click={() => tab = 'plates'}>
         <span class="material-symbols-rounded" style="font-size:16px">fitness_center</span> {$_('gym_tools.plates')}
       </button>
@@ -121,6 +125,10 @@
           <div class="gt-remainder">⚠️ {$_('gym_tools.remainder', { values: { weight: remainder, unit: $weightUnit } })}</div>
         {/if}
       </div>
+    {:else if tab === 'percent'}
+      <div class="gt-body gt-body-embed">
+        <PercentWork embed />
+      </div>
     {:else}
       <div class="gt-body gt-body-embed">
         <div class="gt-convert-row">
@@ -153,6 +161,9 @@
         <span class="material-symbols-rounded">close</span>
       </button>
       <div class="gt-tabs">
+        <button class="gt-tab" class:active={tab === 'percent'} on:click={() => tab = 'percent'}>
+        {$_('gym_tools.percent')}
+        </button>
         <button class="gt-tab" class:active={tab === 'plates'} on:click={() => tab = 'plates'}>
           <span class="material-symbols-rounded" style="font-size:18px">fitness_center</span> {$_('gym_tools.plates')}
         </button>
@@ -196,6 +207,10 @@
           {/if}
         </div>
 
+      {:else if tab === 'percent'}
+        <div class="gt-body">
+          <PercentWork />
+        </div>
       {:else}
         <div class="gt-body">
           <div class="gt-convert-row">
@@ -252,6 +267,8 @@
   }
   .gt-sheet > .gt-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .gt-sheet > .sheet-handle, .gt-sheet > .gt-tabs { flex-shrink: 0; }
+  /* Three tabs reach the close button, so keep clear of it. */
+  .gt-sheet > .gt-tabs { padding-right: 48px; }
 
   .gt-tabs {
     display: flex; gap: 0;

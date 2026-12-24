@@ -1302,6 +1302,17 @@
   "gym_tools": {
     "plates": "杠铃片",
     "convert": "换算",
+    "percent": "百分比训练",
+    "percent_work": {
+      "label": "力量行",
+      "placeholder": "Back squat 5x3 @ 75%",
+      "load_failed": "无法加载你的记录。请稍后再试。",
+      "from_1rm": "根据你估算的 1RM {weight} {unit} 计算，重量取最接近的 {step} {unit}。",
+      "which_lift": "是哪一个动作？",
+      "no_records": "还没有 {name} 的记录，因此无法建议重量。",
+      "no_match": "没有动作与 {name} 匹配。",
+      "not_understood": "无法理解这一行。可以试试 “Back squat 5x3 @ 75%” 或 “Deadlift 2@70%, 2@75%, 1@80%”。"
+    },
     "target_weight": "目标重量",
     "weight_ph_lb": "例如 225",
     "weight_ph_kg": "例如 100",
@@ -1770,7 +1781,10 @@
       "warmups": "自动生成热身组",
       "warmups_desc": "当模板加载目标重量时，在前面添加空杆 / 50% / 70% / 85% 的热身组。你随时可以按动作添加或移除它们。",
       "rpe": "按组追踪 RPE",
-      "rpe_desc": "在每组完成后记录感知用力率（6–10 级）。对自动调节计划很有用。"
+      "rpe_desc": "在每组完成后记录感知用力率（6–10 级）。对自动调节计划很有用。",
+      "weight_step": "重量步进",
+      "weight_step_desc": "你能装上的总重量最小变化；建议重量会按这个步进四舍五入。",
+      "weight_step_default": "默认（{step} {unit}）"
     },
     "rest": {
       "enabled": "休息计时器",

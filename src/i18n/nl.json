@@ -129,5 +129,25 @@
   },
   "exercise_detail": {
     "rep_maxes": "Herhalingsmaxima"
+  },
+  "gym_tools": {
+    "percent": "% Werk",
+    "percent_work": {
+      "label": "Krachtregel",
+      "placeholder": "Back squat 5x3 @ 75%",
+      "load_failed": "Je records konden niet worden geladen. Probeer het zo meteen opnieuw.",
+      "from_1rm": "Op basis van je geschatte 1RM van {weight} {unit}. Gewichten afgerond op {step} {unit}.",
+      "which_lift": "Welke oefening is het?",
+      "no_records": "Er zijn nog geen records voor {name}, dus er kan geen gewicht worden voorgesteld.",
+      "no_match": "Geen oefening komt overeen met {name}.",
+      "not_understood": "Deze regel kon niet worden begrepen. Probeer bijvoorbeeld “Back squat 5x3 @ 75%” of “Deadlift 2@70%, 2@75%, 1@80%”."
+    }
+  },
+  "settings_workout": {
+    "logging": {
+      "weight_step": "Gewichtstap",
+      "weight_step_desc": "De kleinste verandering in totaalgewicht die je kunt laden; voorgestelde gewichten worden naar deze stap afgerond.",
+      "weight_step_default": "Standaard ({step} {unit})"
+    }
   }
 }

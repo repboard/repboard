@@ -30,7 +30,7 @@ const SERVER_SETTINGS = new Set([
   'ntInstanceUrl', 'ntInstanceToken', 'ntFederationEnabled', 'ntConnectionVerified',
   'screenKeepAwake', 'goalCelebrations', 'autoFillLastWeights', 'showCompletionSummary', 'favoriteExercises', 'customEquipment',
   'exerciseReorderMethod', 'autoCollapseCompleted', 'autoNameWorkouts', 'confirmExerciseRemoval',
-  'autoGenerateWarmups', 'trackRpe',
+  'autoGenerateWarmups', 'trackRpe', 'weightStep',
   'restTimerEnabled', 'restDuration', 'restAutoStart', 'restAlert',
   'restAlertVibrate', 'restAlertTone', 'restAlertToneId', 'restAlertOutput', 'restPerExercise',
   'notifLocalEnabled', 'notifPushService',
@@ -326,6 +326,7 @@ export const autoNameWorkouts = createSettingStore('autoNameWorkouts', true);
 export const confirmExerciseRemoval = createSettingStore('confirmExerciseRemoval', true);
 export const autoGenerateWarmups    = createSettingStore('autoGenerateWarmups', false);
 export const trackRpe               = createSettingStore('trackRpe', false);
+export const weightStepSetting = createSettingStore('weightStep', null);
 
 // Rest timer
 export const restTimerEnabled = createSettingStore('restTimerEnabled', false);

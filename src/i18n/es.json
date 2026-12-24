@@ -1039,6 +1039,17 @@
   "gym_tools": {
     "plates": "Discos",
     "convert": "Convertir",
+    "percent": "Trabajo en %",
+    "percent_work": {
+      "label": "Línea de fuerza",
+      "placeholder": "Back squat 5x3 @ 75%",
+      "load_failed": "No se pudieron cargar tus registros. Inténtalo de nuevo en un momento.",
+      "from_1rm": "Según tu 1RM estimado de {weight} {unit}. Pesos redondeados a {step} {unit}.",
+      "which_lift": "¿Qué ejercicio es?",
+      "no_records": "Aún no tienes registros para {name}, así que no se puede sugerir un peso.",
+      "no_match": "Ningún ejercicio coincide con {name}.",
+      "not_understood": "No se ha entendido esa línea. Prueba con «Back squat 5x3 @ 75%» o «Deadlift 2@70%, 2@75%, 1@80%»."
+    },
     "target_weight": "Peso objetivo",
     "weight_ph_lb": "p. ej. 225",
     "weight_ph_kg": "p. ej. 100",
@@ -1421,7 +1432,10 @@
       "warmups": "Generar series de calentamiento automáticamente",
       "warmups_desc": "Cuando se carga una plantilla con pesos objetivo, añade delante calentamientos de barra / 50% / 70% / 85%. Siempre puedes añadirlos o quitarlos ejercicio por ejercicio.",
       "rpe": "Registrar el RPE por serie",
-      "rpe_desc": "Registra el esfuerzo percibido (escala 6–10) en cada serie completada. Útil para programas autorregulados."
+      "rpe_desc": "Registra el esfuerzo percibido (escala 6–10) en cada serie completada. Útil para programas autorregulados.",
+      "weight_step": "Paso de peso",
+      "weight_step_desc": "El cambio más pequeño del peso total que puedes cargar; los pesos sugeridos se redondean a ese paso.",
+      "weight_step_default": "Predeterminado ({step} {unit})"
     },
     "rest": {
       "enabled": "Temporizador de descanso",
