@@ -12,6 +12,9 @@ test('the picker lists by the shared rules and hands the choice to the Diary', (
   assert.match(c, /dispatch\('wod', plannedCopy\(/);
   assert.match(c, /dispatch\('workout', /);
   assert.match(c, /includesFolded/, 'search ignores case and accents');
+  // `$:` tracks only what the line itself names: a filter reading `search`
+  // inside a function kept the first letter's results.
+  for (const line of c.match(/\$: search(Yours|Girls|Heroes|Hyrox) = .*/g)) assert.match(line, /search\.trim\(\)/, line);
   assert.doesNotMatch(c, /saveWorkout|fetch\(/, 'the Diary saves, not the picker');
 });
 

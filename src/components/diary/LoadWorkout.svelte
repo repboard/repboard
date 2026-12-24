@@ -127,20 +127,21 @@
       .filter(Boolean);
   }
 
-  function matchesBenchmark(b) {
-    return includesFolded(b.name, search) || includesFolded(b.description ?? '', search);
+  // The text is passed in: Svelte only reruns a `$:` line for what it names.
+  function matchesBenchmark(b, q) {
+    return includesFolded(b.name, q) || includesFolded(b.description ?? '', q);
   }
 
-  function matchesYours(w) {
-    return includesFolded(w.name, search)
-      || (w.wod_name && includesFolded(w.wod_name, search))
-      || exerciseNames(w).some((name) => includesFolded(name, search));
+  function matchesYours(w, q) {
+    return includesFolded(w.name, q)
+      || (w.wod_name && includesFolded(w.wod_name, q))
+      || exerciseNames(w).some((name) => includesFolded(name, q));
   }
 
-  $: searchYours = searching ? yours.filter(matchesYours) : [];
-  $: searchGirls = searching ? girls.filter(matchesBenchmark) : [];
-  $: searchHeroes = searching ? heroes.filter(matchesBenchmark) : [];
-  $: searchHyrox = searching ? hyrox.filter(matchesBenchmark) : [];
+  $: searchYours = searching ? yours.filter((w) => matchesYours(w, search.trim())) : [];
+  $: searchGirls = searching ? girls.filter((b) => matchesBenchmark(b, search.trim())) : [];
+  $: searchHeroes = searching ? heroes.filter((b) => matchesBenchmark(b, search.trim())) : [];
+  $: searchHyrox = searching ? hyrox.filter((b) => matchesBenchmark(b, search.trim())) : [];
 
   $: activeBenchmarks = tab === 'heroes' ? heroes : tab === 'hyrox' ? hyrox : girls;
 
@@ -217,7 +218,7 @@
     {:else}
       {#each visibleSections as section}
         {#if searching}
-          <h4 class="section-title">{tabLabel(section.id)}</h4>
+          <h4 class="group-title">{tabLabel(section.id)}</h4>
         {/if}
         <div class="list">
           {#each section.items as item}
@@ -230,7 +231,7 @@
                     <span class="row-name">{w.name}</span>
                     <span class="row-meta">{yoursMeta(w)}</span>
                   </span>
-                  <span class="material-symbols-rounded chevron" aria-hidden="true">{expandedKey === key ? 'expand_more' : 'chevron_right'}</span>
+                  <span class="material-symbols-rounded row-arrow" aria-hidden="true">{expandedKey === key ? 'expand_more' : 'chevron_right'}</span>
                 </button>
                 {#if expandedKey === key}
                   <div class="detail">
@@ -259,7 +260,7 @@
                     <span class="row-name">{b.name}</span>
                     <span class="row-meta">{benchmarkMeta(b)}</span>
                   </span>
-                  <span class="material-symbols-rounded chevron" aria-hidden="true">{expandedKey === key ? 'expand_more' : 'chevron_right'}</span>
+                  <span class="material-symbols-rounded row-arrow" aria-hidden="true">{expandedKey === key ? 'expand_more' : 'chevron_right'}</span>
                 </button>
                 {#if expandedKey === key}
                   <div class="detail">
@@ -354,7 +355,7 @@
   }
   .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
 
-  .section-title {
+  .group-title {
     margin: 0;
     font-size: 13px;
     font-weight: 700;
@@ -408,7 +409,7 @@
     color: var(--text-3);
     overflow-wrap: anywhere;
   }
-  .chevron { font-size: 18px; color: var(--text-3); flex-shrink: 0; }
+  .row-arrow { font-size: 18px; color: var(--text-3); flex-shrink: 0; }
 
   .detail {
     display: flex;

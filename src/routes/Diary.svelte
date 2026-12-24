@@ -1322,6 +1322,9 @@
         });
       }
       loadWorkoutDates();
+      // Its card is below the lifts, or below an empty day's buttons.
+      await tick();
+      document.querySelector('.wod-card')?.scrollIntoView({ block: 'center' });
       showSuccess($_('diary_extra.toast.loaded_named', { values: { name: wod.name || $_('diary_extra.toast.workout_fallback') } }));
     } catch (e) { showError(e?.message || $_('common.errors.save_failed')); }
   }
