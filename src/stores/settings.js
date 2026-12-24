@@ -21,7 +21,7 @@ const SERVER_SETTINGS = new Set([
   'statsChartType', 'statsYZero', 'statsAvgLine', 'statsTrendLine',
   'aiEnabled', 'aiProvider', 'aiApiKey', 'aiModel', 'aiBaseUrl', 'aiAssistantName', 'aiKeyVerified',
   'quickLogEnabled', 'smartLogVoiceLang',
-  'wgerEnabled', 'exerciseDbApiKey',
+  'exerciseDbApiKey',
   // Appearance/UI prefs
   'appearance', 'accentColor', 'language',
   'navStyle', 'sidebarPersistent', 'startPage', 'disableAnimations',
@@ -414,7 +414,6 @@ export const statsAvgLine   = createSettingStore('statsAvgLine',   true);
 export const statsTrendLine = createSettingStore('statsTrendLine', true);
 
 // Exercise sources
-export const wgerEnabled       = createSettingStore('wgerEnabled',       true);
 export const exerciseDbApiKey  = createSettingStore('exerciseDbApiKey',  '');
 
 // AI Trace (formerly LiftBot — renamed for TraceApps brand cohesion)

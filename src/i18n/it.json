@@ -1543,7 +1543,6 @@
     "disclaimer_heading": "Avvertenza.",
     "feature_privacy": "Nessun tracciamento, nessuna pubblicità, nessuna analisi di terze parti",
     "feature_pwa": "PWA — installabile su qualsiasi dispositivo",
-    "disclaimer_ai": "Le risposte di Trace AI possono essere errate o incomplete; considerale un punto di partenza, non un sostituto del giudizio umano o del parere di un professionista. I dati della libreria esercizi provengono da database pubblici (wger, Free Exercise DB, facoltativamente ExerciseDB tramite RapidAPI) e possono contenere imprecisioni. L'uso è a tuo rischio.",
     "description": "Tieni traccia di ogni ripetizione — Tracker personale di sollevamento pesi. RepBoard è un tracker di allenamenti self-hosted pensato per la privacy. I tuoi dati stanno sul tuo server, non nel cloud. Include diario degli allenamenti, allenamenti benchmark, libreria di esercizi da più fonti, coaching AI, statistiche e altro.",
     "feature_self_hosted": "Self-hosted — i tuoi dati, il tuo server"
   },
@@ -1667,7 +1666,6 @@
   },
   "settings_catalog": {
     "deleted": "Eliminato",
-    "rapidapi_key_ph": "Chiave RapidAPI",
     "offline_library": "Libreria di esercizi offline",
     "my_exercises": "I miei esercizi",
     "custom_catalog": "Catalogo personalizzato",
@@ -1692,7 +1690,6 @@
       "save_template": "Salva modello"
     },
     "toast": {
-      "requires_key": "{name} richiede una chiave API",
       "source_imported": "{name}: importati {count}",
       "import_still_running": "{name}: il server sta ancora importando. Ricontrolla tra qualche minuto.",
       "media_cached": "{count, plural, one {# file multimediale degli esercizi salvato in cache per l'uso offline} other {# file multimediali degli esercizi salvati in cache per l'uso offline}}",
@@ -1712,7 +1709,6 @@
       "import_failed_status": "Importazione non riuscita ({status})",
       "import_failed": "Importazione non riuscita"
     },
-    "byok_note": "Usa la tua chiave RapidAPI. Abilitando questa fonte confermi di avere un abbonamento attivo (è disponibile un piano gratuito) e di accettare i termini di RapidAPI e del fornitore dell'API. RepBoard non è affiliato a RapidAPI né a ExerciseDB e non ha rapporti con nessuno dei due; l'utilizzatore dell'API sei tu.",
     "import": "Importa",
     "importing": "Importazione…",
     "reimport": "Reimporta",

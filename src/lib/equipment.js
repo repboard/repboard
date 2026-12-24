@@ -1,7 +1,7 @@
 /**
  * Equipment normalization — collapses the many raw equipment strings that
- * different sources (wger / free-db / exercisedb / exercisedb-oss / custom
- * XLSX imports) use into a small set of user-facing buckets so the filter
+ * different sources (free-db / custom XLSX imports) use into a small set
+ * of user-facing buckets so the filter
  * row stays readable.
  *
  *   Barbell    — barbell, EZ-bar, SZ-bar, trap bar, Smith machine, olympic

@@ -7,7 +7,7 @@
  *
  * Single-user model: all rows carry user_id = 1. There's no auth, no invites,
  * no multi-user features. Endpoints that
- * require a server (sync-wger, image proxy, full-backup ZIP, push test) throw
+ * require a server (full-backup ZIP, push test) throw
  * a friendly error so the UI can render an "offline / standalone" hint.
  */
 
@@ -314,12 +314,12 @@ const Exercises = {
     return { ok: true, removed: r?.changes || 0 };
   },
   async sourcesList() {
-    // Same 4 sources the server exposes, with per-source counts from the
+    // Same source the server exposes, with per-source counts from the
     // local SQLite mirror. Enabled state is a user-scoped toggle stored
     // under user_settings (key `catalog_disabled_<id>`).
     const counts = await dbQuery(
       `SELECT source, COUNT(*) as c FROM exercises
-       WHERE deleted_at IS NULL AND source IN ('wger','free-db','exercisedb','exercisedb-oss')
+       WHERE deleted_at IS NULL AND source IN ('free-db')
        GROUP BY source`
     );
     const countMap = Object.fromEntries(counts.map(r => [r.source, r.c]));
@@ -335,40 +335,18 @@ const Exercises = {
       id: s.id,
       name: s.name,
       description: s.description,
-      requiresKey: s.requiresKey,
       count: countMap[s.id] || 0,
       enabled: countMap[s.id] > 0 ? !isDisabled(s.id) : true,
     })).sort((a, b) => a.name.localeCompare(b.name));
   },
-  async sourcesImport(sourceId, apiKey) {
+  async sourcesImport(sourceId) {
     if (!sourceId) throw new Error('source required');
     const meta = SOURCES_META.find(s => s.id === sourceId);
     if (!meta) throw new Error(`Unknown source: ${sourceId}`);
-    if (meta.requiresKey && !apiKey) throw new Error(`${meta.name} requires an API key`);
+    if (sourceId !== 'free-db') throw new _Unsupported(`${meta.name} imports aren't available offline yet.`);
 
-    // Live external_ids only — feeds the oss cursor-loop detector and
-    // the no-op skip below. Soft-deleted rows are excluded here so they
-    // fall into the resurrect-in-place branch further down (#49).
-    const existing = await dbQuery(
-      `SELECT external_id FROM exercises
-       WHERE source = ? AND external_id IS NOT NULL AND deleted_at IS NULL`,
-      [sourceId]
-    );
-    const existingIds = new Set(existing.map(r => String(r.external_id)));
-
-    let rows, brokenIds;
-    if (sourceId === 'wger') {
-      const { fetchWgerRows } = await import('./exercise-sources/wger.js');
-      rows = await fetchWgerRows({ fetchFn: nativeFetch });
-    } else if (sourceId === 'free-db') {
-      const { fetchFreeDbRows } = await import('./exercise-sources/free-db.js');
-      rows = await fetchFreeDbRows({ fetchFn: nativeFetch });
-    } else if (sourceId === 'exercisedb-oss') {
-      const { fetchExerciseDbOssRows } = await import('./exercise-sources/exercisedb-oss.js');
-      ({ rows, brokenIds } = await fetchExerciseDbOssRows({ fetchFn: nativeFetch, existingIds }));
-    } else {
-      throw new _Unsupported(`${meta.name} imports aren't available offline yet.`);
-    }
+    const { fetchFreeDbRows } = await import('./exercise-sources/free-db.js');
+    const rows = await fetchFreeDbRows({ fetchFn: nativeFetch });
 
     // Insert loop. Three branches per row:
     //   - live row already present with this (source, external_id | name) → skip
@@ -411,7 +389,6 @@ const Exercises = {
       count++;
     }
     count += resurrected;
-    if (brokenIds?.size) await _clearBrokenCopies(sourceId, brokenIds);
     return { ok: true, count };
   },
   async sourcesToggle(sourceId, enabled) {
@@ -449,63 +426,17 @@ const Exercises = {
 // standalone can render the Catalog UI without pulling a server module.
 const SOURCES_META = [
   {
-    id: 'wger',
-    name: 'wger',
-    description: 'Free open-source exercise database (~600 exercises, sparse images, no GIFs)',
-    requiresKey: false,
-  },
-  {
     id: 'free-db',
     name: 'Free Exercise DB',
     description: 'Public-domain catalog (~870 exercises) with start/end position images for every entry',
-    requiresKey: false,
-  },
-  {
-    id: 'exercisedb',
-    name: 'ExerciseDB (RapidAPI)',
-    description: '~1,300 exercises with animated GIFs. Requires a RapidAPI key (paid). Note: not available in standalone yet — connect to a server to import.',
-    requiresKey: true,
-  },
-  {
-    id: 'exercisedb-oss',
-    name: 'ExerciseDB (open-source)',
-    description: '~1,300 exercises with animated GIFs. AGPL-3.0. Free, no key; uses oss.exercisedb.dev (community-hosted, no SLA).',
-    requiresKey: false,
   },
 ];
 
 // Isomorphic fetch adapter for the shared exercise-source modules.
-// Browser fetch inside the WebView hits CORS on wger/free-db/oss, so on
+// Browser fetch inside the WebView hits CORS on free-db, so on
 // native we route via CapacitorHttp which bypasses CORS entirely. Response
 // is normalised to look like a Fetch Response so the shared modules see
 // the same shape as node.
-// Copies an earlier import added whose GIF is gone while another copy of the
-// name remains (#155): cleared unless in use or edited, as the server does
-// (server/exercise-sources/exercisedb-oss.js clearBrokenCopies).
-async function _clearBrokenCopies(sourceId, brokenIds) {
-  const { referencedExerciseIds } = await import('./exercise-sources/exercisedb-oss.js');
-  const blobs = (await dbQuery(`SELECT exercises FROM workout_log`)).map(r => r.exercises);
-  const used = referencedExerciseIds({
-    exerciseBlobs: blobs,
-    settingValues: (await dbQuery('SELECT value FROM user_settings')).map(r => r.value),
-  });
-  for (const ext of brokenIds) {
-    const found = await dbQuery(
-      `SELECT id, deleted_at, tips, video_url, load_type, img_url FROM exercises
-        WHERE source = ? AND is_global = 1 AND external_id = ?`,
-      [sourceId, String(ext)]
-    );
-    for (const row of found) {
-      const keep = used.has(row.id) || row.tips || row.video_url || row.load_type || row.img_url;
-      if (keep && row.deleted_at) {
-        await dbRun(`UPDATE exercises SET deleted_at = NULL, updated_at = ? WHERE id = ?`, [_now(), row.id]);
-      } else if (!keep && !row.deleted_at) {
-        await dbRun(`UPDATE exercises SET deleted_at = ?, updated_at = ? WHERE id = ?`, [_now(), _now(), row.id]);
-      }
-    }
-  }
-}
-
 async function nativeFetch(url, init = {}) {
   // Through lib/native-http.js: plain http:// only to a confirmed local server.
   const { NativeHttp } = await import('./native-http.js');
@@ -1268,11 +1199,10 @@ async function handle(method, path, body, query) {
       return out;
     }
     if (id === 'sources' && sub === 'list')                     return Exercises.sourcesList();
-    if (id === 'sources' && sub === 'import' && m === 'POST')   return Exercises.sourcesImport(body?.source, body?.apiKey);
+    if (id === 'sources' && sub === 'import' && m === 'POST')   return Exercises.sourcesImport(body?.source);
     if (id === 'sources' && sub === 'toggle' && m === 'POST')   return Exercises.sourcesToggle(body?.source, body?.enabled);
     if (id === 'sources' && sub === 'clear'  && m === 'POST')   return Exercises.sourcesClear(body?.source);
     if (id === 'sources')                                        Exercises.unsupported();
-    if (id === 'sync-wger' && m === 'POST')                     return Exercises.sourcesImport('wger');
     if (/^-?\d+$/.test(id) && m === 'GET')    return Exercises.get(Number(id));
     if (/^-?\d+$/.test(id) && m === 'PUT')    return Exercises.update(Number(id), body || {});
     if (/^-?\d+$/.test(id) && m === 'DELETE') return Exercises.del(Number(id));
@@ -1486,9 +1416,6 @@ async function handle(method, path, body, query) {
       ? { url: written.url, kind: written.kind, mimeType: written.mimeType, size: written.size }
       : { url: written.url, mimeType: written.mimeType };
   }
-
-  // ── /api/proxy ────────────────────────────────────────────────────────
-  if (r === 'proxy')        throw new _Unsupported('Image proxying requires a server.');
 
   // ── /api/workout-import ──────────────────────────────────────────────
   // Standalone parity for the Strong/Hevy/FitNotes/JEFit CSV importers.

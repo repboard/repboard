@@ -38,7 +38,7 @@ test('a user\'s own rows are recorded with their owner, shared rows without one'
   const b = db.prepare("INSERT INTO body_stats_log (user_id, date, stats) VALUES (?, '2026-10-01', '{}')").run(owner).lastInsertRowid;
   const c = db.prepare("INSERT INTO ai_chat_history (user_id, role, content) VALUES (?, 'user', 'hi')").run(owner).lastInsertRowid;
   const mine = db.prepare("INSERT INTO exercises (name, is_global, created_by, source) VALUES ('Mine', 0, ?, 'custom')").run(owner).lastInsertRowid;
-  const lib = db.prepare("INSERT INTO exercises (name, is_global, source) VALUES ('Library', 1, 'wger')").run().lastInsertRowid;
+  const lib = db.prepare("INSERT INTO exercises (name, is_global, source) VALUES ('Library', 1, 'free-db')").run().lastInsertRowid;
   db.prepare('DELETE FROM workout_log WHERE id = ?').run(w);
   db.prepare('DELETE FROM body_stats_log WHERE id = ?').run(b);
   db.prepare('DELETE FROM ai_chat_history WHERE id = ?').run(c);

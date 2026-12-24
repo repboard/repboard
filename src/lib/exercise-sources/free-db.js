@@ -1,6 +1,6 @@
 // Shared fetcher + row builder for the Free Exercise DB (yuhonas), a public-
 // domain catalog with start/end position images bundled in the repo.
-// Isomorphic — see wger.js for the fetchFn convention.
+// Isomorphic — fetchFn is injectable so native can route it.
 
 const JSON_URL   = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
 const IMAGE_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';

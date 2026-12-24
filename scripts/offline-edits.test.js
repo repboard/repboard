@@ -48,7 +48,6 @@ test('the writes this layer takes on are recognised, and nothing else is', () =>
   // Uploads, imports, Trace and admin are not queued.
   assert.equal(writeOp('POST', '/api/upload/exercise-media', {}), null);
   assert.equal(writeOp('POST', '/api/ai/chat', {}), null);
-  assert.equal(writeOp('POST', '/api/exercises/sync-wger', {}), null);
 });
 
 test('two sessions on one date are queued apart', () => {

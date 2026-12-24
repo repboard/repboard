@@ -21,9 +21,8 @@
   export let visible = true;
   export let onToggle = () => {};
   // The phone app with no server. Everything here works on the device except
-  // pre-caching media, which asks the server for the list of media URLs, and
-  // a source that needs an API key, which only a server can import (the
-  // setup wizard says so too). Both are left out rather than offered to fail.
+  // pre-caching media, which asks the server for the list of media URLs.
+  // That is left out rather than offered to fail.
   export let localOnly = false;
 
   // The phone's web view ignores a download link: tapping "Download
@@ -52,7 +51,6 @@
 
   let exerciseSources = [];
   let sourceBusy = {};
-  let sourceKeys = {};
 
   async function loadExerciseSources() {
     try { exerciseSources = await LtApi.listExerciseSources(); }
@@ -61,12 +59,9 @@
   loadExerciseSources();
 
   async function importSource(src) {
-    if (src.requiresKey && !sourceKeys[src.id]) {
-      showError($_('settings_catalog.toast.requires_key', { values: { name: src.name } })); return;
-    }
     sourceBusy = { ...sourceBusy, [src.id]: 'import' };
     try {
-      const r = await LtApi.importExerciseSource(src.id, sourceKeys[src.id]);
+      const r = await LtApi.importExerciseSource(src.id);
       showSuccess($_('settings_catalog.toast.source_imported', { values: { name: src.name, count: r.count } }));
       await loadExerciseSources();
     } catch(e) {
@@ -314,16 +309,12 @@
                 {#if src.count > 0}<span class="src-count">{src.count}</span>{/if}
               </div>
               <div class="src-desc">{src.description}</div>
-              {#if src.requiresKey && canManageLibrary && !localOnly}
-                <input class="form-input-sm src-key" type="password" placeholder={$_('settings_catalog.rapidapi_key_ph')} bind:value={sourceKeys[src.id]} />
-                <div class="src-byok-note">{$_('settings_catalog.byok_note')}</div>
-              {/if}
             </div>
             <div class="src-actions" style="flex-direction:row;align-items:center;gap:8px">
               {#if src.count > 0}
                 <Toggle checked={src.enabled} on:change={() => toggleSource(src)} />
               {/if}
-              {#if canManageLibrary && !(localOnly && src.requiresKey)}
+              {#if canManageLibrary}
               <button class="btn btn-secondary btn-sm" disabled={sourceBusy[src.id] === 'import'} on:click={() => importSource(src)}>
                 {sourceBusy[src.id] === 'import' ? $_('settings_catalog.importing') : (src.count > 0 ? $_('settings_catalog.reimport') : $_('settings_catalog.import'))}
               </button>
@@ -539,8 +530,6 @@
     background: var(--accent-dim); color: var(--accent); border-radius: var(--radius-sm);
   }
   .src-desc { font-size: 12px; color: var(--text-3); line-height: 1.4; }
-  .src-key { margin-top: 6px; width: 100%; }
-  .src-byok-note { margin-top: 6px; font-size: 10.5px; color: var(--text-3); line-height: 1.4; }
   .src-actions { display: flex; flex-direction: column; gap: 6px; }
   .src-clear {
     display: inline-flex; align-items: center; gap: 4px;

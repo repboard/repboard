@@ -106,7 +106,7 @@ test('one plain-HTTP sheet at a time: a second request is answered no', async ()
 });
 
 test('CapacitorHttp: https as given, confirmed local http as the URL parser writes it, the rest refused', async () => {
-  assert.equal(nativeRequestUrl('https://wger.de/a b?x=1'), 'https://wger.de/a b?x=1');
+  assert.equal(nativeRequestUrl('https://raw.githubusercontent.com/yuhonas/free-exercise-db/a b?x=1'), 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/a b?x=1');
   assert.throws(() => nativeRequestUrl('http://10.0.2.2:3971/api/health'), e => e.code === 'PLAIN_HTTP_BLOCKED');
   assert.throws(() => nativeRequestUrl('http://ntfy.example.com/topic'), e => e.code === 'PLAIN_HTTP_BLOCKED');
   assert.throws(() => nativeRequestUrl('not a url'), e => e.code === 'PLAIN_HTTP_BLOCKED');
@@ -116,7 +116,7 @@ test('CapacitorHttp: https as given, confirmed local http as the URL parser writ
   // Plain HTTP never follows a redirect (Android would resend it in cleartext); https is as before.
   assert.deepEqual(nativeRequestOptions({ url: 'http://192.168.1.5:3002/api/health', headers: { a: 1 } }),
     { url: 'http://192.168.1.5:3002/api/health', headers: { a: 1 }, disableRedirects: true });
-  assert.deepEqual(nativeRequestOptions({ url: 'https://wger.de/x' }), { url: 'https://wger.de/x' });
+  assert.deepEqual(nativeRequestOptions({ url: 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/x' }), { url: 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/x' });
   // Java reads "\@" differently from the URL parser; the normalized URL leaves it no room.
   assert.equal(nativeRequestUrl('http://192.168.1.5:3002\\@evil.com/api/health'), 'http://192.168.1.5:3002/@evil.com/api/health');
   // Every method the app uses is there, and each one checks first (no plugin is reached).

@@ -70,11 +70,11 @@ test('catalogs are listed and deleted per user, not by name across everyone', ()
 
 test('only an admin changes the shared library, and a member still has their own switches', () => {
   // Importing a source into the library or clearing one out of it changes
-  // the catalog for everyone; any member could, wger included.
+  // the catalog for everyone; any member could.
   const src = read('../server/routes/exercises.js');
   assert.match(src, /function requireLibraryAdmin\(req, res, next\) \{\s*\n\s*if \(!userMgmtActive\(\) \|\| req\.user\?\.role === 'admin'\) return next\(\);/,
     'admins, and the one person of a single-user instance');
-  for (const route of ["'/sources/import'", "'/sources/clear'", "'/sync-wger'"]) {
+  for (const route of ["'/sources/import'", "'/sources/clear'"]) {
     assert.match(src, new RegExp(`router\\.post\\(${route.replace(/[/-]/g, '\\$&')}, requireLibraryAdmin,`), route);
   }
   assert.doesNotMatch(src, /router\.post\('\/sources\/toggle', requireLibraryAdmin/, 'turning a source on or off stays per user');

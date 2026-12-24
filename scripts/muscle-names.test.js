@@ -9,9 +9,9 @@
  * much as the biceps. The fatigue view and Muscle Balance each had their own
  * gaps, and all three filed hip abduction under core.
  *
- * The vocabularies below are the complete ones each source can produce:
- * wger's from its importer, Free Exercise DB's fixed list, and ExerciseDB's
- * /api/v1/muscles as of 2026-09-25.
+ * The vocabularies below are the muscle names exercises already in
+ * people's databases can carry: the Latin names the removed wger source
+ * used, and Free Exercise DB's fixed list.
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -36,15 +36,6 @@ const FREE_DB = ['abdominals', 'abductors', 'adductors', 'biceps', 'calves', 'ch
 const NOT_DRAWN = ['neck', 'Hands', 'Feet', 'Ankles', 'Ankle Stabilizers', 'Sternocleidomastoid', 'Cardiovascular System'];
 
 const drawn = (name) => Object.keys(musclesOf({ primary: [name] }));
-
-test('the wger importer keeps its own table of muscle names', () => {
-  // If wger ever gains a muscle, it arrives here first; this fails so the
-  // list above, and the maps, are brought along with it.
-  const src = readFileSync(new URL('../src/lib/exercise-sources/wger.js', import.meta.url), 'utf8');
-  const table = src.slice(src.indexOf('const MUSCLE_MAP'), src.indexOf('};', src.indexOf('const MUSCLE_MAP')));
-  const inTable = [...table.matchAll(/'([^']+)'/g)].map(m => m[1]);
-  assert.deepEqual([...inTable].sort(), [...WGER].sort());
-});
 
 test('every wger muscle is drawn on the body map', () => {
   for (const name of WGER) assert.equal(drawn(name).length, 1, name);

@@ -201,10 +201,7 @@ export function resolveAssetUrl(path) {
       if (_imageMap[fullUrl]) return _imageMap[fullUrl];
     }
     // External URLs load directly through the WebView. capacitor.config.ts
-    // has allowMixedContent: true so HTTP-only URLs work too. We do NOT
-    // proxy them through /api/proxy — that endpoint is JSON-only with a
-    // strict domain allowlist (wger / RapidAPI), it 403s on everything
-    // else.
+    // has allowMixedContent: true so HTTP-only URLs work too.
     if (path.startsWith('http')) return path;
     // Server-hosted relative paths (/uploads/…) need the server origin +
     // an auth-query token because the WebView's <img> loader can't carry

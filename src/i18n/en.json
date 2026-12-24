@@ -637,7 +637,7 @@
     "disclaimer_heading":    "Disclaimer.",
     "disclaimer_medical":    "RepBoard is not medical, health, or fitness-professional software. It does not provide medical advice, diagnosis, treatment, or personalized training prescriptions. Exercise library content, Trace AI coaching, suggested weights, rest-timer guidance, and any analytical output (volume, PRs, frequency, body-weight trends) are for informational and self-tracking purposes only.",
     "disclaimer_risk":       "Resistance training carries inherent risk of injury. Exercise selection, load, technique, and progression can interact with medical conditions (heart and cardiovascular conditions, high blood pressure, prior surgery, hernias, joint or spinal issues, osteoporosis, pregnancy, connective-tissue disorders, recent injury or rehabilitation status) in ways this app cannot assess. Consult a qualified healthcare professional, certified strength coach, or licensed physical therapist before starting a new training program, returning from injury, or making significant changes to your routine.",
-    "disclaimer_ai":         "Trace AI answers can be incorrect or incomplete; treat them as a starting point, not a substitute for human judgment or professional advice. Exercise library data is sourced from public databases (wger, Free Exercise DB, optionally ExerciseDB via RapidAPI) and may contain inaccuracies. Use at your own risk."
+    "disclaimer_ai":         "Trace AI answers can be incorrect or incomplete; treat them as a starting point, not a substitute for human judgment or professional advice. Exercise library data is sourced from Free Exercise DB and may contain inaccuracies. Use at your own risk."
   },
   "settings_support": {
     "lead":                  "RepBoard is free and always will be. It is built on LiftTrace, and these links support TraceApps, who made it. Support is optional and never unlocks anything.",
@@ -1066,7 +1066,6 @@
   "settings_catalog": {
     "library_admin_only": "Your admin manages the shared exercise library. You can still turn sources on or off for yourself, and import a catalog of your own below.",
     "deleted":               "Deleted",
-    "rapidapi_key_ph":       "RapidAPI key",
     "offline_library":       "Offline Exercise Library",
     "my_exercises":          "My Exercises",
     "custom_catalog":        "Custom Catalog",
@@ -1090,7 +1089,6 @@
       "save_template": "Save Template"
     },
     "toast": {
-      "requires_key": "{name} requires an API key",
       "source_imported": "{name}: imported {count}",
       "import_still_running": "{name}: your server is still importing. Check here again in a few minutes.",
       "media_cached": "{count, plural, one {Cached # exercise media file for offline use} other {Cached # exercise media files for offline use}}",
@@ -1110,7 +1108,6 @@
       "import_failed_status": "Import failed ({status})",
       "import_failed": "Import failed"
     },
-    "byok_note": "Bring your own RapidAPI key. By enabling this source you confirm you have an active subscription (free tier available) and accept RapidAPI's and the API provider's terms. RepBoard is not affiliated with RapidAPI or ExerciseDB and has no relationship with either; you are the API consumer.",
     "import": "Import",
     "importing": "Importing…",
     "reimport": "Re-Import",

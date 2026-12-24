@@ -386,15 +386,6 @@
     return g;
   })();
 
-  async function syncWger() {
-    loading = true;
-    try {
-      const result = await LtApi.syncWger();
-      showSuccess(`Synced ${result.count} exercises from wger`);
-      exercises = await LtApi.getExercises();
-    } catch(e) { showError(e.message); }
-    loading = false;
-  }
 </script>
 
 <div class="page">
