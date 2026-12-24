@@ -8,6 +8,7 @@
 // matches the user's theme.
 
 // workout.js is pure (no stores), so importing it keeps this renderer self-contained.
+import { cleanWod, fmtScore } from './wod.js';
 import { isRepSet, setKind, setAmount, fmtSetLabel, distanceUnitOf, setReps } from './workout.js';
 
 const W = 1080;
@@ -97,7 +98,7 @@ export async function renderWorkoutCard(workout, unit = 'lbs') {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
 
-  // ── Header: LIFTTRACE wordmark ──────────────────────────────────────
+  // ── Header: RepBoard wordmark ──────────────────────────────────────
   ctx.font = '700 32px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.fillStyle = accent;
   ctx.textAlign = 'left';
@@ -107,7 +108,7 @@ export async function renderWorkoutCard(workout, unit = 'lbs') {
   ctx.font = '700 32px system-ui, -apple-system, sans-serif';
   ctx.fillStyle = '#FFD54F';
   ctx.textAlign = 'right';
-  ctx.fillText('★ WORKOUT COMPLETE', W - 64, 96);
+  ctx.fillText('★ WORKOUT LOGGED', W - 64, 96);
 
   // ── Workout name (big) ──────────────────────────────────────────────
   ctx.textAlign = 'left';
@@ -152,7 +153,40 @@ export async function renderWorkoutCard(workout, unit = 'lbs') {
 
   // ── Exercise list ────────────────────────────────────────────────────
   ctx.textAlign = 'left';
-  const listTop = 520;
+  // The WOD's name and score, under the tiles; the lifts start below it.
+  const wod = cleanWod(workout.wod);
+  const score = wod ? fmtScore(wod.format, wod.score) : '';
+  if (score) {
+    const top = tileY + tileH + tileGap, h = 120, mid = top + h / 2;
+    ctx.fillStyle = surface;
+    _roundRect(ctx, 64, top, W - 128, h, 18);
+    ctx.fill();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'right';
+    ctx.fillStyle = text1;
+    ctx.font = '800 56px system-ui, -apple-system, sans-serif';
+    ctx.fillText(score, W - 96, mid);
+    const room = W - 128 - 64 - ctx.measureText(score).width - 32;
+    const tag = wod.scaling === 'rx' ? 'Rx' : wod.scaling === 'scaled' ? 'Scaled' : '';
+    ctx.textAlign = 'left';
+    ctx.font = '700 28px system-ui, -apple-system, sans-serif';
+    const tagW = tag ? ctx.measureText(tag).width + 20 : 0;
+    ctx.font = '700 40px system-ui, -apple-system, sans-serif';
+    let title = wod.name || 'WOD';
+    if (ctx.measureText(title).width > room - tagW) {
+      while (title && ctx.measureText(title + '…').width > room - tagW) title = title.slice(0, -1);
+      title = title.trimEnd() + '…';
+    }
+    ctx.fillText(title, 96, mid);
+    if (tag) {
+      const x = 96 + ctx.measureText(title).width + 20;
+      ctx.fillStyle = accent;
+      ctx.font = '700 28px system-ui, -apple-system, sans-serif';
+      ctx.fillText(tag, x, mid);
+    }
+    ctx.textBaseline = 'alphabetic';
+  }
+  const listTop = score ? 660 : 520;
   let y = listTop;
   const maxListY = H - 120;  // leave room for footer
   const rowGap = 60;
@@ -303,7 +337,7 @@ export async function shareWorkoutCard(workout, unit = 'lbs') {
     try {
       await navigator.share({
         files: [file],
-        title: 'Workout Complete',
+        title: 'RepBoard workout',
         text: workout.name || 'My workout',
       });
       return true;
