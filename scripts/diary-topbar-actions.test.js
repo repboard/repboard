@@ -1,10 +1,7 @@
 /**
  * Where the Diary's tools live, at every width.
  *
- * On a phone, a member with a coach saw the Coach Feedback button sit under
- * Body Stats and More: it was at the right end of the page header, the
- * corner the fixed .diary-topbar-actions strip covers. A tap there opened
- * More. And with 720 to 1279px of content (tablets, phone landscape, an open
+ * With 720 to 1279px of content (tablets, phone landscape, an open
  * foldable) the strip was hidden while the pinned Overview rail, which
  * carries Load Workout, Body Stats, Gym Tools and Workout Actions, only
  * shows from 1280px, so none of those tools could be reached. And the rail
@@ -13,7 +10,7 @@
  *
  * One condition now decides it: _railPinnedShown (the rail's grid has room
  * for it, measured, and the rail is pinned). Where it holds, the rail carries the tools and the
- * page header has Add and Coach Feedback. Everywhere else the strip carries
+ * page header has Add. Everywhere else the strip carries
  * all of them, and the header has none. Checked in Chromium from 360px to
  * 1600px, a live resize included, rail pinned and hidden, sidebar pinned and
  * Use Mobile Layout; these keep the pieces tied together.
@@ -79,11 +76,10 @@ test('the strip shows exactly where the rail does not, and nothing else hides it
   assert.doesNotMatch(src, /\.diary-header-action \{ display: none; \}/);
 });
 
-test('the strip carries every tool: Add, Coach Feedback, Gym Tools, Body Stats, More, in that order', () => {
+test('the strip carries every tool: Add, Gym Tools, Body Stats, More, in that order', () => {
   const at = (needle) => { const i = strip.indexOf(needle); assert.ok(i >= 0, needle); return i; };
   const order = [
     at('{#if $wideContent && exercises.length > 0}'),
-    at('{#if showCoachInboxButton}'),
     at('on:click={() => showGymTools = true}'),
     at('on:click={() => showBodyStats = true}'),
     at('on:click={() => showWorkoutActions = true}'),
@@ -91,17 +87,13 @@ test('the strip carries every tool: Add, Coach Feedback, Gym Tools, Body Stats, 
   assert.deepEqual([...order].sort((a, b) => a - b), order);
   // Opens the menu itself: handleAddFabClick ignores clicks after a FAB drag.
   assert.match(strip, /\{#if \$wideContent && exercises\.length > 0\}\s*<button class="btn-icon accent tap" on:click=\{\(\) => showAddMenu = true\}/);
-  assert.match(strip, /class="btn-icon accent tap diary-topbar-coach"[\s\S]*on:click=\{openCoachInbox\}/);
-  assert.match(strip, /\{#if unreadFeedbackCount > 0\}\s*<span class="diary-topbar-badge">\{unreadFeedbackCount\}<\/span>/);
 });
 
 test('the page header has actions only where the rail shows, and each is a header action', () => {
   assert.match(header, /\{#if _railPinnedShown && exercises\.length > 0\}\s*<button class="diary-header-action diary-header-add"\s*on:click=\{\(\) => showAddMenu = true\}/);
-  assert.match(header, /\{#if _railPinnedShown && showCoachInboxButton\}\s*<button class="diary-header-action"/);
   const buttons = [...header.matchAll(/<button\b[^>]*>/g)].map(m => m[0]);
-  assert.equal(buttons.length, 2);
+  assert.equal(buttons.length, 1);
   for (const b of buttons) assert.match(b, /class="diary-header-action[ "]/, b);
-  assert.match(src, /\$: showCoachInboxButton = !!\$currentUser\?\.trainer_id \|\| unreadFeedbackCount > 0 \|\| inboxRows\.length > 0;/);
 });
 
 test('one Add at every width: the FAB below wide-content, then the strip, then the header', () => {

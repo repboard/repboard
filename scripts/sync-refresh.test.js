@@ -207,16 +207,11 @@ test('onComeBack: once per coming back, from the background or another window, a
 });
 
 test('the server-read pages read again when you come back, and keep what you type', () => {
-  for (const page of ['src/routes/Coaching.svelte', 'src/routes/Coach.svelte', 'src/components/progress-photos/ProgressPhotosTimeline.svelte']) {
+  for (const page of ['src/components/progress-photos/ProgressPhotosTimeline.svelte']) {
     const src = readFileSync(join(root, page), 'utf8');
     assert.match(src, /onMount\(\(\) => onComeBack\(/, `${page}: from a plain onMount, so it stops listening`);
     assert.doesNotMatch(src, /setInterval\(/, `${page}: no timer`);
   }
-  const co = readFileSync(join(root, 'src/routes/Coaching.svelte'), 'utf8');
-  const back = co.slice(co.indexOf('onMount(() => onComeBack('), co.indexOf('}));', co.indexOf('onMount(() => onComeBack(')));
-  assert.match(back, /loadOverview\(memberId, \{ quiet: true \}\)/);
-  assert.match(back, /loadMembers\(\{ quiet: true \}\)/);
-  assert.doesNotMatch(back, /openWorkoutDetail|workoutNote|exerciseNotes/, 'an open workout and its notes are not read again');
   const pt = readFileSync(join(root, 'src/components/progress-photos/ProgressPhotosTimeline.svelte'), 'utf8');
   assert.match(pt, /photosBusy = loading \|\| uploading \|\| compareMode/, 'photos picked to compare wait');
 });

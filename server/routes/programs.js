@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import db from '../db.js';
 import { wrap } from '../logger.js';
-import { requireAuth, uid, userMgmtActive } from '../middleware/auth.js';
+import { requireAuth, uid } from '../middleware/auth.js';
 import { planWeekFor, zoneFrom } from '../lib/program-pause.js';
 import { calendarDaysSince } from '../lib/programWeek.js';
 import { activateSolo, deactivateSolo, readSoloAssignment, soloActiveId } from '../lib/solo-program.js';

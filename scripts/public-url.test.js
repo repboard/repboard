@@ -96,7 +96,7 @@ test('the real store keeps what an admin used', async () => {
   assert.equal(linkBase(req('attacker.example')), 'https://lift.example.com');
 });
 
-test('reset, invite, test and sharing emails all take their address from it', () => {
+test('reset, invite and test emails all take their address from it', () => {
   const auth = read('../server/routes/auth.js');
   assert.doesNotMatch(auth, /x-forwarded-host/);
   assert.equal(auth.match(/const baseUrl = linkBase\(req\);/g)?.length, 2, 'reset and invite');
@@ -104,11 +104,6 @@ test('reset, invite, test and sharing emails all take their address from it', ()
   assert.doesNotMatch(read('../server/routes/app-config.js'), /x-forwarded-host/);
   const index = read('../server/index.js');
   assert.match(index, /router\.use\(authenticate\);[^\n]*\n\/\/ Remember the address an admin uses[\s\S]{0,300}rememberAdminOrigin\(req\)/);
-  for (const [file, guard] of APP_SHARES) {
-    const src = read(`../server/routes/${file}`);
-    assert.doesNotMatch(src.slice(0, src.length), /x-forwarded-host'\]\s+\|\| req\.headers\.host \|\| '';\n[^\n]*\n?[^\n]*viewUrl/, file);
-    assert.match(src, guard, file);
-  }
 });
 
 test('localhost is passed over for a real address when one is known', () => {
@@ -137,5 +132,3 @@ test('only a signed-in admin is remembered, never the zero-account window', () =
 test('an invite with no known address is refused, not sent with a broken link', () => {
   assert.match(read('../server/routes/auth.js'), /const baseUrl = linkBase\(req\);\n\s*if \(!baseUrl\) return res\.status\(500\)\.json\(\{ error: 'The app\\'s address is unknown\. Set PUBLIC_URL, then try again\.' \}\);\n\s*const inviteUrl = /);
 });
-
-const APP_SHARES = [['trainer.js', /const base = linkBase\(req\);\n\s*if \(base\) \{/]];

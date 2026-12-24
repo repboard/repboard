@@ -2,19 +2,15 @@
  * Whose "today" the server works out for someone else (issue #121,
  * server/lib/user-zone.js), against the real server on scratch databases:
  *
- * - The order: the zone the athlete's own app said last; else the zone the
- *   coach's request says (?tz= on the coach's view of a client); else the
- *   server's own. A zone that isn't one is skipped at every step, and the
- *   coach's is never kept as the client's.
- * - Where there is no request (the scheduler's missed-prescription scan, the
- *   program.advanced webhook and MCP, which call getActiveProgramCore with
- *   no zone) it is the one kept, else the server's, whatever a coach said.
+ * - The order: the zone the athlete's own app said last, else the server's
+ *   own. A zone that isn't one is skipped. MCP and the program.advanced
+ *   webhook call getActiveProgramCore with no zone, so they use this.
  * - Two devices of one account in different zones don't swap the kept zone
  *   back and forth: a zone that differs waits out ZONE_SETTLE_MS.
  *
  * Two zones that never share a date (25 hours apart) stand for "ahead" and
- * "behind"; the server runs in one of them, the athlete's app in one, the
- * coach's in one, and the client's streak and plan week say whose day it was.
+ * "behind"; the server runs in one of them and the athlete's app in one, and
+ * the streak and plan week say whose day it was.
  */
 import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
@@ -78,7 +74,6 @@ function server(tz = 'UTC') {
     const { user } = await s.ok('admin', 'POST', '/api/auth/register', { username: name, password: PW, role });
     s.ids[name] = user.id;
     s.tok[name] = serverRequire('jsonwebtoken').sign({ id: user.id, username: name, role: user.role }, JWT_SECRET, { expiresIn: '1h' });
-    if (role === 'member') await s.ok('admin', 'PUT', `/api/auth/users/${user.id}/trainer`, { trainer_id: null });
   };
   s.close = async () => { await s.stop(); rmSync(s.dir, { recursive: true, force: true }); };
   return s;
@@ -94,83 +89,30 @@ const ZONE_ROW = "SELECT value, updated_at FROM user_settings WHERE user_id = ? 
 // before BEHIND's today: week 1 there, week 2 ahead.
 const BEHIND_SEES = { streak: 1, week: 1 }, AHEAD_SEES = { streak: 0, week: 2 };
 
-async function pair(S) {
+async function setUp(S) {
   await S.ok(null, 'POST', '/api/auth/register', { username: 'admin', password: PW });
   S.tok.admin = (await S.ok(null, 'POST', '/api/auth/login', { username: 'admin', password: PW })).token;
-  await S.user('coach', 'trainer');
   await S.user('client', 'member');
-  const r = await S.ok('coach', 'POST', `/api/trainer/members/${S.ids.client}`, {});
-  await S.ok('client', 'POST', `/api/coaching/pairings/${r.id}/accept`);
-  const p = await S.ok('coach', 'POST', '/api/programs', { name: 'Coach Block', duration_weeks: 8, advance_mode: 'calendar' });
-  await S.ok('coach', 'POST', `/api/programs/${p.id}/assign`, { user_id: S.ids.client, start_date: shift(dBehind, -6), make_active: true });
+  const p = await S.ok('client', 'POST', '/api/programs', { name: 'Block', duration_weeks: 8, advance_mode: 'calendar' });
+  await S.ok('client', 'POST', `/api/programs/${p.id}/activate`);
+  S.sql((d) => d.prepare('UPDATE program_assignments SET start_date = ? WHERE program_id = ?').run(shift(dBehind, -6), p.id));
   await S.ok('client', 'PUT', `/api/workout/${shift(dBehind, -1)}`, { exercises: lift });
-  S.view = async (tz) => {
-    const o = await S.ok('coach', 'GET', `/api/trainer/members/${S.ids.client}${tz === undefined ? '' : `?tz=${enc(tz)}`}`);
-    return { streak: o.streak, week: o.active_program.current_week };
-  };
   S.kept = () => S.sql((d) => d.prepare(ZONE_ROW).get(S.ids.client));
   S.unkeep = () => S.sql((d) => d.prepare("DELETE FROM user_settings WHERE key = 'timezone'").run());
   S.core = async (extra = '') => JSON.parse(await S.node(`const m = await import('./lib/mcp/tools/get-active-program.js'); console.log(JSON.stringify(m.getActiveProgramCore(${S.ids.client}${extra})));`)).current_week;
 }
 
-test("the coach's view of a client, on a server in the behind zone: the client's zone, else the coach's, else the server's", { skip }, async () => {
-  const S = server(BEHIND);
-  await S.boot();
-  try {
-    await pair(S);
-    // 3. Nobody says: the server's (behind).
-    assert.deepEqual(await S.view(), BEHIND_SEES, 'no zone from anyone: the server');
-    assert.deepEqual(await S.view('Not/AZone'), BEHIND_SEES, 'a coach zone that is not one: the server');
-    // 2. The coach's request says: that, for this request only.
-    assert.deepEqual(await S.view(AHEAD), AHEAD_SEES, "the coach's zone, when the client's app has not said");
-    assert.deepEqual(await S.view(), BEHIND_SEES, "not remembered: the next view without one is the server's again");
-    assert.equal(S.kept(), undefined, "the coach's zone is never kept as the client's");
-    assert.equal(S.sql((d) => d.prepare("SELECT COUNT(*) AS n FROM user_settings WHERE key = 'timezone'").get().n), 0, 'nor as anyone');
-    // A kept value that is not a zone is skipped like none.
-    S.sql((d) => d.prepare("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'timezone', ?)").run(S.ids.client, JSON.stringify('Not/AZone')));
-    assert.deepEqual(await S.view(AHEAD), AHEAD_SEES, 'a kept value that is not a zone: the coach');
-    // 1. The client's app has said: that beats the coach's and the server's.
-    await S.ok('client', 'GET', `/api/programs?tz=${enc(AHEAD)}`);
-    assert.equal(JSON.parse(S.kept().value), AHEAD, 'a real zone replaces one that was not');
-    assert.deepEqual(await S.view(BEHIND), AHEAD_SEES, "the client's zone over the coach's and the server's");
-    assert.deepEqual(await S.view(), AHEAD_SEES, "the client's zone over the server's");
-  } finally { await S.close(); }
-});
-
-test("the coach's view of a client, on a server in the ahead zone", { skip }, async () => {
+test('no zone in the request: the zone kept, else the server\'s', { skip }, async () => {
   const S = server(AHEAD);
   await S.boot();
   try {
-    await pair(S);
-    assert.deepEqual(await S.view(), AHEAD_SEES, 'no zone from anyone: the server');
-    assert.deepEqual(await S.view(BEHIND), BEHIND_SEES, "the coach's zone over the server's");
-    assert.equal(S.kept(), undefined, "the coach's zone is never kept as the client's");
-    await S.ok('client', 'GET', `/api/sync/pull?since=2999-01-01T00:00:00.000Z&tz=${enc(BEHIND)}`);
-    assert.deepEqual(await S.view(AHEAD), BEHIND_SEES, "the client's zone (said on a pull) over the coach's, which is also the server's");
-  } finally { await S.close(); }
-});
-
-test('no request, no coach: the zone kept, else the server\'s, whatever a coach said', { skip }, async () => {
-  const S = server(AHEAD);
-  await S.boot();
-  try {
-    await pair(S);
-    await S.view(BEHIND); // a coach says their zone
+    await setUp(S);
     // MCP, /api/v1 and the program.advanced webhook (getActiveProgramCore with no zone).
-    assert.equal(await S.core(), AHEAD_SEES.week, 'none kept: the server\'s, not the coach\'s');
-    assert.equal(await S.core(`, { fallbackZone: ${JSON.stringify(BEHIND)} }`), BEHIND_SEES.week, 'a caller that is a coach says theirs');
-    // The missed-prescription scan (the scheduler): over when it is before
-    // the client's today. dBehind is before the server's today (ahead).
-    const rx = S.sql((d) => d.prepare(`INSERT INTO coach_prescriptions (trainer_id, member_id, name, exercises, date, status) VALUES (?, ?, 'Squats', '[]', ?, 'accepted')`).run(S.ids.coach, S.ids.client, dBehind).lastInsertRowid);
-    await S.node("const m = await import('./lib/coach-activity.js'); m.checkMissedPrescriptions();");
-    const kind = () => S.sql((d) => d.prepare('SELECT kind FROM coach_activity WHERE prescription_id = ?').get(rx)?.kind ?? null);
-    assert.equal(kind(), 'prescription_missed', "over by the server's today, whatever zone a coach had said");
-    // Once the client's app has said a zone, that one: dBehind is their today.
-    S.sql((d) => d.prepare('DELETE FROM coach_activity WHERE prescription_id = ?').run(rx));
+    assert.equal(await S.core(), AHEAD_SEES.week, 'none kept: the server\'s');
+    S.sql((d) => d.prepare("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'timezone', ?)").run(S.ids.client, JSON.stringify('Not/AZone')));
+    assert.equal(await S.core(), AHEAD_SEES.week, 'a kept value that is not a zone: the server\'s');
     await S.ok('client', 'GET', `/api/programs?tz=${enc(BEHIND)}`);
     assert.equal(await S.core(), BEHIND_SEES.week, 'the kept zone');
-    await S.node("const m = await import('./lib/coach-activity.js'); m.checkMissedPrescriptions();");
-    assert.equal(kind(), null, 'not over in the zone the client\'s app said');
     // The athlete's own streaks, with no zone sent: the kept one, then the server's.
     assert.equal((await S.ok('client', 'GET', '/api/stats/streaks')).currentStreak, 1, 'their own: the kept zone');
     S.unkeep();
@@ -182,7 +124,7 @@ test('userToday and zoneFor: the order in one place', { skip }, async () => {
   const S = server(AHEAD);
   await S.boot();
   try {
-    await pair(S);
+    await setUp(S);
     const id = S.ids.client;
     const run = async (code) => JSON.parse(await S.node(`const z = await import('./lib/user-zone.js'); console.log(JSON.stringify(${code}));`));
     assert.equal(await run(`z.userToday(${id})`), dAhead, "none: the server's");
@@ -201,7 +143,7 @@ test("two devices of one account in different zones don't swap the kept zone bac
   const S = server('UTC');
   await S.boot();
   try {
-    await pair(S);
+    await setUp(S);
     const kept = () => { const r = S.kept(); return r && JSON.parse(r.value); };
     const age = (hours) => S.sql((d) => d.prepare("UPDATE user_settings SET updated_at = datetime('now', ?) WHERE user_id = ? AND key = 'timezone'").run(`-${hours} hours`, S.ids.client));
     const phone = (z) => S.ok('client', 'GET', `/api/sync/pull?since=2999-01-01T00:00:00.000Z&tz=${enc(z)}`);

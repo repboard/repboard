@@ -6,7 +6,7 @@
  *
  * Now a copy is left out when its name repeats and its GIF answers 404 while
  * another copy remains, and importing again clears such copies an earlier
- * import added, unless a workout, template, prescription or setting uses one.
+ * import added, unless a workout, template or setting uses one.
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';

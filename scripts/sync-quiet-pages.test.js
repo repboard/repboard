@@ -16,11 +16,8 @@ test('a write queued behind a create starts its sync at once', () => {
   assert.match(f, /if \(!force && now - \(lastSyncDoneAt\?\.\(\) \|\| 0\) < 30000\) return;/);
 });
 
-test("the Diary still asks the server for the coach's feedback and suggestions after a quiet sync", () => {
-  const d = read('../src/routes/Diary.svelte');
-  const quiet = d.slice(d.indexOf('if (e?.detail?.changed === false) {'), d.indexOf('const t = e?.detail?.tables;'));
-  for (const call of ['loadCoachFeedback(', 'loadUnreadFeedback()', 'loadSuggestedPrescriptions()']) assert.ok(quiet.includes(call), call);
-  assert.ok(!quiet.includes('loadWorkoutDates()'), 'no local reads');
+test('the Diary reads nothing again after a quiet sync', () => {
+  assert.match(read('../src/routes/Diary.svelte'), /if \(e\?\.detail\?\.changed === false\) return;/);
 });
 
 test('Statistics refreshes now and then after quiet syncs, for cardio from the web or the watch', () => {

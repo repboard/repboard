@@ -95,43 +95,6 @@
   .vp-video { width: 100%; max-height: 52vh; border-radius: var(--radius-md); background: #000; display: block; }
   .vp-loading { padding: 40px; text-align: center; color: var(--text-3); font-size: 14px; }
 
-  .vp-note {
-    padding: 14px; border-radius: var(--radius-md);
-    background: var(--surface-2); border: 1px solid var(--border);
-    display: flex; flex-direction: column; gap: 8px;
-  }
-  .vp-note-head { display: flex; align-items: center; gap: 8px; }
-  .vp-note-head .material-symbols-rounded { font-size: 18px; color: var(--accent); }
-  .vp-note-who { font-size: 13px; font-weight: 600; color: var(--text-2); }
-  .vp-stamp {
-    margin-left: auto; display: inline-flex; align-items: center; gap: 2px;
-    padding: 4px 10px 4px 6px; border-radius: 999px;
-    background: var(--accent-dim); color: var(--accent);
-    font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
-  }
-  .vp-stamp .material-symbols-rounded { font-size: 16px; color: inherit; }
-  .vp-note-body { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text-1); }
-  .vp-reply { margin: 0; font-size: 14px; color: var(--text-2); }
-  .vp-reply-tag { display: block; font-size: 11px; color: var(--text-3); margin-bottom: 2px; }
-  /* The send button sizes to its label and the field takes the rest, so a
-     longer word in another language cannot squeeze it off the edge. */
-  .vp-reply-box { display: flex; gap: 8px; align-items: stretch; }
-  .vp-reply-box .input { flex: 1 1 auto; min-width: 0; }
-  .vp-send {
-    flex: 0 0 auto; padding: 0 16px;
-    border-radius: var(--radius-md);
-    background: var(--accent); color: var(--accent-text);
-    font-size: 14px; font-weight: 600; white-space: nowrap;
-  }
-  .vp-send:disabled { opacity: 0.45; }
-  .vp-nonote { margin: 0; text-align: center; font-size: 13px; color: var(--text-3); }
-
-  .vp-compose { display: flex; flex-direction: column; gap: 8px; }
-  .vp-compose-head { display: flex; align-items: center; gap: 8px; }
-  .vp-compose-label { font-size: 12px; color: var(--text-3); }
-  .vp-compose .vp-stamp { margin-left: 0; }
-  .vp-send.wide { width: 100%; padding: 12px 16px; }
-
   .vp-delete {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     padding: 12px; border-radius: var(--radius-md);

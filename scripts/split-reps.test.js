@@ -88,14 +88,12 @@ test('PR badges and the celebration read the weaker side', () => {
   assert.equal(b2.e1rm, 120);
 });
 
-test('labels show both sides: the Last row, the summary, the share card, the coach\'s view', () => {
+test('labels show both sides: the Last row, the summary, the share card', () => {
   assert.equal(client.fmtSetLabel(lunge([]), stale), '100×10/6');
   assert.equal(client.fmtSetLabel(lunge([]), { weight: 100, reps: 12 }), '100×12');
   assert.equal(client.fmtSetLabel(lunge([]), { weight: 0, reps: 0, reps_l: 8, reps_r: null }), '0×8/0');
   const card = read('../src/components/diary/ExerciseCard.svelte');
   assert.doesNotMatch(card, /\{s\.weight \|\| 0\}×\{s\.reps \|\| 0\}/, 'the Last row goes through fmtSetLabel');
-  const coaching = read('../src/routes/Coaching.svelte');
-  assert.match(coaching, /× \{repsLabel\(s\)\}/);
 });
 
 // ── Writing ─────────────────────────────────────────────────────────────

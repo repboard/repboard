@@ -52,6 +52,10 @@
     savingSettings = false;
   }
 
+  // On a server without accounts nothing has a maker: your programs are the
+  // ones that aren't starters, as the server sees it (lib/program-access.js).
+  $: isOwner = !!($currentUser && program && (program.created_by === $currentUser.id
+    || (!$userMgmtActive && program.created_by == null && program.visibility !== 'shared')));
   // Someone else's program (a starter): its workouts open
   // but don't change, as on the server (lib/program-access.js). Only when
   // the maker is known to be another account, so nothing of your own

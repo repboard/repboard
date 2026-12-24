@@ -12,7 +12,6 @@
     notifWorkoutComplete, notifPRCelebrations, notifRestTimer,
     notifWeeklySummary, weeklySummaryDay, weeklySummaryTime,
   } from '../../stores/settings.js';
-  import { currentUser } from '../../stores/auth.js';
   import { showSuccess, showError } from '../../stores/toast.js';
 
   export let expanded = false;

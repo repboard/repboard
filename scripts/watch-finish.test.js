@@ -259,7 +259,6 @@ globalThis.__ltApi = {
   },
   async saveWorkout(date, data) { sent.push(structuredClone(data)); return call('PUT', `/api/workout/${date}`, data); },
   async getWorkoutSessions() { return { sessions: [] }; },
-  async getMyPrescriptionForDate() { return null; },
 };
 globalThis.window = new EventTarget();
 

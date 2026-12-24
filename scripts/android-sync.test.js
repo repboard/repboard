@@ -15,7 +15,6 @@
  *   - a write the server refused vanished without a word, and the phone kept
  *     showing it;
  *   - a second sync pulled while the first was still sending;
- *   - a prescribed day from a program the athlete doesn't follow didn't open;
  *   - and the rest listed test by test below.
  *
  * Plus the server's own checks, on the real schema.
@@ -97,20 +96,14 @@ async function startServer({ accounts = true, env = {} } = {}) {
     return t ? JSON.parse(t) : null;
   };
   if (!accounts) return { base, call, tokens: { other: '', phone: '' }, memberId: 1, dbPath: join(dir, 'app.db'), stop };
-  // The first account is the admin (and coach); the phone belongs to a member.
+  // The first account is the admin; the phone belongs to a member.
   let admin, member;
   try {
     admin = await call(null, 'POST', '/api/auth/register', { username: 'coach', password: 'Str0ng-Pass-77!x' });
-    member = await call(admin.token, 'POST', '/api/auth/register', { username: 'athlete', password: 'Str0ng-Pass-88!y', role: 'member', coach_id: admin.user.id });
+    member = await call(admin.token, 'POST', '/api/auth/register', { username: 'athlete', password: 'Str0ng-Pass-88!y', role: 'member' });
   } catch (e) { stop(); throw e; }
   const memberToken = jwt.sign({ id: member.user.id, username: member.user.username, role: member.user.role }, SECRET, { expiresIn: '1h' });
   const expired = jwt.sign({ id: member.user.id, username: member.user.username, role: member.user.role, exp: Math.floor(Date.now() / 1000) - 60 }, SECRET);
-  // The member was created with the admin as their coach (a request); the
-  // member accepts it, so the admin is their coach as before.
-  try {
-    const { requests } = await call(memberToken, 'GET', '/api/coaching/state');
-    await call(memberToken, 'POST', `/api/coaching/pairings/${requests[0].id}/accept`, {});
-  } catch (e) { stop(); throw e; }
   return {
     base, call, tokens: { other: admin.token, phone: memberToken, expired }, memberId: member.user.id, adminId: admin.user.id, dbPath: join(dir, 'app.db'),
     stop,
@@ -121,7 +114,7 @@ function runPhone(srv, scenario, second = null, phoneEnv = {}) {
   return new Promise((resolve, reject) => {
     track(execFile(process.execPath, ['--import', './scripts/android-sync/register.mjs', 'scripts/android-sync/phone.mjs', scenario], {
       cwd: root,
-      env: { ...process.env, LT_SERVER: srv.base, LT_TOKEN: srv.tokens.phone, LT_TOKENS: JSON.stringify(srv.tokens), LT_PHONE_USER: String(srv.memberId),
+      env: { ...process.env, LT_SERVER: srv.base, LT_TOKEN: srv.tokens.phone, LT_TOKENS: JSON.stringify(srv.tokens), LT_PHONE_USER: String(srv.memberId), LT_SERVER_DB: srv.dbPath,
         LT_OTHER_USER: String(srv.adminId ?? ''),
         // A second server (another one the phone connects to after Disconnect).
         LT_SERVER_B: second?.base || '', LT_TOKENS_B: JSON.stringify(second?.tokens || {}), LT_B_USER: String(second?.memberId ?? ''), ...phoneEnv },
@@ -275,11 +268,6 @@ test('a second sync waits for the first to finish sending', { skip, timeout: SCE
   assert.ok(out.timeline.every(e => !/writes in flight: [1-9]/.test(e)), out.timeline.join(', '));
   assert.deepEqual(out.activeAfterSecond, ['Plan X']);
   assert.deepEqual(out.listed, ['Plan X'], 'the program list shows it active');
-});
-
-test('a prescribed day opens on the phone, online and offline', { skip, timeout: SCENARIO_MS }, async () => {
-  const { out } = await scenario('prescribed');
-  assert.deepEqual(out, { online: 'Rx Day: 1', offline: 'Rx Day: 1' });
 });
 
 test('without user accounts, deleting all custom exercises works and writes queued after it go up', { skip, timeout: SCENARIO_MS }, async () => {
@@ -596,16 +584,6 @@ test('made offline, answers lost, then changed or deleted under the phone\'s id:
   assert.equal(out.refused, 0);
 });
 
-test('a prescription a coach makes on the phone whose answer was lost is made once, online and offline (#134)', { skip, timeout: SCENARIO_MS }, async () => {
-  const { out } = await scenario('coachPrescriptionLostAnswer');
-  assert.deepEqual(out.onlineBefore, { lost: true, server: 1 }, 'the server made it, and the phone never heard');
-  assert.deepEqual(out.offlineBefore, { lost: 1, server: 1 }, 'made offline, its answer lost on the sync');
-  assert.equal(out.online, 1);
-  assert.equal(out.offline, 1);
-  assert.equal(out.queue, 0);
-  assert.equal(out.refused, 0);
-});
-
 test('the next account never sees or saves what the app held for the last one', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('storesReset');
   assert.deepEqual(out.seen, { gotify: '', exerciseDb: '', favorites: [], rest: {}, workout: null });
@@ -642,8 +620,8 @@ test('Disconnect on a big account is a few dozen statements, in one transaction,
   const { out } = await scenario('bigDisconnect');
   assert.ok(out.statements < 300, `${out.statements} statements`);
   assert.ok(out.calls < 60, `${out.calls} database calls`);
-  assert.deepEqual({ own: out.own, workoutRefs: out.workoutRefs, rxRefs: out.rxRefs, favorites: out.favorites, unchangedSets: out.unchangedSets },
-    { own: true, workoutRefs: true, rxRefs: true, favorites: true, unchangedSets: true });
+  assert.deepEqual({ own: out.own, workoutRefs: out.workoutRefs, favorites: out.favorites, unchangedSets: out.unchangedSets },
+    { own: true, workoutRefs: true, favorites: true, unchangedSets: true });
 });
 
 test('the account check and a sync claiming the same copy at once leave every link intact', { skip, timeout: SCENARIO_MS }, async () => {
@@ -809,16 +787,16 @@ test('the 30-second sync runs only for a signed-in account whose data is shown; 
   assert.match(state, /scheduleNativeReminders\(\)/);
 });
 
-test('a logged workout keeps a coach\'s exercises and a prescribed program', { skip, timeout: SCENARIO_MS }, async () => {
+test('a logged workout keeps another account\'s program and exercises it was given', { skip, timeout: SCENARIO_MS }, async () => {
   const srv = await startServer();
   try {
     const { call, tokens, memberId } = srv;
-    // The admin coaches the member already (startServer).
     const ex = await call(tokens.other, 'POST', '/api/exercises', { name: 'Coach Sled Push' });
     const plan = await call(tokens.other, 'POST', '/api/programs', { name: 'Coach 8wk', duration_weeks: 8 });
     const day = await call(tokens.other, 'POST', '/api/templates', { program_id: plan.id, name: 'Rx Day', exercises: [{ exercise_id: ex.id, name: 'Coach Sled Push' }] });
     const other = await call(tokens.other, 'POST', '/api/programs', { name: 'Other', duration_weeks: 4 });
-    await call(tokens.other, 'POST', `/api/trainer/members/${memberId}/prescriptions`, { template_id: day.id, date: '2026-10-07' });
+    const d = new Database(srv.dbPath);
+    try { d.prepare('INSERT INTO program_assignments (program_id, assigned_to, assigned_by) VALUES (?, ?, ?)').run(plan.id, memberId, srv.adminId); } finally { d.close(); }
     const w = (await call(tokens.phone, 'PUT', '/api/workout/2026-10-07', { program_id: plan.id, template_id: day.id, program_week: 2, exercises: [{ exercise_id: ex.id, name: 'Coach Sled Push', sets: [] }] })).workout;
     assert.deepEqual([w.program_id, w.template_id, w.exercises[0].exercise_id, w.program_duration_weeks], [plan.id, day.id, ex.id, 8]);
     const wrong = (await call(tokens.phone, 'PUT', '/api/workout/2026-10-08', { program_id: other.id, template_id: day.id, exercises: [] })).workout;

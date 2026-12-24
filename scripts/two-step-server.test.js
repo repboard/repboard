@@ -556,7 +556,7 @@ test('require for everyone: setup right after the password, then codes; invites 
   assert.equal((await login('ned', ip, 'Reset-Pass-99!z')).data.two_step, 'verify');
 
   // An invite accepted while it's required: the account, then setup.
-  const inv = await send(S, { path: '/api/auth/invite', body: { role: 'user' }, bearer: tok.admin, ip });
+  const inv = await send(S, { path: '/api/auth/invite', body: { role: 'member' }, bearer: tok.admin, ip });
   const invToken = new URL(inv.data.inviteUrl.replace('/#/', '/')).searchParams.get('token');
   const acc = await send(S, { path: '/api/auth/accept-invite', body: { token: invToken, username: 'olga', password: PW }, ip });
   assert.equal(acc.status, 401);

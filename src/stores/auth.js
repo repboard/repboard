@@ -200,7 +200,7 @@ export async function loadAuthState() {
     }
 
     const { active, user } = plan;
-    const statusData = status, meData = me;
+    const meData = me;
     // Signed out on this device since (a password change, Sign Out
     // Everywhere, nutritrace#222): the sign-in page says why. The queue and
     // the phone's copy stay for the account's next sign-in.

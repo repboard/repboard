@@ -3,9 +3,7 @@
  * against the real server on a scratch database:
  *
  * - The order of a day's workouts (session_seq, issue #76).
- * - A coach note's set video, the moment in it, and the exercise it is on
- *   (coach_feedback media_id, media_time_sec, exercise_uuid).
- * - Coach messages, progress photos and set videos reach devices as
+ * - Progress photos and set videos reach devices as
  *   restored: a row changed after the backup is sent again as it was, and
  *   one made after the backup is sent as deleted, so no device keeps it.
  *   The same for every table the pull lists rows of.
@@ -68,10 +66,8 @@ function server() {
     await s.ok(null, 'POST', '/api/auth/register', { username: 'admin', password: PW, full_name: 'Ada Admin' });
     s.tok.admin = (await s.ok(null, 'POST', '/api/auth/login', { username: 'admin', password: PW })).token;
     const lifter = (await s.ok('admin', 'POST', '/api/auth/register', { username: 'lifter', password: PW, full_name: 'Lee Lifter', role: 'member' })).user;
-    const coach = (await s.ok('admin', 'POST', '/api/auth/register', { username: 'coach', password: PW, full_name: 'Cory Coach', role: 'trainer' })).user;
-    s.ids.lifter = lifter.id; s.ids.coach = coach.id;
+    s.ids.lifter = lifter.id;
     s.tok.lifter = s.sign(lifter.id, 'lifter', lifter.role);
-    s.tok.coach = s.sign(coach.id, 'coach', coach.role);
   };
   s.backup = async () => (await s.ok('admin', 'POST', '/api/full-backup')).filename;
   s.restore = async (filename) => s.ok('admin', 'POST', `/api/full-backup/${encodeURIComponent(filename)}/restore`);
@@ -115,64 +111,6 @@ test("a day's workouts keep their order (session_seq)", { skip }, async () => {
   await S.restore(filename);
   assert.deepEqual(S.sql((d) => ids.map((id) => d.prepare('SELECT session_seq FROM workout_log WHERE id = ?').get(id).session_seq)), [2, 0, 1]);
   assert.deepEqual(await order(), before, 'the same order after the restore');
-});
-
-test("a coach note keeps its set video, the moment in it, and its exercise", { skip }, async () => {
-  const { lifter, coach } = S.ids;
-  const row = S.sql((d) => {
-    const w = d.prepare(`INSERT INTO workout_log (user_id, date, name, exercises) VALUES (?, '2026-04-02', 'Video Day', ?)`).run(lifter, JSON.stringify([ex('fe1', ['fs1'])])).lastInsertRowid;
-    const m = d.prepare(`INSERT INTO set_media (user_id, workout_id, date, exercise_uuid, set_uuid, url, mime) VALUES (?, ?, '2026-04-02', 'fe1', 'fs1', 'set-media/x.mp4', 'video/mp4')`).run(lifter, w).lastInsertRowid;
-    const f = d.prepare(`INSERT INTO coach_feedback (trainer_id, member_id, workout_id, exercise_idx, note, media_id, media_time_sec, exercise_uuid) VALUES (?, ?, ?, 0, 'Knees out at 0:04', ?, 4.5, 'fe1')`).run(coach, lifter, w, m).lastInsertRowid;
-    return d.prepare('SELECT id, media_id, media_time_sec, exercise_uuid FROM coach_feedback WHERE id = ?').get(f);
-  });
-  const filename = await S.backup();
-  await S.restore(filename);
-  assert.deepEqual(S.sql((d) => d.prepare('SELECT id, media_id, media_time_sec, exercise_uuid FROM coach_feedback WHERE id = ?').get(row.id)), row);
-});
-
-// A pairing and its conversation, as the coaching routes keep them.
-function pairUp() {
-  const { lifter, coach } = S.ids;
-  return S.sql((d) => {
-    const existing = d.prepare(`SELECT id FROM coach_clients WHERE coach_id = ? AND client_id = ? AND status = 'active'`).get(coach, lifter);
-    if (existing) return existing.id;
-    const id = d.prepare(`INSERT INTO coach_clients (coach_id, client_id, status, responded_at) VALUES (?, ?, 'active', datetime('now'))`).run(coach, lifter).lastInsertRowid;
-    d.prepare('UPDATE users SET trainer_id = ? WHERE id = ?').run(coach, lifter);
-    return id;
-  });
-}
-const say = (pairing, sender, uuid, body) => S.sql((d) => d.prepare(
-  `INSERT INTO coach_messages (uuid, pairing_id, sender_id, body) VALUES (?, ?, ?, ?)`,
-).run(uuid, pairing, sender, body).lastInsertRowid);
-
-test('coach messages: a phone and the web get the restored conversation', { skip }, async () => {
-  const { lifter, coach } = S.ids;
-  const pairing = pairUp();
-  say(pairing, coach, 'm-kept', 'Good week');
-  say(pairing, lifter, 'm-edited', 'Thanks coach');
-  await sleep(1100); // a phone's cursor is later than the backup's rows
-  const filename = await S.backup();
-  // After the backup: one message deleted, one sent.
-  await S.ok('lifter', 'DELETE', '/api/coaching/messages/m-edited');
-  say(pairing, coach, 'm-after', 'Sent after the backup');
-  const pull = async (since) => S.ok('lifter', 'GET', `/api/sync/pull?coaching=1${since ? `&since=${encodeURIComponent(since)}` : ''}`);
-  const cursor = (await pull()).server_time;
-  const webCursor = (await S.ok('lifter', 'GET', `/api/coaching/pairings/${pairing}/messages`)).server_time;
-  await sleep(1100);
-  await S.restore(filename);
-
-  const live = S.sql((d) => d.prepare('SELECT uuid, body, deleted_at FROM coach_messages WHERE pairing_id = ? ORDER BY id').all(pairing));
-  assert.deepEqual(live.filter((m) => !m.deleted_at).map((m) => m.uuid), ['m-kept', 'm-edited'], 'the server holds the backup');
-  for (const got of [(await pull(cursor)).coach_messages, (await S.ok('lifter', 'GET', `/api/coaching/pairings/${pairing}/messages?since=${encodeURIComponent(webCursor)}`)).messages]) {
-    const byUuid = Object.fromEntries(got.map((m) => [m.uuid, m]));
-    assert.equal(byUuid['m-edited']?.body, 'Thanks coach', 'the message deleted after the backup comes back to the device');
-    assert.ok(!byUuid['m-edited'].deleted_at);
-    assert.ok(byUuid['m-after'], 'the message sent after the backup reaches the device');
-    assert.ok(byUuid['m-after'].deleted_at, 'as deleted');
-    assert.equal(byUuid['m-after'].body, null);
-  }
-  // Read, unread and the conversation itself are as backed up.
-  assert.equal((await S.ok('lifter', 'GET', `/api/coaching/pairings/${pairing}/messages`)).messages.filter((m) => !m.deleted_at).length, 2);
 });
 
 test('progress photos and set videos: devices get the restored rows', { skip }, async () => {
@@ -270,18 +208,15 @@ test('a backup from before these columns restores', { skip }, async () => {
   const filename = await S.backup();
   await S.uploadRestore(join(S.dir, 'backups', filename), (data) => {
     for (const w of data.workout_log) delete w.session_seq;
-    for (const f of data.coach_feedback) { delete f.media_id; delete f.media_time_sec; delete f.exercise_uuid; }
     delete data.api_tokens; delete data.webhooks;
   });
   assert.equal(S.sql((d) => d.prepare('SELECT COUNT(*) AS n FROM workout_log WHERE session_seq != 0').get().n), 0);
-  assert.ok(S.sql((d) => d.prepare('SELECT COUNT(*) AS n FROM coach_feedback').get().n) >= 1);
 });
 
 // Every table is in the backup and every column comes back, so a column or
 // table added later can't go missing from a restore without this failing.
 // Left out on purpose: updated_at where the restore leaves it to the
-// trigger (now), so devices pull the rows again; users.trainer_id, set by
-// a second pass, and users.session_version, kept by keepSessionVersions
+// trigger (now), so devices pull the rows again; users.session_version, kept by keepSessionVersions
 // (lib/session-version.js); and short-lived or server-kept tables.
 // Minutes-to-days state: sign-in hand-offs, email-change and link
 // grants (lib/link-grant.js), replay keys of creates (lib/create-keys.js),
@@ -290,7 +225,6 @@ const NOT_BACKED_UP = new Set(['oauth_state', 'sync_deletions', 'create_keys', '
 const NOT_RESTORED = new Set([...NOT_BACKED_UP, 'password_reset_tokens']);
 const LEFT_TO_TRIGGER = {
   updated_at: ['ai_chat_history', 'body_stats_log', 'excused_days', 'exercises', 'program_assignments', 'programs', 'user_settings', 'workout_log', 'workout_templates', 'body_stat_media', 'set_media'],
-  trainer_id: ['users'],
   session_version: ['users'],
 };
 test('every table is backed up and every column restored', { skip }, async () => {

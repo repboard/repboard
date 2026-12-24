@@ -83,7 +83,7 @@ test('fresh ids are new for every exercise and set, and nothing else changes', (
 
 test('every Diary path that copies exercises in uses fresh ids', () => {
   const diary = read('../src/routes/Diary.svelte');
-  assert.match(diary, /exercises: withFreshIds\(withWarmups\)/, 'templates and prescriptions');
+  assert.match(diary, /exercises: withFreshIds\(withWarmups\)/, 'templates');
   assert.match(diary, /exercises: withFreshIds\(yesterdayExercises\)/, 'copy from yesterday');
   assert.match(diary, /exercises: withFreshIds\(filled\)/, 'recent workouts');
 });

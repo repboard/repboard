@@ -89,9 +89,6 @@ test('every place that reports a week passes the excused days in', () => {
   assert.match(programs, /p\.paused_days = pausedDays/);
   assert.match(read('../server/lib/mcp/tools/get-active-program.js'), /planWeekFor\(userId, assignment, assignment/);
   assert.match(read('../server/lib/mcp/tools/get-active-program.js'), /paused_days: pausedDays/);
-  // The coach's view counts the client's days, in the client's zone
-  // (planWeekFor falls back to it), else the coach's own for that request.
-  assert.match(read('../server/routes/trainer.js'), /getActiveProgramCore\(memberId, \{ fallbackZone: coachZone \}\);/);
   assert.match(read('../server/lib/program-pause.js'), /timeZone = timeZone \?\? zoneFor\(userId, fallbackZone\);/);
   const native = read('../src/lib/api-native.js');
   assert.doesNotMatch(native, /currentPlanWeek\(/);
@@ -101,11 +98,10 @@ test('every place that reports a week passes the excused days in', () => {
   const api = read('../src/lib/api.js');
   assert.match(api, /getPrograms: \(\) => fetch\(`\/api\/programs\$\{planWeekQuery\(\)\}`/);
   assert.match(api, /getProgram: \(id\) => fetch\(`\/api\/programs\/\$\{id\}\$\{planWeekQuery\(\)\}`/);
-  assert.match(api, /getMemberOverview: .*planWeekQuery\(\{ cardio: false \}\)/);
   const ai = read('../src/lib/aiTools.js');
   assert.doesNotMatch(ai, /_get\(`\/api\/programs\/\$\{(Number\(id\)|active\.id|Number\(tpl\.program_id\))\}`\)/, "Trace's reads of a week send the zone and Track Cardio");
   assert.equal((ai.match(/paused_days: p\.paused_days/g) || []).length, 2);
-  for (const f of ['../src/routes/Programs.svelte', '../src/routes/ProgramDetail.svelte', '../src/routes/Diary.svelte', '../src/routes/Coaching.svelte']) {
+  for (const f of ['../src/routes/Programs.svelte', '../src/routes/ProgramDetail.svelte', '../src/routes/Diary.svelte']) {
     assert.match(read(f), /\$_\('programs\.paused_days', \{ values: \{ count: /, f);
   }
   const en = JSON.parse(read('../src/i18n/en.json'));

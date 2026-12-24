@@ -65,7 +65,7 @@ completed working set (not a warm-up), or a cardio session while Track
 Cardio is on; several workouts on one day are one day. It also does the
 streak and weekly-goal maths. Everything that counts trained days uses it:
 the Diary, Statistics, the phone's own statistics (`api-native.js`), the
-server's stats routes, weekly summary, reminders and coaching view
+server's stats routes, weekly summary and reminders
 (through `server/lib/trained-days.js`, which reads the rows). It has no
 imports so the server can load it from `../../src/lib/`; the Dockerfile
 copies it there. The cardio switch lives only in the browser without
@@ -100,24 +100,16 @@ is `planWeekState` in `server/lib/programWeek.js` and its identical copy
 trained days for `pauseWindow` and pass them in
 (`server/lib/program-pause.js` on the server, `api-native.js` on the
 phone). Every week reported carries `paused_days`: the programs routes,
-the coach's view of a client, MCP `get_active_program`, `/api/v1` and the
+MCP `get_active_program`, `/api/v1` and the
 `program.advanced` webhook. The app sends its time zone and Track Cardio
 switch with program reads (`src/lib/plan-week-query.js`), and the Android
 app with every sync pull; the server keeps the account's last valid zone
 in its `timezone` setting (`server/lib/user-zone.js`, written only when it
 changes, and a different zone only once the one kept is 12 hours old, so two
 devices in two zones don't swap it all day), so a caller that isn't the
-athlete (the coach's view of a
-client, with its streak, MCP, `/api/v1`, the webhook, a prescription
-counted as missed, `/api/stats/streaks`, the coach's client list (its
-`week_count`, workouts in the last seven days), a client's waiting and
-upcoming prescriptions (the upcoming list also takes the app's `?tz=` as
-the fallback), and the scheduler's reminders and weekly summary)
-uses the athlete's "today". With none kept the order is
-`zoneFor`: the zone kept, else the zone on the coach's own request (`?tz=`
-on `/api/trainer/members` and `/api/trainer/members/:id`, passed as `fallbackZone`, used for that
-request and never stored), else the server's; paths with no request (the
-scheduler, the missed-prescription scan, the webhook) never see a coach's. Programs advanced by sessions never pause. The Programs card's
+athlete (MCP, `/api/v1`, the webhook, `/api/stats/streaks`, and the
+scheduler's reminders and weekly summary) uses the athlete's "today".
+With none kept, `zoneFor` uses the server's. Programs advanced by sessions never pause. The Programs card's
 "Week N" for a one-week program counts the same calendar days
 (`calendarDaysSince`) from the start date, else when it was assigned (or
 started, without accounts), on the server and the phone.
@@ -181,12 +173,11 @@ survives reload. Countdown beeps schedule via `setTimeout`
 ### Trace assistant (tool use)
 
 Trace calls typed tools instead of relying on a pre-stuffed context
-payload. 22 tools live in `src/lib/aiTools.js` (14 read + 8 write):
-workouts, exercises, programs, PRs, body stats, coach prescriptions,
+payload. 20 tools live in `src/lib/aiTools.js` (13 read + 7 write):
+workouts, exercises, programs, PRs, body stats,
 plus writers for logging a workout, adding an exercise, logging a
 set (into the next planned set still to do, else added), logging a body
-stat, loading a template, switching active program, and coach-only
-prescription. Loading a template plans its sets with the Diary's own
+stat, loading a template, and switching active program. Loading a template plans its sets with the Diary's own
 rule, `src/lib/planned-workout.js` (see below). Tool execution stays
 client-side against `fetch('/api/...')` even in env-locked mode so
 the server never gains write access to the user's data. The shared
@@ -396,15 +387,13 @@ writes go into an outbox that shows at once and is replayed later against the
 same routes the Android app replays its queue against, so the server merges a
 browser's edits exactly as it merges a phone's. New rows get temporary ids
 mapped to real ones after they go up, and creates carry a `client_key`, as
-the phone's do (a cardio session, an exercise, a coach's prescription, a new
+the phone's do (a cardio session, an exercise, a new
 workout of the day). A create and a delete of the same row both still waiting
 cancel out only when the create was never tried; once tried, the server
 may have made it with its answer lost, so the delete goes by the create's
 key (`DELETE .../by-key/:key`, which also stops a late create making
 anything). A server without that route gets the create again, then a delete
-by id, except a prescription: a server from before keeps no key for one, so
-it would make a second, and the coach is told to remove it again if it shows
-instead. A Web Lock stops two tabs sending at
+by id. A Web Lock stops two tabs sending at
 once, and a BroadcastChannel keeps them in step. Not built on Background Sync
 (Safari lacks it): the page flushes on a backoff, on `online`, and when the
 tab comes to the front.
@@ -437,30 +426,26 @@ names slow wait as long as they take: Trace, the music and radio
 proxies, NutriTrace, the exercise sources, backups and imports
 (`readDeadlineMsFor()` in `offline-api.js`).
 
-### Coaching is consent first
+### What a LiftTrace database or backup keeps
 
-`server/lib/coaching.js` holds who coaches whom (`coach_clients`, the same
-table NutriTrace uses; the active pairing is mirrored to `users.trainer_id`
-for older readers) and the one guard every coach route uses: an active
-pairing the client accepted. A request still waiting, an ended pairing and
-another coach's client are refused alike, admins included. Roles are read
-from the database on every request, not from the token. The conversation
-(`server/lib/coaching-messages.js`) is one thread per pairing; its photos sit
-under `UPLOADS_PATH/coaching`, outside the public `/uploads` mount, and are
-served only to the two people. No Trace tool, MCP tool or token route reads it.
+RepBoard opens a LiftTrace database and restores a LiftTrace backup, but has
+no coaching. At start a Trainer becomes a Member; the `coach_*` tables and
+`users.trainer_id` are left as they are and nothing reads them. A restore
+skips the coaching data and photos in the backup.
 
 ### Private media is never under /uploads
 
 `/uploads` is mounted ahead of the auth check so an Android WebView `<img>`
 can load it without a header, which makes anything there readable by URL.
-Set videos (`server/lib/set-media.js`) and coaching photos therefore live in
-directories kept out of that mount and are streamed through routes that check
-the owner (and, for clips, the owner's active coach).
+Set videos (`server/lib/set-media.js`) therefore live in a directory kept out
+of that mount and are streamed through a route that checks the owner. The
+`coaching` directory a LiftTrace server leaves behind stays out of the mount
+too, so its old photos are never readable by URL.
 
 ### Links in emails come from PUBLIC_URL
 
 `server/lib/public-url.js` (identical in all four Trace apps) builds the
-address in reset, invite, coaching and weekly summary emails from
+address in reset, invite and weekly summary emails from
 `PUBLIC_URL`, or else from an address a signed-in admin has used, never from
 the request's Host headers, which the sender controls.
 
@@ -656,16 +641,10 @@ changes it later.
   back. A program brought back by an edit of its own leaves its days as they
   are (a day deleted by itself stays deleted). A deleted program or day is
   not read by `GET /api/programs`, `/api/programs/:id`, `/api/templates/:id`
-  (nor a day of a deleted program), the coach's view of a client, MCP and
+  (nor a day of a deleted program), MCP and
   REST v1 (`list_programs`, `get_active_program`, `start_program_workout`),
   the workout reminder, or, without accounts, the pull's program followed;
-  a coach's prescription of such a day is hidden too (the client's day,
-  upcoming list and waiting count, the coach's list, and the missed scan:
-  `LIVE_PRESCRIPTION_SQL` in `server/lib/program-access.js`), and no
-  prescription can be made out to one, nor a hidden one edited in place or
-  answered (404); the coach's activity feed keeps what it recorded before;
-  any missed day more than a week past is recorded without a push;
-  activate, the week cursor and assign answer a deleted program as not
+  activate and the week cursor answer a deleted program as not
   found (404), and the pull still sends it (deleted). Reorder is an edit of
   its days and meets the delete as `PUT /api/programs/:id` does (gone if
   older, brings the program back if newer). A deleted exercise is still
@@ -682,10 +661,9 @@ changes it later.
   assignments, body stats and chat get updated_at now, so every device
   pulls them again, deleted ones as deleted. A tombstone that names an
   entry the restored rows hold is dropped, or the next save's merge would
-  take it away again. Coach messages, progress photos and set videos get
+  take it away again. Progress photos and set videos get
   updated_at now too; their rows a device may hold that the backup doesn't
-  are kept as deleted (a message without its text or photo), only for the
-  same accounts and pairings, so devices drop them (`keepGone` in
+  are kept as deleted, only for the same accounts, so devices drop them (`keepGone` in
   `server/routes/full-backup.js`). The tables with a `sync_deletions`
   record get one from the restore's own delete. Measurements logged by MCP and sets logged by MCP
   are stamped like the app's own saves. `POST /api/sync/push`

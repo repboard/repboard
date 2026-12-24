@@ -128,23 +128,14 @@ test('a far date the user confirmed goes through', async () => {
   assert.equal(calls.filter(c => c.method === 'PUT').length, 1);
 });
 
-test('a coach prescription far in the future is guarded on target_date', async () => {
-  stubApi([]);
-  await assert.rejects(
-    runTool('add_coach_prescription', { trainee_id: 1, template_id: 1, target_date: day(400) }),
-    /date_confirmed/,
-  );
-});
-
 // ── Prompt and schema ────────────────────────────────────────────────────
 
 test('every write tool that takes a date offers date_confirmed, and reads do not', () => {
   const byName = Object.fromEntries(TOOLS.map(t => [t.name, t]));
   for (const name of ['log_workout', 'log_body_stat', 'log_cardio', 'add_exercise_to_diary',
-    'start_workout_from_template', 'add_coach_prescription']) {
+    'start_workout_from_template']) {
     assert.ok(byName[name].parameters.properties.date_confirmed, `${name} needs date_confirmed`);
   }
-  assert.equal(byName.get_coach_prescription.parameters.properties.date_confirmed, undefined);
   assert.match(byName.get_workouts.parameters.properties.date_from.description, /Omit unless the user named/);
 });
 
