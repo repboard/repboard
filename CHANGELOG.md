@@ -22,6 +22,7 @@
 - **Fixed: % Work missed a lift logged under a longer name**: "Front squat" now finds Front Squat (Clean Grip), gym names work ("back squat", "RDL"), and when the exact lift has no history it offers the similar ones you have done.
 - **Fixed: imports from Hevy and Strong filed common lifts under the wrong exercise**: "Deadlift (Barbell)" became Deadlift with Bands and "Squat (Barbell)" became Squat Jerk. They now match the barbell lift. Workouts imported before keep the name they were given.
 - **The Users settings are now Account**: with one account it shows yours, and inviting other people waits behind a row.
+- **Removed: the NutriTrace connection and the donation links.** RepBoard no longer sends calories to a NutriTrace server, and Support no longer links to LiftTrace's Ko-fi and GitHub Sponsors pages. About still credits LiftTrace.
 - **Fixed: a workout deleted on another device stayed on the phone** if it had been edited there offline before the delete.
 
 ---
