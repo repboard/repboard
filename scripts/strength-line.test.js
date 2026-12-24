@@ -74,3 +74,21 @@ test('an invalid item in a list makes the whole line not understood', () => {
     assert.equal(parse(line), null, line);
   }
 });
+
+test('the ways a whiteboard says it: 1RM after the percentage, "sets of", sets before the lift', () => {
+  const want = { exercise: 'Back squat', sets: same(5, 3, 75) };
+  for (const line of [
+    'Back squat 5x3 @ 75% 1RM', 'Back squat 5x3 @ 75% of 1RM', 'Back squat 5x3 @75% of your 1 rep max',
+    'Back squat 5 sets of 3 @ 75%', 'Back squat: 5 sets of 3 reps at 75%', 'Back squat 5x3 reps @ 75%',
+    '5x3 Back squat @ 75%', '5 sets of 3 Back squat at 75% of 1RM', 'Back squat - 5x3 @ 75%', 'Back squat 5x3 @ 75%.',
+  ]) assert.deepEqual(parse(line), want, line);
+  assert.deepEqual(parse('Snatch 2@70%, 1@80% of 1RM'), { exercise: 'Snatch', sets: [{ reps: 2, percent: 70 }, { reps: 1, percent: 80 }] });
+  assert.deepEqual(parse('Clean: build to 70% of 1RM over 2 sets of 2'), { exercise: 'Clean', sets: [{ reps: 2, percent: 65 }, { reps: 2, percent: 70 }] });
+});
+
+test('a percentage of something else, or an absurd count, is not understood', () => {
+  for (const line of ['Back squat 5x3 @ 75% of 3RM', 'Back squat 5x3 @ 75% of bodyweight', 'Back squat 51x3 @ 75%', 'Back squat 999999999x3 @ 75%', 'Clean: build to 80% over 999999999 sets', '5x3 @ 75%', '5 sets of 3 @ 75%']) {
+    assert.equal(parse(line), null, line);
+  }
+  assert.equal(parse('Back squat 50x1 @ 50%').sets.length, 50);
+});
