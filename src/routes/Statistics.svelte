@@ -720,8 +720,8 @@
     {/each}
   </div>
 
-  <!-- Range picker — hidden for Records and WODs, which cover all time. -->
-  {#if metric !== 'records' && metric !== 'wods'}
+  <!-- Range picker (WODs cover all time) -->
+  {#if metric !== 'wods'}
   <div class="range-bar">
     {#each Object.keys(RANGES) as r}
       <button class="range-chip" class:active={range === r} on:click={() => range = r}>{$_(RANGE_LABEL_KEYS[r])}</button>
