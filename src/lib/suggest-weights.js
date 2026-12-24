@@ -6,6 +6,7 @@
 import { parseStrengthLine } from './strength-line.js';
 import { calculatePercentageWeight } from './percentage-weight.js';
 import { foldText } from './search-text.js';
+import { gymNames } from './exercise-aliases.js';
 
 export function weightStep(setting, unit) {
   let n;
@@ -46,6 +47,13 @@ function nameWords(name) {
   return words.length > 1 ? words.filter(word => word !== 'barbell') : words;
 }
 
+// Every way a lift's name can be written in full: as it is, without a
+// variant in brackets ("Front Squat (Clean Grip)"), and by its gym names.
+function namings(name) {
+  return [name, name.replace(/\([^)]*\)/g, ' '), ...gymNames(name)]
+    .map(nameWords).filter(words => words.length);
+}
+
 function isCertain(written, liftWords) {
   if (!written.length || !liftWords.length) return false;
   if (written.length === liftWords.length
@@ -64,7 +72,7 @@ function buildLifts(exercises, records) {
   for (const ex of Array.isArray(exercises) ? exercises : []) {
     if (!ex || typeof ex !== 'object' || !isId(ex.id)
       || typeof ex.name !== 'string' || !ex.name.trim()) continue;
-    const lift = { id: ex.id, name: ex.name, e1rm: 0, hasRecord: false, words: nameWords(ex.name) };
+    const lift = { id: ex.id, name: ex.name, e1rm: 0, hasRecord: false, words: nameWords(ex.name), names: namings(ex.name) };
     lifts.push(lift);
     const key = String(ex.id);
     if (!byId.has(key)) byId.set(key, lift);
@@ -82,7 +90,7 @@ function buildLifts(exercises, records) {
     if (typeof rec.name !== 'string' || !rec.name.trim()) continue;
     const lift = {
       id: rec.exerciseId, name: rec.name,
-      e1rm: has ? e1rm : 0, hasRecord: has, words: nameWords(rec.name),
+      e1rm: has ? e1rm : 0, hasRecord: has, words: nameWords(rec.name), names: namings(rec.name),
     };
     lifts.push(lift);
     byId.set(key, lift);
@@ -127,15 +135,10 @@ export function suggestStrengthWeights(text, opts) {
   }
 
   const written = nameWords(parsed.exercise);
-  const certain = lifts.filter(lift => isCertain(written, lift.words));
-  if (certain.length) {
-    let best = certain[0];
-    for (const lift of certain) if (lift.e1rm > best.e1rm) best = lift;
-    if (!best.hasRecord) {
-      return { ok: false, reason: 'no_records', exercise: parsed.exercise, match: { id: best.id, name: best.name } };
-    }
-    return success(parsed, best, effectiveStep);
-  }
+  const certain = lifts.filter(lift => lift.names.some(words => isCertain(written, words)));
+  // The lift actually done, where several go by the name.
+  const best = certain.reduce((a, b) => (a && a.e1rm >= b.e1rm ? a : b), null);
+  if (best?.hasRecord) return success(parsed, best, effectiveStep);
 
   const loose = written.length
     ? lifts.filter(lift => written.every(word => lift.words.includes(word)))
@@ -145,6 +148,9 @@ export function suggestStrengthWeights(text, opts) {
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
   if (candidates.length) {
     return { ok: false, reason: 'unclear', exercise: parsed.exercise, candidates };
+  }
+  if (best) {
+    return { ok: false, reason: 'no_records', exercise: parsed.exercise, match: { id: best.id, name: best.name } };
   }
   if (loose.length) return { ok: false, reason: 'no_records', exercise: parsed.exercise };
   return { ok: false, reason: 'no_match', exercise: parsed.exercise };

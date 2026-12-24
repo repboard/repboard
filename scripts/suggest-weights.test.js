@@ -96,3 +96,14 @@ test('names in other alphabets match too', () => {
   assert.equal(suggest('приседания со штангой 1x1 @ 50%', { exercises: others, records, step: 2.5 }).match?.id, 1);
   assert.equal(suggest('深蹲 1x1 @ 50%', { exercises: others, records, step: 2.5 }).match?.id, 2);
 });
+
+test('the lift you do is used, not a namesake in the library you have never done', () => {
+  const library = lib('Front Barbell Squat', 'Front Squat (Clean Grip)', 'Barbell Squat', 'Barbell Deadlift', 'Deadlift with Bands', 'Sumo Deadlift');
+  const run = (text, ...records) => suggest(text, { exercises: library, records, step: 2.5 });
+  const front = run('Front squat 3@50%', rec(2, 'Front Squat (Clean Grip)', 100));
+  assert.deepEqual([front.ok, front.match?.id, front.sets?.[0].weight], [true, 2, 50]);
+  assert.equal(run('Back squat 1x5 @ 70%', rec(3, 'Barbell Squat', 100)).match.id, 3, 'by its gym name');
+  const dead = run('Deadlift 1x5 @ 70%', rec(5, 'Deadlift with Bands', 140), rec(6, 'Sumo Deadlift', 100));
+  assert.deepEqual([dead.reason, dead.candidates.map(c => c.id)], ['unclear', [5, 6]], 'others are offered, never assumed');
+  assert.equal(run('Deadlift 1x5 @ 70%', rec(4, 'Barbell Deadlift', 120), rec(6, 'Sumo Deadlift', 100)).match.id, 4);
+});
