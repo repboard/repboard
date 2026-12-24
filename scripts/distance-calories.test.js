@@ -461,7 +461,7 @@ test('a records row with no record in it is left out, and every kind keeps its d
   assert.equal(recordDate({ date: '2026-11-01', durationDate: '' }), '2026-11-01');
   const stats = read('../src/routes/Statistics.svelte');
   assert.match(stats, /records = \(r \|\| \[\]\)\.filter\(hasRecord\);/);
-  assert.match(stats, /\.map\(r => \(!r\.date && recordDate\(r\) \?/, 'recent PRs date every kind');
+  assert.match(stats, /const whenSet = \(r\) => \(isRep\(r\) \? oneRm\(r\)\?\.date : recordDate\(r\)\)/, 'recent PRs date every kind');
 });
 
 test('the Diary column header says Distance and the unit sits in the field, so it fits on a phone', () => {

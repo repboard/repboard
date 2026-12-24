@@ -2,6 +2,8 @@
 // domain catalog with start/end position images bundled in the repo.
 // Isomorphic — fetchFn is injectable so native can route it.
 
+import { MOVEMENTS } from './movements.js';
+
 const JSON_URL   = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
 const IMAGE_BASE = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
 
@@ -66,5 +68,7 @@ export async function fetchFreeDbRows({ fetchFn = fetch } = {}) {
       external_id: ex.id || null,
     });
   }
-  return rows;
+  // The library's own additions; one the upstream list gains later is not added twice.
+  const names = new Set(rows.map(r => r.name.toLowerCase()));
+  return [...rows, ...MOVEMENTS.filter(m => !names.has(m.name.toLowerCase()))];
 }

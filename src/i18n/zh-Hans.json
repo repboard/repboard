@@ -1112,8 +1112,7 @@
     "no_exercises_library": "你的动作库中暂无动作。",
     "load_failed": "加载统计失败",
     "load_failed_detail": "部分统计无法加载，因此下方数字可能不完整。",
-    "retry": "重试",
-    "est_1rm": " · 预估 1RM {v}"
+    "retry": "重试"
   },
   "gym_tools": {
     "plates": "杠铃片",

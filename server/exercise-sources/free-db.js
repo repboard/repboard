@@ -1,6 +1,7 @@
 import db from '../db.js';
 import { logger } from '../logger.js';
 import { fetchFreeDbRows } from '../../src/lib/exercise-sources/free-db.js';
+import { MOVEMENTS } from '../../src/lib/exercise-sources/movements.js';
 
 export async function seedFromFreeDb() {
   const rows = await fetchFreeDbRows();
@@ -33,8 +34,8 @@ export async function seedFromFreeDb() {
   const insert = db.prepare(
     `INSERT OR IGNORE INTO exercises
      (name, category, primary_muscles, secondary_muscles, equipment,
-      instructions, img_url, gif_url, video_url, external_id, source, is_global)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'free-db', 1)`
+      instructions, img_url, gif_url, video_url, external_id, set_type, source, is_global)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'free-db', 1)`
   );
   let count = 0, skipped = 0, resurrected = 0;
   for (const r of rows) {
@@ -54,9 +55,30 @@ export async function seedFromFreeDb() {
       r.instructions,
       r.img_url, r.gif_url, r.video_url,
       r.external_id,
+      r.set_type || null,
     );
     if (res.changes > 0) count++;
   }
   logger.info(`[free-db] processed ${rows.length}, inserted ${count}, resurrected ${resurrected}, skipped ${skipped} already-present`);
   return count + resurrected;
+}
+
+/** The CrossFit and Hyrox movements (movements.js) an install that imported
+ *  the library before they were part of it lacks. One removed here before
+ *  stays removed. No network. */
+export function addMissingMovements() {
+  const has = db.prepare(`SELECT 1 FROM exercises WHERE source = 'free-db' AND external_id = ?`);
+  const insert = db.prepare(
+    `INSERT INTO exercises
+     (name, category, primary_muscles, secondary_muscles, equipment, instructions, external_id, set_type, source, is_global)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'free-db', 1)`
+  );
+  let added = 0;
+  for (const m of MOVEMENTS) {
+    if (has.get(m.external_id)) continue;
+    insert.run(m.name, m.category, JSON.stringify(m.primary_muscles), JSON.stringify(m.secondary_muscles),
+      JSON.stringify(m.equipment), m.instructions, m.external_id, m.set_type || null);
+    added++;
+  }
+  return added;
 }

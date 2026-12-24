@@ -12,7 +12,7 @@
   import { confirmDialog } from '../stores/confirmDialog.js';
   import ExerciseInfo from '../components/exercises/ExerciseInfo.svelte';
   import RepMaxes from '../components/exercises/RepMaxes.svelte';
-  import { repMaxesOf } from '../lib/rep-max.js';
+  import { repMaxesOf, oneRmOf } from '../lib/rep-max.js';
   import ExerciseEditor from '../components/exercises/ExerciseEditor.svelte';
   import Spinner from '../components/ui/Spinner.svelte';
   import { findSimilarExercises } from '../lib/exerciseSimilarity.js';
@@ -234,7 +234,7 @@
       <ExerciseInfo {exercise} {pr} {history} />
 
       {#if detailKind === 'reps' && Object.keys(repMaxes).length > 0}
-        <RepMaxes repMax={repMaxes} unit={$weightUnit} />
+        <RepMaxes repMax={repMaxes} one={oneRmOf(history)} unit={$weightUnit} />
       {/if}
 
       {#if progressSvg}

@@ -155,7 +155,7 @@ test('the Diary row splits an Alternating hold into L and R times', () => {
   // Typing a side keeps duration_sec the shorter side.
   assert.match(row, /dispatch\('update', \{ \.\.\.set, duration_l_sec: l, duration_r_sec: r, duration_sec: sideHoldSec\(l, r\) \}\)/);
   const single = row.slice(row.indexOf('{:else if timed}'), row.indexOf('{:else if distance}'));
-  assert.match(single, /\{#if perSide \}/, 'a single time on an Alternating hold offers the split');
+  assert.match(single, /\{#if perSide\}/, 'a single time on an Alternating hold offers the split');
 });
 
 // ── The real server ─────────────────────────────────────────────────────

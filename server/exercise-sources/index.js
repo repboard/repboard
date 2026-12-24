@@ -1,6 +1,7 @@
 import db from '../db.js';
 import { logger } from '../logger.js';
-import { seedFromFreeDb } from './free-db.js';
+import { seedFromFreeDb, addMissingMovements } from './free-db.js';
+import { OLD_SOURCES, referencedExerciseIds } from '../../src/lib/exercise-sources/old-libraries.js';
 
 /**
  * Catalog source registry. Each source is identified by `id` (also stored in
@@ -42,6 +43,7 @@ export async function importSource(id) {
   if (!src) throw new Error(`Unknown source: ${id}`);
   logger.info(`[exercise-sources] Importing from ${id}…`);
   const count = await src.seed();
+  clearOldLibraries();
   logger.info(`[exercise-sources] ${id}: imported ${count}`);
   return count;
 }
@@ -61,6 +63,34 @@ export function clearSource(id) {
      WHERE source = ? AND is_global = 1 AND deleted_at IS NULL`
   ).run(id);
   return result.changes;
+}
+
+/** One library: exercises an earlier version imported from another one go,
+ *  unless a workout or a setting (a favorite, say) uses them or someone
+ *  wrote tips on them, so nobody's history loses its exercise. Soft-deleted, as clearSource does. */
+export function clearOldLibraries() {
+  const marks = OLD_SOURCES.map(() => '?').join(',');
+  const old = db.prepare(`SELECT id FROM exercises WHERE is_global = 1 AND deleted_at IS NULL AND COALESCE(tips, '') = '' AND load_type IS NULL AND source IN (${marks})`).all(...OLD_SOURCES);
+  if (!old.length) return 0;
+  const used = referencedExerciseIds({
+    exerciseBlobs: db.prepare('SELECT exercises FROM workout_log').all().map(r => r.exercises),
+    settingValues: db.prepare('SELECT value FROM user_settings').all().map(r => r.value),
+  });
+  const clear = db.prepare(`UPDATE exercises SET deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`);
+  const gone = old.filter(r => !used.has(r.id));
+  db.transaction(() => { for (const { id } of gone) clear.run(id); })();
+  if (gone.length) logger.info(`[exercise-sources] cleared ${gone.length} unused exercises of libraries no longer included, kept ${old.length - gone.length} in use`);
+  return gone.length;
+}
+
+/** At startup: an install with the library in place gets the movements it
+ *  lacks and loses the other libraries. Without it, nothing changes: the
+ *  exercises it has are all there is to pick from. */
+export function tidyLibrary() {
+  if (!db.prepare(`SELECT 1 FROM exercises WHERE source = 'free-db' AND is_global = 1 AND deleted_at IS NULL LIMIT 1`).get()) return;
+  const added = addMissingMovements();
+  if (added) logger.info(`[exercise-sources] added ${added} CrossFit and Hyrox movements`);
+  clearOldLibraries();
 }
 
 /** Auto-seed on first boot. Reads EXERCISE_SOURCES env var.

@@ -61,17 +61,6 @@
   export let visible = true;
   export let onToggle = () => {};
 
-  // Preset names + descriptions live as data in restTones.js; translate at
-  // the render site, keyed by tone id, falling back to the raw strings for
-  // any preset without a key. Mirrors the BODY_STATS pattern below.
-  $: TONE_LABELS = {
-    classic: { name: $_('settings_workout.rest.tones.classic'), desc: $_('settings_workout.rest.tones.classic_desc') },
-    bells:   { name: $_('settings_workout.rest.tones.bells'),   desc: $_('settings_workout.rest.tones.bells_desc') },
-    beeper:  { name: $_('settings_workout.rest.tones.beeper'),  desc: $_('settings_workout.rest.tones.beeper_desc') },
-    gym:     { name: $_('settings_workout.rest.tones.gym'),     desc: $_('settings_workout.rest.tones.gym_desc') },
-    minimal: { name: $_('settings_workout.rest.tones.minimal'), desc: $_('settings_workout.rest.tones.minimal_desc') },
-  };
-
   $: BODY_STATS = [
     { id: 'weight',  label: $_('settings_workout.body_stats.weight') },
     { id: 'bodyFat', label: $_('settings_workout.body_stats.body_fat') },

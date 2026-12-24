@@ -27,7 +27,7 @@ import { newTempId } from './offline-edits.js';
 import { trainedDates, currentStreak, longestStreak, trainedDaysByWeek, weekdayCounts, hasWorkingSet, cleanExcuse, isCalendarDate } from './trained-day.js';
 import { nameIndex, withNameIds } from './planned-workout.js';
 import { foldText } from './search-text.js';
-import { foldRepMax } from './rep-max.js';
+import { foldRepMax, foldOneRm } from './rep-max.js';
 
 const ME = 1; // single-user id in standalone mode
 
@@ -371,9 +371,9 @@ const Exercises = {
       await dbRun(
         `INSERT INTO exercises
          (name, category, primary_muscles, secondary_muscles, equipment,
-          instructions, img_url, gif_url, video_url, external_id, source,
+          instructions, img_url, gif_url, video_url, external_id, set_type, source,
           is_global, created_at, updated_at, sync_state)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'synced')`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 'synced')`,
         [
           r.name, r.category,
           _stringify(r.primary_muscles || []),
@@ -382,6 +382,7 @@ const Exercises = {
           r.instructions || null,
           r.img_url || null, r.gif_url || null, r.video_url || null,
           r.external_id != null ? String(r.external_id) : null,
+          r.set_type || null,
           sourceId,
           _now(), _now(),
         ]
@@ -389,6 +390,7 @@ const Exercises = {
       count++;
     }
     count += resurrected;
+    await _clearOldLibraries();
     return { ok: true, count };
   },
   async sourcesToggle(sourceId, enabled) {
@@ -431,6 +433,22 @@ const SOURCES_META = [
     description: 'Public-domain catalog (~870 exercises) with start/end position images for every entry',
   },
 ];
+
+// One library: exercises an earlier version imported from another one go,
+// unless a workout or a setting uses them (server clearOldLibraries).
+async function _clearOldLibraries() {
+  const { OLD_SOURCES, referencedExerciseIds } = await import('./exercise-sources/old-libraries.js');
+  const marks = OLD_SOURCES.map(() => '?').join(',');
+  const old = await dbQuery(`SELECT id FROM exercises WHERE is_global = 1 AND deleted_at IS NULL AND COALESCE(tips, '') = '' AND load_type IS NULL AND source IN (${marks})`, OLD_SOURCES);
+  if (!old.length) return;
+  const used = referencedExerciseIds({
+    exerciseBlobs: (await dbQuery('SELECT exercises FROM workout_log')).map(r => r.exercises),
+    settingValues: (await dbQuery('SELECT value FROM user_settings')).map(r => r.value),
+  });
+  for (const { id } of old) {
+    if (!used.has(Number(id))) await dbRun('UPDATE exercises SET deleted_at = ?, updated_at = ? WHERE id = ?', [_now(), _now(), id]);
+  }
+}
 
 // Isomorphic fetch adapter for the shared exercise-source modules.
 // Browser fetch inside the WebView hits CORS on free-db, so on
@@ -930,7 +948,7 @@ const Stats = {
     return trainedDaysByWeek(await Stats._trained(cardio), from, to);
   },
   async records() {
-    // Match server shape: [{ exerciseId, name, maxWeight, maxReps, date, e1rm }].
+    // Match server shape: [{ exerciseId, name, maxWeight, maxReps, date, e1rm, single }].
     // Statistics.svelte renders r.exerciseId, r.name, r.maxWeight, r.maxReps,
     // r.date, r.e1rm directly. Previously native returned legacy keys
     // (exercise_id / exercise_name / weight / reps) that all read as
@@ -942,7 +960,7 @@ const Stats = {
         const id = ex.exercise_id || ex.exercise_name;
         if (!records[id]) {
           records[id] = {
-            name: ex.exercise_name, maxWeight: 0, date: '', e1rm: 0, repMax: {},
+            name: ex.exercise_name, maxWeight: 0, date: '', e1rm: 0, e1rmDate: '', single: null, repMax: {},
             maxDuration: 0, maxDurationWeight: 0, maxHoldWeight: 0, durationDate: '',
             maxDistance: 0, maxDistanceWeight: 0, maxDistanceLoad: 0, distanceDate: '',
             maxCalories: 0, maxCaloriesWeight: 0, maxCaloriesLoad: 0, caloriesDate: '',
@@ -971,13 +989,12 @@ const Stats = {
           const reps = Number(setReps(s)) || 0;
           if (wt <= 0) continue;
           foldRepMax(records[id].repMax, wt, reps, w.date);
-          const e1rm = reps === 1 ? wt : Math.round(wt * (1 + reps / 30));
+          foldOneRm(records[id], wt, reps, w.date);
           if (wt > records[id].maxWeight) {
             records[id].maxWeight = wt;
             records[id].maxReps = reps;
             records[id].date = w.date;
           }
-          if (e1rm > records[id].e1rm) records[id].e1rm = e1rm;
         }
       }
     }

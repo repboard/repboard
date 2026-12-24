@@ -117,14 +117,23 @@ database never makes them, and restoring a LiftTrace backup, on the server or
 the phone, leaves them out (`scripts/lifttrace-programs.test.js`,
 `scripts/lifttrace-coaching.test.js`).
 
-### Rest timer is superset-aware
+### Workouts are logged after they are done
 
-The timer only fires when a whole superset round is complete (every
-exercise in the group has matching completed-set counts). Standalone
-exercises still fire after every set. Timer state is persisted via
-localStorage-backed `endTime` in `src/stores/restTimer.js` so it
-survives reload. Countdown beeps schedule via `setTimeout`
-(not tick polling) so background-throttled timers don't miss them.
+There are no timers and no ticking. `src/lib/log-entry.js` decides whether a
+set counts: one with an amount does as soon as it is entered, and a set of a
+loaded, copied or future workout is planned until **Save workout** marks it
+done. A set still carries `completed`, which records, volume and streaks read.
+Lifting has no duration in the app; `workout_log.duration_min` stays for
+imports, exports and the API. A WOD's time is its score (`src/lib/wod.js`).
+
+### One exercise library
+
+The Free Exercise DB plus the CrossFit and Hyrox movements it lacks
+(`src/lib/exercise-sources/movements.js`), imported together. Where it is in
+place, unused exercises from the libraries LiftTrace offered are cleared at
+startup and after an import (`old-libraries.js`); any that a workout or
+setting uses stay. `src/lib/exercise-aliases.js` lets a search find a lift by
+its gym name.
 
 ### Trace assistant (tool use)
 
@@ -199,8 +208,7 @@ recovery flow relinks them later.
 ### Warm-up sets + RPE + exercise substitution
 
 Sets carry an optional `warmup: true` flag. All display counters,
-volume, PRs, rest-timer firing, auto-collapse, and superset-round
-gating filter warm-ups out. Generator is `generateWarmupSets(W, unit)`
+volume, PRs and auto-collapse filter warm-ups out. Generator is `generateWarmupSets(W, unit)`
 in `src/lib/planned-workout.js` (re-exported from `src/lib/workout.js`;
 `server/lib/planned-workout.js` is the same file): the bar, then 50%, 70%
 and 85% of the working weight rounded to 2.5 kg / 5 lbs, each kept only
@@ -273,11 +281,7 @@ older server read the weaker side without knowing about sides. `holdSides`
 `scripts/hold-sides.test.js`) treats a set as per side only while its
 `duration_sec` still equals what its sides give: something that knows only
 `duration_sec` and changes it leaves the sides on the set, untouched, and
-every reader shows its newer single time. The hold timer's phases (lead-in,
-left, a switch countdown as long as the lead-in, right) are pure functions in
-`src/lib/holdPhase.js` over the saved timestamps, so a reload resumes the
-right phase; stopping writes the sides held so far and ticks only a set held
-on both sides. Only Alternating (`unilateral`) exercises time per side.
+every reader shows its newer single time. Only Alternating (`unilateral`) exercises time per side.
 
 Reps split per side (`reps_l`, `reps_r`) count at the weaker side the same
 way, but through the readers rather than through `reps` alone: sets saved

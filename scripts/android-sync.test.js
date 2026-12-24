@@ -364,13 +364,13 @@ test('a setting deleted on the server reaches the phone even when it pulled whil
   assert.equal(out.whileQueued.shown, 150, 'kept while its change waits');
   assert.equal(out.server, null, 'the change made before the reset stays reset on the server');
   assert.equal(out.queued, 0);
-  assert.equal(out.after, 90, 'and the phone goes back to the default (dev: it kept 150 for good)');
+  assert.equal(out.after, 4, 'and the phone goes back to the default (dev: it kept 150 for good)');
 });
 
 test('a setting deleted on the server more than an hour before the phone came back still reaches it', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('settingsResetLongAgo');
   assert.equal(out.server, null);
-  assert.equal(out.after, 90, 'the full pull after an old floor says what was deleted (dev: kept 150)');
+  assert.equal(out.after, 4, 'the full pull after an old floor says what was deleted (dev: kept 150)');
 });
 
 test('a row deleted on the server while the phone\'s change of it waits is asked for again from the delete, not from 1970', { skip, timeout: SCENARIO_MS }, async () => {
@@ -382,7 +382,7 @@ test('a row deleted on the server while the phone\'s change of it waits is asked
 test('a copy pulled again after a failed schema rebuild is told what was deleted', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('v76RepullDeletes');
   assert.equal(out.before, 120);
-  assert.equal(out.after, 90, 'the setting deleted on the server goes (before: kept 120)');
+  assert.equal(out.after, 4, 'the setting deleted on the server goes (before: kept 120)');
 });
 
 test('body stats saved online show on the phone at once, before the next sync', { skip, timeout: SCENARIO_MS }, async () => {

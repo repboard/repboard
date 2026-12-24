@@ -49,7 +49,7 @@ import { seedSmtpFromEnv } from './email.js';
 import { seedAiFromEnv }   from './ai.js';
 import { initUpdateCheckSetting } from './lib/update-check.js';
 import { seedOidcFromEnv } from './lib/oidc-env.js';
-import { autoSeed }        from './exercise-sources/index.js';
+import { autoSeed, tidyLibrary }        from './exercise-sources/index.js';
 import { startScheduler }  from './lib/scheduler.js';
 import { createMetrics, metricsMiddleware, startMetricsServer, metricsEnabled, metricsPort } from './lib/metrics.js';
 
@@ -62,6 +62,8 @@ seedSmtpFromEnv();
 seedAiFromEnv();
 seedOidcFromEnv();
 
+
+try { tidyLibrary(); } catch (e) { logger.warn(`[exercise-sources] tidy failed: ${e.message}`); }
 
 // Auto-seed exercises (non-blocking)
 autoSeed().catch(e => logger.warn('[seed] Auto-seed failed:', e.message));
