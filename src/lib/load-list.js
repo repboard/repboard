@@ -4,7 +4,7 @@
  * again. Pure, so the rules can be tested without a sheet or a server.
  */
 import { cleanWod, fmtScore } from './wod.js';
-import { BENCHMARKS } from './wod-benchmarks.js';
+import { BENCHMARKS, ownWeights } from './wod-benchmarks.js';
 
 // Name matching ignores case and repeated spaces, as wodHistory does.
 const _foldName = (name) => (typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').toLowerCase() : '');
@@ -44,9 +44,10 @@ function _bestText(format, attempt) {
  * Every benchmark of `group`, with how the user has done it. `history` is
  * what `wodHistory` returns, or null before it (or if it failed) arrives —
  * then every benchmark shows as not done yet. Sorted by name, except
- * Hyrox, which keeps the order written in wod-benchmarks.js.
+ * Hyrox, which keeps the order written in wod-benchmarks.js. `gender` is
+ * the profile's, for the weights shown and loaded.
  */
-export function benchmarkList(history, group) {
+export function benchmarkList(history, group, gender = null) {
   const entries = Array.isArray(history) ? history : [];
   const byKey = new Map();
   for (const entry of entries) {
@@ -64,6 +65,7 @@ export function benchmarkList(history, group) {
     }
     return {
       ...benchmark,
+      description: ownWeights(benchmark.description, gender),
       count: attempts.length,
       last_date,
       best: {

@@ -12,7 +12,8 @@ import { z } from 'zod';
 import db from '../../../db.js';
 import { DATE_RE, todayLocal, toolResult, toolError, validateDateRange } from '../_util.js';
 import { WOD_FORMATS, SCALINGS, cleanWod, parseClock, fmtScore } from '../../../../src/lib/wod.js';
-import { BENCHMARKS } from '../../../../src/lib/wod-benchmarks.js';
+import { BENCHMARKS, ownWeights } from '../../../../src/lib/wod-benchmarks.js';
+import { userGender } from './get-profile.js';
 import { stampTimes } from '../../field-sync.js';
 import { toId } from '../../exercise-access.js';
 
@@ -143,8 +144,10 @@ export function logWodCore(userId, { name, format, description, time_cap, scalin
           : `Send a format: one of ${WOD_FORMATS.join(', ')}.`);
       }
     }
-    const benchmark = nameSent ? (BENCHMARKS.find(x => _sameName(x.name, nameSent)) || null) : null;
-    const useBenchmark = !!(benchmark && benchmark.format === format);
+    const known = nameSent ? (BENCHMARKS.find(x => _sameName(x.name, nameSent)) || null) : null;
+    const useBenchmark = !!(known && known.format === format);
+    // With the user's own weight of each men / women pair.
+    const benchmark = useBenchmark ? { ...known, description: ownWeights(known.description, userGender(userId)) } : null;
 
     // Only what the format is scored in; a field it doesn't use is an
     // error. No score field at all means no score yet.

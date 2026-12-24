@@ -429,6 +429,7 @@
           <option value="non-binary">Non-binary</option>
           <option value="other">{$_('profile.gender.other')}</option>
         </select>
+        <span class="security-hint">{$_('profile.gender.hint')}</span>
       </div>
       <div class="form-group">
         <label class="form-label">{$_('wizard.profile.height')}</label>

@@ -2,7 +2,7 @@
  * Well-known benchmark WODs, offered as a starting point on the Diary's WOD
  * card. Picking one fills the format, name, description and time cap; from
  * then on it is a WOD like any other, tracked by its name. Weights are the
- * usual Rx, men / women. `cap_sec` is an AMRAP's length. `group` is where
+ * usual Rx, men / women; `ownWeights` keeps the user's. `cap_sec` is an AMRAP's length. `group` is where
  * Load Workout lists it. The heroes are as crossfit.com has them, the Hyrox
  * stations as on hyrox.com; the half sim is every run and station halved.
  */
@@ -41,3 +41,14 @@ export const BENCHMARKS = [
   { name: 'Hyrox Sim', group: 'hyrox', format: 'for_time', description: 'Run 1 km before each station, Open weights\n1. SkiErg 1000 m\n2. Sled push 50 m, 152/102 kg with the sled\n3. Sled pull 50 m, 103/78 kg with the sled\n4. Burpee broad jumps 80 m\n5. Row 1000 m\n6. Farmers carry 200 m, 2 x 24/16 kg\n7. Sandbag lunges 100 m, 20/10 kg\n8. 100 wall balls 6/4 kg' },
   { name: 'Hyrox Half Sim', group: 'hyrox', format: 'for_time', description: 'Run 500 m before each station, Open weights\n1. SkiErg 500 m\n2. Sled push 25 m, 152/102 kg with the sled\n3. Sled pull 25 m, 103/78 kg with the sled\n4. Burpee broad jumps 40 m\n5. Row 500 m\n6. Farmers carry 100 m, 2 x 24/16 kg\n7. Sandbag lunges 50 m, 20/10 kg\n8. 50 wall balls 6/4 kg' },
 ];
+
+/**
+ * A benchmark's description with one weight of each men / women pair:
+ * "43/30 kg (95/65 lb)" is "43 kg (95 lb)" for 'male', "30 kg (65 lb)" for
+ * 'female'. Any other gender, or none, keeps both. Only for the text above,
+ * where the order is known: never for what someone typed.
+ */
+export function ownWeights(description, gender) {
+  if (typeof description !== 'string' || (gender !== 'male' && gender !== 'female')) return description;
+  return description.replace(/(\d+(?:\.\d+)?)\/(\d+(?:\.\d+)?)(?= (?:kg|lb|cm|in)\b)/g, gender === 'male' ? '$1' : '$2');
+}

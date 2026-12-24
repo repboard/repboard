@@ -1,9 +1,10 @@
 <script>
   import { _ } from 'svelte-i18n';
   import { currentDate, currentSessionId } from '../../stores/workout.js';
+  import { currentUser } from '../../stores/auth.js';
   import { showError } from '../../stores/toast.js';
   import { confirmDialog } from '../../stores/confirmDialog.js';
-  import { BENCHMARKS } from '../../lib/wod-benchmarks.js';
+  import { BENCHMARKS, ownWeights } from '../../lib/wod-benchmarks.js';
   import { WOD_FORMATS, cleanWod, fmtClock, fmtScore, parseClock, scoreKind } from '../../lib/wod.js';
 
   export let wod = null;
@@ -128,7 +129,7 @@
     if (!b) return;
     f_format = b.format;
     f_name = b.name;
-    f_description = b.description ?? '';
+    f_description = ownWeights(b.description, $currentUser?.gender) ?? '';
     f_cap_min = b.cap_sec != null ? b.cap_sec / 60 : '';
     // Scaling and score are left as they are.
   }
