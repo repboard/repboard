@@ -38,7 +38,6 @@ body:
     multiple: true
     options:
     - Web app
-    - Android app
     - iPhone or iPad (web app)
     - Server or self-hosting
   validations:

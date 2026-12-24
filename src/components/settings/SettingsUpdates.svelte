@@ -1,20 +1,11 @@
 <script>
   /**
-   * SettingsUpdates — in-app update UX. Layout modeled on Fathom's
-   * lib/screens/updates_screen.dart so the mental model transfers.
+   * SettingsUpdates: the version, and for an admin whether the server is
+   * behind the newest release on the chosen channel. The app's own bundle
+   * comes with the service worker, separate from this panel. The phone app
+   * shows only its version: its store updates it.
    *
-   * Platforms:
-   *   Android APK  : channel picks which GH release to check + download
-   *                  (Stable = /releases/latest, Beta = /releases/tags/dev-latest).
-   *   PWA          : channel picks which GH release the server-update
-   *                  banner compares against (self-hosters on `:dev`
-   *                  Docker tag want Beta so they see when a newer
-   *                  dev-latest is out; users on `:latest` want Stable).
-   *                  Client-bundle updates come via the service worker
-   *                  independent of this panel.
-   *
-   * Title casing per feedback_title_case: labels/buttons/headings use
-   * Chicago title case. Body prose stays sentence case.
+   * Labels, buttons and headings use title case; body prose sentence case.
    */
   import { onMount } from 'svelte';
   import { _ } from 'svelte-i18n';
@@ -24,10 +15,8 @@
   import { currentUser } from '../../stores/auth.js';
   import { showSuccess, showError } from '../../stores/toast.js';
   import {
-    checkForUpdate, isUpdateAvailable, downloadAndInstallApk, isApkStaged,
     getChannel, setChannel, getAutoCheck, setAutoCheck,
     getLastChecked, formatAgo, checkServerUpdate,
-    skipVersion, getUpdateCacheInfo, clearUpdateCache, formatBytes,
   } from '../../lib/updates.js';
   import { updateCheckInterval } from '../../stores/settings.js';
 
@@ -43,29 +32,15 @@
   ];
 
   let channel     = _normalizeChannel(getChannel());
-  let cacheInfo   = null;         // { files, totalBytes } — populated onMount on native only
-  let clearing    = false;
   // Channel values are internally 'stable' | 'dev'. Older stored
   // values might be 'beta' (from the pre-rename UI); normalize on
   // load so the radio + backend queries stay consistent.
   let autoCheck   = getAutoCheck();
   let checking    = false;
-  let latest      = null;
-  // The APK for `latest` is already downloaded (the installer was backed out
-  // of, say), so the button says Install: nothing will download again.
-  let apkStaged   = false;
-  async function refreshStaged(l) { apkStaged = l ? await isApkStaged(l) : false; }
-  $: refreshStaged(latest);
   let serverInfo  = null;
   let lastChecked = getLastChecked();
-  let error       = '';
-  let downloading = false;
-  let downloadPct = 0;
-  let installFailed = '';
 
   $: isAdmin        = $currentUser?.role === 'admin';
-  $: available      = latest && isUpdateAvailable(latest);
-  $: showApkPanel   = isNative;
   $: showServerPanel= !isNative && isAdmin;
 
   function _normalizeChannel(v) {
@@ -74,44 +49,15 @@
   }
 
   onMount(async () => {
-    if (autoCheck) {
-      await Promise.all([
-        isNative ? doCheck(false) : Promise.resolve(),
-        !isNative && isAdmin ? doServerCheck() : Promise.resolve(),
-      ]);
-    }
-    if (isNative) await refreshCacheInfo();
+    if (autoCheck && showServerPanel) await doServerCheck();
   });
 
-  async function refreshCacheInfo() {
-    cacheInfo = await getUpdateCacheInfo();
-  }
-
-  async function doClearCache() {
-    clearing = true;
-    try {
-      await clearUpdateCache();
-      await refreshCacheInfo();
-      showSuccess($_('updates.storage.cleared'));
-    } catch (e) {
-      showError(e?.message || String(e));
-    } finally {
-      clearing = false;
-    }
-  }
-
   async function doCheck(force = true) {
+    if (!showServerPanel) return;
     checking = true;
-    error = '';
     try {
-      if (isNative) {
-        latest = await checkForUpdate({ force });
-        lastChecked = getLastChecked();
-        if (!latest) error = $_('updates.check_failed');
-      } else if (isAdmin) {
-        await doServerCheck({ force });
-        lastChecked = new Date();
-      }
+      await doServerCheck({ force });
+      lastChecked = new Date();
     } finally {
       checking = false;
     }
@@ -126,7 +72,6 @@
   function onChannelChange(next) {
     channel = next;
     setChannel(next);
-    latest = null;
     serverInfo = null;
     doCheck(true);
   }
@@ -143,45 +88,6 @@
     } catch { /* not an admin, or offline: the device answer still stands */ }
     if (autoCheck) doCheck(true);
   }
-
-  async function doInstall() {
-    if (!latest?.apkAsset) return;
-    downloading = true;
-    downloadPct = 0;
-    installFailed = '';
-    try {
-      await downloadAndInstallApk(latest, pct => { downloadPct = pct; });
-      showSuccess($_('updates.install_starting'));
-      await refreshCacheInfo();
-      // System installer is now up — clear the shade notification so the
-      // user isn't left with a stale "update available" once they've
-      // acted on it.
-      try {
-        const { cancelUpdateNotification } = await import('../../lib/notifications.js');
-        await cancelUpdateNotification();
-      } catch { /* silent */ }
-    } catch (e) {
-      installFailed = e?.message || String(e);
-      showError($_('updates.install_failed'));
-    } finally {
-      downloading = false;
-      refreshStaged(latest);
-    }
-  }
-
-  function doSkip() {
-    if (!latest?.version) return;
-    skipVersion(latest.version);
-    latest = null;
-  }
-
-  /** Primary-button state machine. One button drives the panel: check → detect
-   *  → download → install. The label + click handler + colour change with
-   *  state so the panel never shows two competing "do the thing" controls. */
-  $: primaryState = downloading      ? 'downloading'
-                  : checking         ? 'checking'
-                  : (showApkPanel && available) ? 'install'
-                                         : 'check';
 
   /** Minimal markdown → HTML for GitHub release notes. Not a full renderer;
    *  covers what our own release notes actually use: **bold**, `code`,
@@ -244,6 +150,7 @@
       <div class="row-value version-chip">{APP_VERSION}</div>
     </div>
 
+    {#if !isNative}
     <div class="divider"></div>
     <div class="channel-block">
       <div class="channel-header">
@@ -327,126 +234,18 @@
       </div>
     {/if}
 
-    <!-- Single primary action. Label + colour swap with state
-         (check-now / checking / download-and-install / downloading %)
-         so the panel never shows two competing controls. -->
-    <button
-      class="btn-primary-action"
-      class:is-install={primaryState === 'install'}
-      class:is-busy={primaryState === 'checking' || primaryState === 'downloading'}
-      disabled={primaryState === 'checking' || primaryState === 'downloading' || (primaryState === 'install' && !latest?.apkAsset)}
-      on:click={() => primaryState === 'install' ? doInstall() : doCheck(true)}
-    >
-      {#if primaryState === 'downloading'}
-        <div class="btn-progress-fill" style="width:{downloadPct}%"></div>
-        <span class="btn-label">
-          <span class="material-symbols-rounded spin">progress_activity</span>
-          {$_('updates.downloading', { values: { percent: downloadPct } })}
-        </span>
-      {:else if primaryState === 'checking'}
-        <span class="btn-label">
-          <span class="material-symbols-rounded spin">progress_activity</span>
-          {$_('updates.checking')}
-        </span>
-      {:else if primaryState === 'install'}
-        <span class="btn-label">
-          <span class="material-symbols-rounded">{apkStaged ? 'install_mobile' : 'download'}</span>
-          {apkStaged ? $_('updates.install_downloaded') : $_('updates.download_install')}
-        </span>
-      {:else}
-        <span class="btn-label">
-          <span class="material-symbols-rounded">refresh</span>
-          {$_('updates.check_now')}
-        </span>
-      {/if}
+    <button class="btn-primary-action" class:is-busy={checking} disabled={checking} on:click={() => doCheck(true)}>
+      <span class="btn-label">
+        <span class="material-symbols-rounded" class:spin={checking}>{checking ? 'progress_activity' : 'refresh'}</span>
+        {checking ? $_('updates.checking') : $_('updates.check_now')}
+      </span>
     </button>
-
-    {#if primaryState === 'install'}
-      <button class="btn-skip" on:click={doSkip}>
-        {$_('updates.skip_this_version')}
-      </button>
-    {:else if primaryState === 'check'}
-      <div class="last-checked">
-        {$_('updates.last_checked')}:
-        <strong>{lastChecked ? formatAgo(lastChecked) : $_('updates.last_checked_never')}</strong>
-      </div>
-    {/if}
-
-    {#if error}
-      <div class="alert alert-error">
-        <span class="material-symbols-rounded" style="font-size:18px">error</span>
-        {error}
-      </div>
-    {/if}
-    {#if installFailed}
-      <div class="alert alert-error">
-        <span class="material-symbols-rounded" style="font-size:18px">error</span>
-        {installFailed}
-      </div>
+    <div class="last-checked">
+      {$_('updates.last_checked')}:
+      <strong>{lastChecked ? formatAgo(lastChecked) : $_('updates.last_checked_never')}</strong>
+    </div>
     {/if}
   </div>
-
-  <!-- "What's new" — only shown when an update is available on native.
-       Collapsed by default; user taps to expand. Version + release age
-       live in the summary so users see what they'd be installing before
-       committing to reading the full notes. -->
-  {#if showApkPanel && available}
-    <details class="whats-new">
-      <summary>
-        <span class="material-symbols-rounded whats-new-chev">chevron_right</span>
-        <span class="whats-new-title">
-          {$_('updates.available_headline', { values: { version: latest.version } })}
-        </span>
-        {#if latest.publishedAt}
-          <span class="whats-new-when">{formatAgo(latest.publishedAt)}</span>
-        {/if}
-      </summary>
-      <div class="whats-new-body">
-        {#if latest.notes}
-          <div class="whats-new-md">{@html _renderNotes(latest.notes)}</div>
-        {:else}
-          <p class="note">{$_('updates.no_release_notes')}</p>
-        {/if}
-        {#if latest.notesUrl}
-          <a class="update-link" href={latest.notesUrl} target="_blank" rel="noopener">
-            {$_('updates.view_on_github')}
-            <span class="material-symbols-rounded" style="font-size:14px">open_in_new</span>
-          </a>
-        {/if}
-      </div>
-    </details>
-  {/if}
-
-  <!-- Storage: what's cached under Directory.Data/updates/ (Android only) -->
-  {#if showApkPanel && cacheInfo}
-    <div class="divider" style="margin: 0 16px"></div>
-    <div class="storage-block">
-      <div class="storage-header">
-        <div class="storage-title">
-          <span class="material-symbols-rounded" style="font-size:18px">sd_storage</span>
-          {$_('updates.storage.heading')}
-        </div>
-        <div class="storage-total">{formatBytes(cacheInfo.totalBytes)}</div>
-      </div>
-
-      {#if cacheInfo.files.length === 0}
-        <div class="storage-empty">{$_('updates.storage.empty')}</div>
-      {:else}
-        <ul class="storage-list">
-          {#each cacheInfo.files as f (f.name)}
-            <li class="storage-item">
-              <span class="storage-name" title={f.name}>{f.name}</span>
-              <span class="storage-size">{formatBytes(f.size)}</span>
-            </li>
-          {/each}
-        </ul>
-        <button class="btn btn-secondary" on:click={doClearCache} disabled={clearing}>
-          <span class="material-symbols-rounded" style="font-size:16px">delete_sweep</span>
-          {clearing ? $_('updates.storage.clearing') : $_('updates.storage.clear_now')}
-        </button>
-      {/if}
-    </div>
-  {/if}
 </div>
 
 <!-- Server "how to update" expanders: only appear when a server update
@@ -585,10 +384,7 @@
   .channel-opt:hover:not(.selected) { color: var(--text-1); }
 
   /* Single primary action button — same visual slot across every state
-     (check / checking / install / downloading). Accent-coloured by
-     default so it reads as the panel's primary action; install state
-     gets a stronger fill; progress bar grows across the background
-     during download so the UI never shifts layout. */
+     (check / checking). */
   .btn-primary-action {
     position: relative;
     width: 100%;
@@ -603,9 +399,6 @@
   .btn-primary-action.is-busy {
     background: var(--surface-2); color: var(--text-1);
   }
-  .btn-primary-action.is-install {
-    background: var(--accent); color: white;
-  }
   .btn-primary-action:not(:disabled):hover { opacity: 0.92; }
   .btn-primary-action:not(:disabled):active { transform: scale(0.98); }
   .btn-primary-action:disabled { cursor: not-allowed; opacity: 0.88; }
@@ -615,25 +408,6 @@
     display: inline-flex; align-items: center; gap: 8px;
   }
   .btn-primary-action .material-symbols-rounded { font-size: 18px; }
-  .btn-progress-fill {
-    position: absolute; inset: 0 auto 0 0;
-    background: color-mix(in srgb, var(--accent) 60%, transparent);
-    transition: width 200ms linear;
-    z-index: 0;
-  }
-
-  /* Skip link. Small centered text button, sits under the install
-     action when an update is available. Discoverable but low-emphasis
-     so it doesn't compete with the primary action. */
-  .btn-skip {
-    display: block;
-    margin: 8px auto 0;
-    padding: 6px 12px;
-    border: none; background: transparent; cursor: pointer;
-    font-size: 12px; color: var(--text-2);
-    text-decoration: underline; text-underline-offset: 3px;
-  }
-  .btn-skip:hover { color: var(--text-1); }
 
   .last-checked {
     text-align: center;
@@ -665,9 +439,6 @@
   }
   .whats-new[open] .whats-new-chev { transform: rotate(90deg); }
   .whats-new-title { flex: 1; min-width: 0; }
-  .whats-new-when {
-    font-size: 11px; font-weight: 500; color: var(--text-2);
-  }
   .whats-new-body {
     padding: 4px 16px 16px;
     display: flex; flex-direction: column; gap: 10px;
@@ -696,118 +467,11 @@
     padding: 8px 14px;
   }
 
-  .alert {
-    display: flex; align-items: center; gap: 8px;
-    padding: 10px 12px; border-radius: 8px;
-    margin: 8px 0 0;
-    font-size: 13px;
-  }
-  .alert-error {
-    background: color-mix(in srgb, var(--danger, #d32f2f) 10%, transparent);
-    color: var(--danger, #d32f2f);
-  }
-
-  .update-avail-card {
-    margin: 0 16px 16px;
-    padding: 16px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
-    display: flex; flex-direction: column; gap: 12px;
-  }
-  .update-avail-head {
-    display: flex; align-items: flex-start; gap: 10px;
-    color: var(--accent);
-  }
-  .update-avail-headings { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-  .update-avail-title { font-size: 15px; font-weight: 700; }
-  .update-avail-sub { font-size: 12px; color: var(--text-2); font-weight: 500; }
-
-  .update-notes summary {
-    cursor: pointer; font-size: 13px; color: var(--accent); font-weight: 600;
-    padding: 6px 0;
-  }
-  .update-notes pre {
-    white-space: pre-wrap; word-wrap: break-word;
-    font-size: 12px; padding: 12px; margin-top: 6px;
-    background: var(--surface-1); border-radius: 8px;
-    max-height: 260px; overflow: auto;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    color: var(--text-1);
-  }
-
   .update-link {
     display: inline-flex; align-items: center; gap: 4px;
     color: var(--accent); font-size: 13px; text-decoration: none; font-weight: 500;
   }
   .update-link:hover { text-decoration: underline; }
-
-  .update-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-  .note { font-size: 13px; color: var(--text-2); font-style: italic; }
-
-  .dl-progress { display: flex; flex-direction: column; gap: 6px; }
-  .dl-bar {
-    height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden;
-  }
-  .dl-fill {
-    height: 100%; background: var(--accent);
-    transition: width 200ms linear;
-  }
-  .dl-pct { font-size: 12px; color: var(--text-2); font-weight: 500; }
-
-  .storage-block {
-    padding: 14px 16px;
-    display: flex; flex-direction: column; gap: 10px;
-  }
-  .storage-header {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 12px;
-  }
-  .storage-title {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-size: 13px; font-weight: 600; color: var(--text-1);
-  }
-  .storage-total {
-    font-size: 13px; font-weight: 600; color: var(--text-2);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-  .storage-empty {
-    font-size: 12px; color: var(--text-2); font-style: italic;
-  }
-  .storage-list {
-    list-style: none; margin: 0; padding: 0;
-    display: flex; flex-direction: column; gap: 4px;
-    background: var(--surface-2);
-    border-radius: 8px;
-    padding: 8px 10px;
-  }
-  .storage-item {
-    display: flex; align-items: center; justify-content: space-between;
-    gap: 10px;
-    font-size: 12px;
-  }
-  .storage-name {
-    flex: 1; min-width: 0;
-    color: var(--text-1);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .storage-size {
-    flex-shrink: 0;
-    color: var(--text-2);
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  }
-
-  .uptodate-tag {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 8px 14px;
-    margin: 0 16px 16px;
-    border-radius: 8px;
-    background: color-mix(in srgb, var(--success, #2e7d32) 10%, transparent);
-    color: var(--success, #2e7d32);
-    font-size: 13px; font-weight: 600;
-    width: fit-content;
-  }
 
   /* Server instructions card — a lightweight continuation of the main
      Updates card, only shown when the server actually needs updating.

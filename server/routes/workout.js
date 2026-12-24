@@ -2,7 +2,6 @@ import { Router } from 'express';
 import db from '../db.js';
 import { wrap } from '../logger.js';
 import { requireAuth, uid } from '../middleware/auth.js';
-import { afterWatchFinish } from '../lib/watch-finish.js';
 import { mergeExercises, ensureExerciseUuids, changedUuidsOf } from '../lib/workout-merge.js';
 import { dispatchWebhookEvent } from '../lib/webhooks.js';
 import { exerciseHistory } from '../lib/exercise-history.js';
@@ -201,8 +200,8 @@ router.put('/:date', wrap((req, res) => {
   // X-Edited-At) the app's own list in the body, `changed_fields` (servers
   // before this one refused that header from the Android app, index.js).
   // A detail it only passed along, from a copy older than the server's
-  // (Android reads its own), then doesn't count as changed, so it can't put
-  // back a workout just finished on the watch. A queued save says what it
+  // (the phone app reads its own), then doesn't count as changed, so it can't
+  // put back a workout just finished on another device. A queued save says what it
   // changed in the header, or counts everything it sends when it can't
   // (src/lib/offline-edits.js), and its body's list is not used.
   // A save queued before the workout was deleted elsewhere doesn't bring it
@@ -310,13 +309,6 @@ router.put('/:date', wrap((req, res) => {
 
   // The save finished the workout.
   if (workout && workout.completed && !wasCompleted) {
-    // Finished on the watch: the notification and the NutriTrace calories
-    // the phone sends when it finishes a workout, sent from here since the
-    // watch can't (lib/watch-finish.js). After the answer, never holding it.
-    if (req.body.finished_on === 'watch') {
-      setImmediate(() => { afterWatchFinish(userId, workout).catch(() => {}); });
-    }
-
     // workout.completed webhook (issue #79). Reuses getWorkoutCore so
     // the payload matches exactly what GET /api/v1/workouts/:date and
     // MCP's get_workout tool already return, one shape everywhere.
@@ -333,8 +325,8 @@ router.put('/:date', wrap((req, res) => {
   // throws, so a webhook failure can't block the save.
   sendNewRecords(userId, date, _recordsBefore);
 
-  // `finished`: whether this save is what marked the workout done. A phone
-  // still holding its copy from before the watch finished it saves the
+  // `finished`: whether this save is what marked the workout done. A device
+  // still holding its copy from before another finished it saves the
   // finish again, and doesn't say it a second time (Diary.svelte).
   res.json({ workout, tombstones: _loadTombstones(userId, date, targetId), finished: !!(workout?.completed && !wasCompleted) });
 }));

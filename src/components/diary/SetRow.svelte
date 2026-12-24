@@ -53,7 +53,7 @@
   // taps the split icon we flip into split-mode where reps_l + reps_r are
   // edited separately; clearing both falls back to the single `reps` value.
   // `reps` stays the weaker side (sideReps), so records, PR badges, charts,
-  // an older app and the watch count a split set at its weaker side.
+  // and an older app count a split set at its weaker side.
   $: isSplit = setType === 'reps' && loadType === 'unilateral' && (set.reps_l != null || set.reps_r != null);
   function toggleSplit() {
     if (isSplit) {
@@ -68,8 +68,8 @@
 
   // A timed Alternating exercise is held per side (issue #143): the same
   // L/R split, of times. duration_sec stays the shorter side, so records,
-  // charts and an older app read the weaker side. A set an older app or the
-  // watch changed to a single time reads as that time (holdSides).
+  // charts and an older app read the weaker side. A set an older
+  // app changed to a single time reads as that time (holdSides).
   $: perSide = timed && loadType === 'unilateral';
   $: sides = perSide ? holdSides(set) : null;
   $: isTimeSplit = !!sides;

@@ -44,7 +44,7 @@ function _setSnapshot(dateStr, sessionId, workout) {
 
 // What this Diary changed and hasn't seen saved yet, per workout: each
 // exercise, set and detail, by when it was last changed. A save sends the
-// whole workout as shown, so one shown from before another change (the watch
+// whole workout as shown, so one shown from before another change (a phone
 // ticking a set, Trace naming the workout) put the old values back: only what
 // was changed here is the save's to say. Noted as each change is made,
 // against what was on screen just before it, so a refresh landing in
@@ -465,9 +465,9 @@ async function _mergeAndSave(dateStr, clientEntry) {
     ...detailsToSave(clientEntry, server, edits.fields),
     deleted_uuids,
     changed_uuids: { exercises: edits.exercises, sets: edits.sets },
-    // And the details it changed. On Android the copy read above is the
-    // device's own, which can be a moment behind the server (a workout just
-    // finished on the watch); the details this Diary didn't change are sent
+    // And the details it changed. In the phone app the copy read above is
+    // the device's own, which can be a moment behind the server (a workout
+    // just finished on another device); the details this Diary didn't change are sent
     // from it, and counted as changed they'd put the server's back.
     changed_fields: [...edits.fields],
   } : { ...clientEntry, exercises: nextExercises, deleted_uuids };
@@ -481,10 +481,6 @@ async function _mergeAndSave(dateStr, clientEntry) {
     // Under its server id too, where a new workout's or a swapped id's are now.
     const savedKey = _snapshotKey(dateStr, saved.workout.id ?? null);
     if (savedKey !== key) _editsSaved(savedKey, edits.upTo);
-  }
-  // On the server now: a watch in use reads the day again at once.
-  if (saved?.workout && !saved.queued) {
-    import('../lib/wear-pairing.js').then(({ tellWatchDaySaved }) => tellWatchDaySaved(dateStr)).catch(() => {});
   }
   // Refresh snapshot to the server-authoritative post-merge state so
   // subsequent saves diff against reality (including any concurrent
@@ -504,7 +500,7 @@ async function _mergeAndSave(dateStr, clientEntry) {
 // (routes/workout.js `finished`), by the workout it answered with.
 const _finishedBy = new WeakMap();
 /** For a workout a save resolved with: true when that save marked it done,
- *  false when it was done already (finished on the watch, say, while this
+ *  false when it was done already (finished on another device, say, while this
  *  copy was older), undefined when the server didn't say (one from before,
  *  or a save queued offline). */
 export function saveMadeTheFinish(workout) {

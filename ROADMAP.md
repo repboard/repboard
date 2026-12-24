@@ -23,7 +23,7 @@ The 1.0 audit found no automated tests. LiftTrace now runs `node --test scripts/
 (180 test files and about 1,800 tests on dev, 111 files in v1.4.0) plus the i18n key check,
 on every pull request and every push to `main` and `dev` (`.github/workflows/ci.yml`).
 The tests cover the server routes, sync and offline queues, MCP and the REST API, backup
-and restore, the Android sync layer through a Node harness, and wiring checks on the
+and restore, the phone app's sync layer through a Node harness, and wiring checks on the
 Svelte components.
 
 Still not covered: a browser end-to-end suite (the Playwright smoke run the audit
@@ -73,8 +73,8 @@ Not started. A per-user choice of RPE or RIR, each set storing the scale it was 
 ### ~~Rest timer rebuild~~ *(done, v0.9.4-beta.5→9)*
 Persistent store, absolute `endTime`, countdown beeps at 3/2/1/0 with vibration, background Service Worker notification.
 
-### ~~Rest timer on the lock screen, Pause, and Play Through Do Not Disturb~~ *(done, on dev)*
-On Android a running rest shows in the notification shade and on the lock screen with what you lift next. Pause and Resume on the rest bar, the notification and the watch. Settings → Workout → Play Through Do Not Disturb plays the rest alert on the alarm stream.
+### ~~Rest timer Pause~~ *(done, on dev)*
+Pause and Resume on the rest bar.
 
 ### ~~Selectable rest-timer tones~~ *(done, v0.9.4-beta.13)*
 5 synth presets (Classic, Bells, Beeper, Gym, Minimal) with preview button.
@@ -290,10 +290,11 @@ Current: Subsonic (Navidrome/Airsonic/Gonic), Jellyfin, Plex, Emby, HLS / Icecas
 
 ---
 
-## Android App (Capacitor)
+## Phone App
 
-### ~~Unified Android playback on Media3 ExoPlayer~~ *(done, v0.10.0-beta.6)*
-Radio + library both flow through `RadioPlayerPlugin` + `RadioPlaybackService`. One MediaSession, one notification UX, lockscreen swaps Prev/Next/Stop layout dynamically. Drops `capacitor-music-controls-plugin`. PWA path unchanged.
+LiftTrace's Android and Wear OS apps are gone from RepBoard: on a phone it is the
+installed web app. An iOS app is an idea for later, so the shared code it would need
+(on-device storage, sync, notifications) stays.
 
 ### ~~Offline support~~ *(done, v0.9.x)*
 
@@ -302,23 +303,11 @@ Radio + library both flow through `RadioPlayerPlugin` + `RadioPlaybackService`. 
 ### ~~PWA rest timer notifications~~ *(done, v0.10.0-beta.6)*
 Request `Notification.requestPermission()` from `startRest` (a real user gesture) instead of `_finish`'s setTimeout (silently no-ops).
 
-### ~~In-app updates~~ *(done, v1.1.0)*
-Settings → Updates checks for a newer release and, on Android, downloads the signed APK. Since v1.4.0 checks are off until you turn them on, and the server does the asking.
-
-### ~~Wear OS app~~ *(done, v1.4.0)*
-For watches on Wear OS 3 and up: opens on the set in front of you with weight and reps filled in. On dev the watch also finishes a workout like the phone does.
-
-### ~~Preliminary foldable support~~ *(done, v1.4.0)*
-Half open like a book, Settings splits on the crease and dialogs, sheets, the rest timer and Trace keep off the fold; opened flat, Exercises splits into list and preview.
-
-### ~~Plain HTTP to a server on your own network~~ *(done, on dev)*
-The Android app connects to an `http://` address on your own network after a warning that the connection is not encrypted.
+### ~~Update checks~~ *(done, v1.1.0)*
+Settings → Updates checks for a newer release. Since v1.4.0 checks are off until you turn them on, and the server does the asking.
 
 ### ~~App icon shortcuts~~ *(done, on dev)*
-Long-press the app icon (Android, or the installed web app) for quick actions.
-
-### Native Android voice input
-Not started. Voice input in Smart Log and Trace uses the Web Speech API, which is patchy inside the Android WebView. Switch to a native speech recognition plugin.
+Long-press the installed web app's icon for quick actions.
 
 ---
 
@@ -399,18 +388,6 @@ Not started. `?` opens a cheatsheet listing Space / Arrow / etc. Radio player al
 ### ~~Docker Hub mirror~~ *(done, v1.1.1)*
 Images on Docker Hub (`traceapps/lifttrace`) next to GHCR.
 
-### Paid Android app (future)
-
-Speculative. LiftTrace is free everywhere (self-host + free signed APK from the release page). This section captures what would need doing IF a paid Play Store / F-Droid distribution ever happens. None of it is started.
-
-- **Attribution page / About panel** listing every active exercise / media / library source + its license (CC-BY-SA 4.0 for wger, Unlicense for free-db, AGPL for OSS ExerciseDB + hls.js, commercial TOS for RapidAPI, Radio-Browser.info attribution). AscendAPI requires visible credit for any project using their OSS dataset.
-- **Build-tier setting** (e.g. `VITE_BUILD_TIER='commercial'`) that filters `SOURCES[]` so the paid Android build does not expose `oss.exercisedb.dev`. Their terms explicitly prohibit commercial/monetized use of the OSS endpoint.
-- **Explicit warning in the wizard** when a user picks the OSS source: "Personal / non-commercial use only. Safe for self-hosters; paid-app users should use RapidAPI instead."
-- **Prebuild a starter SQLite** in CI with just Free Exercise DB (~870 exercises, Public Domain) + its images, bundle into the Android APK assets. First-launch instantly useful with zero network.
-- **Local GIF mirror option**: download GIFs to `/uploads/exercisedb/{id}.gif` at import time so URL rotation by upstream can't break the app. 150-300 MB disk, included in full backups. Toggle in Settings → Exercise Catalog.
-- **Weekly scheduled re-import** for commercial ExerciseDB sources (URLs rotate every Monday 00:00 UTC per AscendAPI's caching guide). Low priority, the OSS + free sources don't rotate.
-- **Commercial dataset snapshot**: buying the v1 dataset outright from AscendAPI's shop so a paid APK could bundle rich GIFs without an ongoing API dependency. One-time cost vs. subscription.
-
 ---
 
 ## Engagement / Achievements
@@ -450,9 +427,6 @@ Home Screen.
 
 ### Emby provider `/emby/*` route split
 Still open. The Emby library-browsing methods delegate to `jellyfin.*` via `.apply(jellyfin, args)`, which means they hit `/api/subsonic/provider/jf/*` routes on the server (with Emby's URL in radioUrl). Works because Emby is a Jellyfin fork with API-compatible endpoints and both auth with `X-Emby-Token`. Would break if Emby ever diverges from Jellyfin's `/Items`-style routes. Fix = duplicate the jellyfin methods into the emby object with `/emby/` prefixes, or thread a `_prefix` parameter through `_proxyJson`.
-
-### ~~Android radio HE-AAC decoder workaround~~ *(done, v0.10.0-beta.6)*
-Chromium WebView's `<audio>` path failed at the same point on every iHeart-style HE-AAC stream. Fixed by the third option this entry listed: Android plays radio and library audio through native ExoPlayer (the `LtRadioPlayer` plugin, see "Unified Android playback" above), so streams no longer go through the WebView decoder. The old WebView proxy in `src/lib/stream-proxy.js` is left over from the workaround and no longer plays anything on Android.
 
 ### `openid-client 5 → 6`
 Still open: the server is on `openid-client` 5. Version 6 is a complete rewrite with a cleaner API. Deferred unless the OIDC code is being reworked. Dependencies are checked monthly with `npm audit`.

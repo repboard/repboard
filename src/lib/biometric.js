@@ -28,7 +28,7 @@ import { isNative, getServerUrl } from './platform.js';
 // NB: The Capacitor plugin import has to be STATIC. Dynamic import
 // (`await import('...')`) silently fails to resolve the native bridge on
 // Android in production builds — same gotcha the LocalNotifications plugin
-// hit. See feedback_workmanager_reminders.md for the same pattern.
+// hit.
 const TOKEN_KEY = 'lt:biometric:token';
 
 function _getPlugin() {

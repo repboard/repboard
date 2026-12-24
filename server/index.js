@@ -150,7 +150,7 @@ router.use((req, res, next) => {
 // is refused (lib/cross-site.js). The browser says where a request comes
 // from; the web app on its own address, the WebView origins above and
 // PUBLIC_URL pass, and so does anything that isn't a browser page (the
-// Android app's native code, the watch, MCP, scripts, other servers).
+// phone app's native code, MCP, scripts, other servers).
 // Without it, a page on any site could make the browser of someone using
 // a server with no accounts send a backup restore or an upload, and a
 // page on the same site could do it with the sign-in cookie.

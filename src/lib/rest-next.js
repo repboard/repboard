@@ -1,19 +1,17 @@
 /**
- * rest-next.js: what you lift after this rest, for the rest bar and the rest
- * notification.
+ * rest-next.js: what you lift after this rest, for the rest bar.
  *
  * The Diary's rule for who is next (Diary.svelte updateExercise): the same
  * exercise again, or in a superset the first exercise of the group, because
  * the next round starts at the top. Rounds go by a set's optional `number`,
  * so a pairing can be uneven: the next round is the earliest one with a set
- * still to do, and an exercise that sits that round out is passed over (the
- * watch picks the same way, Session.kt). When the exercise, or the whole
+ * still to do, and an exercise that sits that round out is passed over. When the exercise, or the whole
  * group, has nothing left, the next is the first exercise after it in the
  * session with a working set to do: that is the hand-off to the next lift.
  * With no set left to do anywhere, a lift added without sets yet is next
  * (`noSets`, named only); with none of those either, nothing is.
  *
- * Pure, so it is tested on its own (scripts/rest-shade.test.js).
+ * Pure, so it is tested on its own (scripts/rest-timer.test.js).
  */
 import { isTimedSet, setKind, holdSides, fmtWeight, fmtSetDuration, fmtDistance, fmtCalories, defaultDistanceUnit, DISTANCE_UNITS, lastCompletedSession } from './workout.js';
 
@@ -118,73 +116,4 @@ export function nextUp(exercises, idx) {
     }
   }
   return null;
-}
-
-/**
- * One set as words: "150 lbs × 8", "8 reps", "1:00", "20 lbs × 1:00",
- * "8 / 8", a hold per side "0:30 / 0:25". `unit` is left out for "Last time 145 × 8". `t` translates.
- */
-export function setWords(s, { unit = '', timed = false, kind = null, distanceUnit = null, t = defaultT } = {}) {
-  if (!s) return '';
-  const weight = Number(s.weight) || 0;
-  const load = weight > 0 ? (unit ? fmtWeight(weight, unit) : fmtNumber(weight)) : '';
-  let work = '';
-  const dur = Number(s.durationSec ?? s.duration_sec) || 0;
-  const l = s.repsL ?? s.reps_l;
-  const r = s.repsR ?? s.reps_r;
-  const k = kind || s.kind;
-  const meters = Number(s.distanceM ?? s.distance_m) || 0;
-  const cal = Number(s.calories) || 0;
-  const sides = s.durationL != null ? { l: Number(s.durationL) || 0, r: Number(s.durationR) || 0 } : holdSides(s);
-  if (timed && sides && (sides.l > 0 || sides.r > 0)) work = `${fmtSetDuration(sides.l) || '0:00'} / ${fmtSetDuration(sides.r) || '0:00'}`;
-  else if (timed && dur > 0) work = fmtSetDuration(dur);
-  else if (k === 'distance' && meters > 0) work = fmtDistance(meters, distanceUnit || s.distanceUnit || defaultDistanceUnit(s.name, unit === 'lbs'));
-  else if (k === 'calories' && cal > 0) work = fmtCalories(cal);
-  else if (l != null && r != null && (Number(l) > 0 || Number(r) > 0)) work = `${Number(l) || 0} / ${Number(r) || 0}`;
-  else if (Number(s.reps) > 0) work = load ? String(Number(s.reps)) : t('rest_bar.reps', { values: { n: Number(s.reps) } });
-  if (load && work) return `${load} × ${work}`;
-  return load || work;
-}
-
-function fmtNumber(w) {
-  const rounded = Math.round(w * 10) / 10;
-  return String(rounded % 1 === 0 ? Math.round(rounded) : rounded);
-}
-
-function defaultT(key, opts) {
-  if (key === 'rest_bar.reps') return `${opts?.values?.n} reps`;
-  return key;
-}
-
-/**
- * What you did on this set last time, by the Diary's own rule for "last
- * time" (lastCompletedSession: the most recent earlier day with a working
- * set done). The same set of that session when it had one, else its last.
- */
-export function lastTimeFor(history, { before, number, timed = false, t = defaultT } = {}) {
-  const last = lastCompletedSession(history, { before });
-  if (!last || !last.working?.length) return '';
-  const n = Number(number) || 1;
-  const same = last.working[n - 1] || last.working[last.working.length - 1];
-  const kind = setKind({ set_type: last.set_type }, same);
-  return setWords(same, { timed: timed || kind === 'time', kind, distanceUnit: last.distance_unit || null, t });
-}
-
-/**
- * The notification's two lines. Title: what is next ("Set 3 of 4 · Bench
- * Press", "Round 2 of 3" in a superset; the set first, so a long name cut
- * off by the shade never hides it); text: that set's weight and reps, and
- * last time's when known. With nothing next, the plain word for a rest.
- */
-export function restNoticeText(next, { unit = 'lbs', last = '', t = defaultT, fallbackTitle = '' } = {}) {
-  if (!next || !next.name) return { title: fallbackTitle, text: '' };
-  // A lift with no sets yet: its name, and nothing planned or done to show.
-  if (next.noSets) return { title: t('rest_bar.next', { values: { name: next.name } }), text: '' };
-  const key = next.warmup ? 'rest_bar.warmup' : next.superset ? 'rest_bar.round_of' : 'rest_bar.set_of';
-  const title = t(key, { values: { name: next.name, n: next.number, count: next.count } });
-  const parts = [];
-  const planned = setWords(next, { unit, timed: next.timed, t });
-  if (planned) parts.push(planned);
-  if (last) parts.push(t('rest_bar.last_time', { values: { set: last } }));
-  return { title, text: parts.join(' · ') };
 }

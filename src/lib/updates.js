@@ -1,42 +1,21 @@
 /**
- * updates.js — In-app update checker.
+ * updates.js: the update check.
  *
- * Checks GitHub Releases for newer versions of the app. On Android
- * (Capacitor native) downloads the APK asset and hands off to the
- * system installer. On PWA, the service worker handles client updates
- * itself; this module only checks the SERVER-update axis for admin UI.
+ * In a browser this asks the instance, which asks GitHub (and only when an
+ * admin has said it may), so a page load never reaches GitHub from the
+ * visitor's own address. The new app bundle itself comes with the service
+ * worker (lib/pwa-update.js); this says when the server is behind a release.
+ * The phone app doesn't check: its store updates it.
  *
- * User-Agent is set explicitly per Fathom's self-update gotcha
- * (feature_traceapps_in_app_updates + project_fathom_self_update):
- * GitHub API rejects unauthenticated fetch() without a UA in some
- * scenarios and rate-limits harshly on shared IPs otherwise.
- *
- * Cadence:
- * - Check on mount, throttled to once per 24h via localStorage.
- * - "Check now" always runs immediately.
- * - No push notifications, no background poll.
- *
-
- * Channels (both platforms; Android uses this to pick the APK asset, PWA
- * uses it to pick which GitHub release the server-update banner
- * compares against):
- * - stable — /releases/latest (last tagged stable release)
- * - dev    — newest numbered pre-release matching v<M>.<m>.<p>-dev.<n>.
- *            NOT the literal `dev-latest` tag: that tag_name is the
- *            string "dev-latest", which parses as no valid semver so
- *            the version-compare would return equal and never prompt.
- *            Instead we list /releases, filter to prerelease=true with
- *            a numbered -dev.N tag, and pick the newest.
+ * Channels, which release the server is compared against:
+ * - stable: /releases/latest
+ * - dev:    the newest numbered pre-release, v<M>.<m>.<p>-dev.<n>
  */
 import { writable } from 'svelte/store';
 import { APP_VERSION } from './version.js';
 import { isNative } from './platform.js';
-import { pickApkAsset } from './apk-asset.js';
 import { DB } from './db.js';
 
-const GH_OWNER = 'TraceApps';
-const GH_REPO  = 'lifttrace';
-const APP_NAME = 'LiftTrace';
 const CSRF_KEY = 'lt:csrf';   // this app's CSRF token in localStorage
 const CACHE_KEY_LAST_CHECK   = 'wl_updates_last_check';   // ISO string
 const CACHE_KEY_LATEST       = 'wl_updates_latest';       // JSON blob
@@ -61,8 +40,6 @@ function _throttleMs() {
 // source of truth. Also holds the latest release blob so callers can
 // render the version number without re-checking.
 export const updateAvailable = writable({ available: false, latest: null });
-
-const UA = `TraceApps-${APP_NAME}/${APP_VERSION}`;
 
 /**
  * Parse a semver-like tag into { base:[M,m,p], pre:[…] }.
@@ -223,14 +200,6 @@ export function dismissForVersion(version) {
 }
 
 /**
- * Fetch the latest release from GitHub for the current channel.
- * Returns { version, notes, notesUrl, publishedAt, apkAsset } or null on failure.
- * apkAsset is { name, url, size } or null if no APK attached.
- *
- * When `force` is false and a valid cached result exists (within 24h),
- * returns the cached result without hitting the network.
- */
-/**
  * The browser's path: ask this instance, which asks GitHub (and caches the
  * answer for a day). Returns null when the instance has update checks off,
  * or when the person isn't an admin, so no banner appears for someone who
@@ -245,7 +214,6 @@ async function _latestViaServer({ force = false } = {}) {
     notes:       status.notes || '',
     notesUrl:    status.notesUrl || '',
     publishedAt: status.publishedAt || '',
-    apkAsset:    null,
   };
   try {
     localStorage.setItem(CACHE_KEY_LAST_CHECK, new Date().toISOString());
@@ -255,335 +223,20 @@ async function _latestViaServer({ force = false } = {}) {
   return result;
 }
 
+/** The latest release, from the last answer while it's fresh unless `force`. */
 export async function checkForUpdate({ force = false } = {}) {
+  if (isNative) return null;
   if (!force) {
     const cached = _getCachedLatest();
     if (cached) return cached;
   }
-  const channel = getChannel();
-  // In the browser the server does the asking, so a page load never reaches
-  // GitHub from the visitor's own address. The Android app asks directly:
-  // the APK it needs is its own update path, and there may be no server.
-  if (!isNative) return await _latestViaServer({ force });
-  const headers = {
-    'Accept':     'application/vnd.github+json',
-    'User-Agent': UA,
-  };
-  try {
-    let data;
-    if (channel === 'dev' || channel === 'beta') {
-      // Beta is the legacy alias for Dev; kept accepted so older cached
-      // values still resolve. List up to 30 recent releases, filter to
-      // numbered -dev.N pre-releases, then SORT by semver descending —
-      // GH's /releases endpoint doesn't guarantee semver order (dev.10
-      // sorts after dev.2 in GH's default ordering, so `list[0]` picks
-      // dev.9 even when dev.10 exists). Ignoring the `dev-latest`
-      // floating tag itself (its tag_name is the string literal, not
-      // a semver).
-      const listRes = await fetch(
-        `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/releases?per_page=30`,
-        { headers },
-      );
-      if (!listRes.ok) throw new Error(`GitHub API ${listRes.status}`);
-      const list = await listRes.json();
-      // Accept both the legacy dotted format (v1.1.0-dev.14) and the
-      // new no-dot format (v1.1.0-dev16). The switch was made mid-v1.1
-      // for semver compliance (numeric identifiers can't have leading
-      // zeros, so `dev.09` is invalid semver but `dev09` parses fine
-      // as a single non-numeric identifier). Both parse cleanly and
-      // compare correctly via compareSemver's pre-release chain rules.
-      const devTag = /^v\d+\.\d+\.\d+-dev\.?\d+$/;
-      const devReleases = list
-        .filter(r => r.prerelease && devTag.test(r.tag_name || ''))
-        .sort((a, b) => compareSemver(b.tag_name, a.tag_name));
-      if (devReleases.length === 0) {
-        return null;
-      }
-      data = devReleases[0];
-    } else {
-      const res = await fetch(
-        `https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/releases/latest`,
-        { headers },
-      );
-      if (!res.ok) throw new Error(`GitHub API ${res.status}`);
-      data = await res.json();
-    }
-    // The phone's build, never the watch one beside it: they share a package
-    // id, so the wrong pick installs over this app.
-    const apkAsset = pickApkAsset(data.assets);
-    const result = {
-      version:     data.tag_name || data.name || '',
-      name:        data.name || '',
-      notes:       data.body || '',
-      notesUrl:    data.html_url || '',
-      publishedAt: data.published_at || '',
-      apkAsset:    apkAsset ? {
-        name: apkAsset.name,
-        url:  apkAsset.browser_download_url,
-        size: apkAsset.size,
-      } : null,
-    };
-    try {
-      localStorage.setItem(CACHE_KEY_LAST_CHECK, new Date().toISOString());
-      localStorage.setItem(CACHE_KEY_LATEST, JSON.stringify(result));
-    } catch {}
-    // Keep the shared store in sync so the banner + Settings-nav dot
-    // update automatically whenever a check runs (mount, visibility
-    // change, "Check now" button, or the throttled auto-check).
-    refreshUpdateAvailableStore();
-    return result;
-  } catch (e) {
-    console.warn('[updates] check failed:', e?.message || e);
-    return null;
-  }
+  return await _latestViaServer({ force });
 }
 
 /** True when `latest.version` is strictly greater than the running APP_VERSION. */
 export function isUpdateAvailable(latest) {
   if (!latest || !latest.version) return false;
   return compareSemver(latest.version, APP_VERSION) > 0;
-}
-
-/**
- * Extract the semver from an APK filename our downloader writes.
- * Names follow `nutritrace-<version>.apk` — same shape as GH release
- * assets. Anything else returns null (safer than guessing).
- */
-function _apkVersionFromName(name) {
-  if (!name || !name.toLowerCase().endsWith('.apk')) return null;
-  const m = /-v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\.apk$/i.exec(name);
-  return m ? `v${m[1]}` : null;
-}
-
-/**
- * Return the current state of Directory.Data/updates/ so the Settings
- * panel can show users what's cached. Native-only; PWA returns null.
- * Result: { files: [{name, size, version}], totalBytes }.
- * Silent-on-error: any FS problem yields an empty result rather than
- * throwing, since this is purely diagnostic UX.
- */
-export async function getUpdateCacheInfo() {
-  if (!isNative) return null;
-  try {
-    const { Filesystem, Directory } = await import('@capacitor/filesystem');
-    let listing;
-    try {
-      listing = await Filesystem.readdir({ path: 'updates', directory: Directory.Data });
-    } catch { return { files: [], totalBytes: 0 }; }
-    const raw = listing?.files || [];
-    const files = raw
-      .map(f => {
-        const name = typeof f === 'string' ? f : f?.name;
-        if (!name) return null;
-        const size = typeof f === 'object' ? Number(f.size || 0) : 0;
-        return { name, size, version: _apkVersionFromName(name) || '' };
-      })
-      .filter(Boolean);
-    const totalBytes = files.reduce((sum, f) => sum + f.size, 0);
-    return { files, totalBytes };
-  } catch {
-    return { files: [], totalBytes: 0 };
-  }
-}
-
-/**
- * Manually wipe everything under Directory.Data/updates/. Exposed to
- * the Settings panel as a "Clear Now" button so users can reclaim
- * space without waiting for the next boot cleanup pass. Native-only.
- */
-export async function clearUpdateCache() {
-  if (!isNative) return;
-  try {
-    const { Filesystem, Directory } = await import('@capacitor/filesystem');
-    const listing = await Filesystem.readdir({ path: 'updates', directory: Directory.Data }).catch(() => null);
-    for (const f of (listing?.files || [])) {
-      const name = typeof f === 'string' ? f : f?.name;
-      if (name) {
-        try {
-          await Filesystem.deleteFile({ path: `updates/${name}`, directory: Directory.Data });
-        } catch { /* keep going */ }
-      }
-    }
-  } catch { /* best-effort */ }
-}
-
-/** Format a byte count into a compact human-readable string. */
-export function formatBytes(n) {
-  if (!n || n < 0) return '0 B';
-  if (n < 1024) return `${n} B`;
-  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
-  if (n < 1024 * 1024 * 1024) return `${(n / 1024 / 1024).toFixed(1)} MB`;
-  return `${(n / 1024 / 1024 / 1024).toFixed(2)} GB`;
-}
-
-/**
- * Wipe stale APKs from Directory.Data/updates/. Called at app boot AND
- * before each fresh download. Two invariants:
- *   - After a successful in-app update, the APK that triggered the
- *     install is no longer needed. The system installer already replaced
- *     the app; on next boot the running APP_VERSION is that APK's
- *     version, so any file whose parsed version is ≤ APP_VERSION is
- *     stale and gets deleted.
- *   - `alsoOlderThanDays` sweeps orphans from downloads that never got
- *     installed (user cancelled the system dialog, etc.).
- *
- * Runs silently — filesystem errors are swallowed since this is
- * best-effort housekeeping, not a critical path.
- */
-export async function cleanUpdateCache({ alsoOlderThanDays = 7 } = {}) {
-  if (!isNative) return;
-  try {
-    const { Filesystem, Directory } = await import('@capacitor/filesystem');
-    let listing;
-    try {
-      listing = await Filesystem.readdir({ path: 'updates', directory: Directory.Data });
-    } catch { return; /* updates/ doesn't exist yet — nothing to clean */ }
-    const files = listing?.files || [];
-    const cutoffMs = Date.now() - (alsoOlderThanDays * 24 * 60 * 60 * 1000);
-    for (const f of files) {
-      const name = typeof f === 'string' ? f : f?.name;
-      if (!name || !name.toLowerCase().endsWith('.apk')) continue;
-      const fileVer = _apkVersionFromName(name);
-      const mtimeMs = typeof f === 'object' ? (f.mtime || f.ctime || 0) : 0;
-      const isStaleByVersion = fileVer && compareSemver(fileVer, APP_VERSION) <= 0;
-      const isStaleByAge     = mtimeMs > 0 && mtimeMs < cutoffMs;
-      if (isStaleByVersion || isStaleByAge) {
-        try {
-          await Filesystem.deleteFile({ path: `updates/${name}`, directory: Directory.Data });
-        } catch { /* keep going */ }
-      }
-    }
-  } catch { /* best-effort — never let cleanup crash the app */ }
-}
-
-/**
- * Whether the APK for `latest` is already downloaded and complete (its size
- * matches the release file's), so it can go straight to the installer.
- * The Settings screen uses it to label the button Install instead of
- * Download & Install. Native-only; false anywhere else or on any doubt.
- */
-export async function isApkStaged(latest) {
-  if (!isNative || !latest?.apkAsset?.name || !(latest.apkAsset.size > 0)) return false;
-  try {
-    const { Filesystem, Directory } = await import('@capacitor/filesystem');
-    const st = await Filesystem.stat({ path: `updates/${latest.apkAsset.name}`, directory: Directory.Data });
-    return Number(st?.size) === latest.apkAsset.size;
-  } catch {
-    return false; // not downloaded yet
-  }
-}
-
-/**
- * Download the APK to app storage and hand off to the Android system
- * installer. Android/Capacitor-only. Progress callback receives 0-100.
- * Throws on non-native platforms or download failure.
- *
- * Uses Capacitor's native Filesystem.downloadFile (Java/Kotlin download
- * on the Android side) instead of `fetch` + `blob`. Two reasons the
- * WebView-fetch path was wrong for this workload:
- *   1. GitHub Releases asset URLs (github.com/.../releases/download/...)
- *      return a 302 to `objects.githubusercontent.com`. The WebView's
- *      cross-origin fetch rules reject that redirect chain in some
- *      Chromium versions, showing "failed to fetch" instantly.
- *   2. Buffering a 57 MB APK as a Blob and then base64-encoding for
- *      Filesystem.writeFile roughly triples memory during the write.
- *      Native download streams straight to disk.
- */
-export async function downloadAndInstallApk(latest, onProgress) {
-  if (!isNative) throw new Error('APK install only available in the Android app');
-  if (!latest?.apkAsset) throw new Error('No APK asset in this release');
-  // Android allows plain HTTP app-wide since TraceApps/nutritrace#194 (the
-  // app checks each request itself), and this download runs outside those
-  // checks: an APK only ever comes over HTTPS.
-  let assetUrl = null;
-  try { assetUrl = new URL(latest.apkAsset.url); } catch { /* checked below */ }
-  if (assetUrl?.protocol !== 'https:') throw new Error('Download failed');
-  const { Filesystem, Directory } = await import('@capacitor/filesystem');
-
-  const path = `updates/${latest.apkAsset.name}`;
-
-  // Filesystem.downloadFile accepts { recursive: true } but that flag
-  // doesn't reliably create the parent directory on Capacitor 8's
-  // Android side — the underlying openFileOutput call throws ENOENT
-  // when updates/ doesn't already exist. Ensure it up-front.
-  try {
-    await Filesystem.mkdir({ path: 'updates', directory: Directory.Data, recursive: true });
-  } catch (e) {
-    // ok if it already exists — plugin throws "Directory exists" in that case.
-    if (!/exist/i.test(e?.message || '')) throw e;
-  }
-
-  // Already downloaded and complete (the install screen was left and
-  // reopened, say): go straight to the installer instead of fetching the
-  // whole APK again.
-  const reuse = await isApkStaged(latest);
-
-  // Otherwise clear the way: older downloads and a partial copy of this one.
-  // Prior downloads (installed or cancelled) leave ~57 MB files sitting
-  // around; without this, /data/user/0/.../files/updates/ grows unbounded.
-  // Version-based cleanup at app boot (cleanUpdateCache) catches the rest.
-  if (!reuse) {
-    try {
-      const existing = await Filesystem.readdir({ path: 'updates', directory: Directory.Data });
-      for (const f of (existing?.files || [])) {
-        const name = typeof f === 'string' ? f : f?.name;
-        if (name && name.toLowerCase().endsWith('.apk')) {
-          try {
-            await Filesystem.deleteFile({ path: `updates/${name}`, directory: Directory.Data });
-          } catch { /* ignore */ }
-        }
-      }
-    } catch { /* updates/ might not exist yet */ }
-  }
-
-  // Wire native progress events (Capacitor Filesystem 5.0+). Silently
-  // no-ops on older builds — fall back to a fake 0 → 100 flip on
-  // completion so the UI doesn't just hang without feedback.
-  let progressHandle = null;
-  try {
-    progressHandle = await Filesystem.addListener('progress', ev => {
-      if (!ev || !ev.bytes || !ev.contentLength || !onProgress) return;
-      onProgress(Math.min(99, Math.floor(ev.bytes / ev.contentLength * 100)));
-    });
-  } catch { /* older Filesystem — no progress events */ }
-
-  try {
-    if (!reuse) await Filesystem.downloadFile({
-      url: latest.apkAsset.url,
-      path,
-      directory: Directory.Data,
-      recursive: true,
-      progress: true,
-      // Explicit UA so GitHub is happy with anonymous asset pulls.
-      headers: { 'User-Agent': UA },
-    });
-  } catch (e) {
-    throw new Error(e?.message || 'Download failed');
-  } finally {
-    if (progressHandle && typeof progressHandle.remove === 'function') {
-      try { await progressHandle.remove(); } catch {}
-    }
-  }
-
-  if (onProgress) onProgress(100);
-  const { uri } = await Filesystem.getUri({ path, directory: Directory.Data });
-
-  // Hand off to system installer. @capacitor-community/file-opener wraps
-  // Android's Intent.ACTION_VIEW + FileProvider dance, resolving the
-  // file:// URI to a content:// URI via the app's FileProvider (declared
-  // in AndroidManifest.xml with authority ${applicationId}.fileprovider
-  // and file-paths pointing at files-path updates/). The system routes
-  // application/vnd.android.package-archive to the package installer,
-  // which prompts the user for install approval.
-  const { FileOpener } = await import('@capacitor-community/file-opener');
-  try {
-    await FileOpener.open({
-      filePath: uri,
-      contentType: 'application/vnd.android.package-archive',
-    });
-  } catch (e) {
-    throw new Error(`Could not open installer: ${e?.message || e}`);
-  }
 }
 
 /** Format an ISO date for the "Last checked: X ago" label. */

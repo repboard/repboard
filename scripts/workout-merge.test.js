@@ -286,7 +286,7 @@ test('mergeEntries: duplicate uuid in client list de-dupes to one slot at its fi
 });
 
 // ── A save that says what it changed ────────────────────────────────
-// The watch marked a set done. The phone, still showing it not done, saved
+// Another device marked a set done. The phone, still showing it not done, saved
 // something else on the workout, and its copy put the set back: last writer
 // won every set. A save that names what it changed only overrides those.
 

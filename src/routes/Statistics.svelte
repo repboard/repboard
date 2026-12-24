@@ -213,7 +213,7 @@
     if (range === 'All') await loadData();
 
     // After a sync that brought nothing, every few minutes: the totals come
-    // from the server, and cardio logged on the web or the watch isn't in
+    // from the server, and cardio logged on another device isn't in
     // the pull to say so.
     let _quietAt = 0;
     _onSyncComplete = (e) => {

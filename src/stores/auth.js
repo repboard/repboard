@@ -221,10 +221,6 @@ export async function loadAuthState() {
     // The setting stores read this account's own values now (those kept on
     // this device only included), without waiting for a reload.
     try { (await import('./settings.js')).reloadSettingStores(); } catch { /* not loaded */ }
-    // A paired watch talks to the server itself, so it needs this account's
-    // address and token. Sent on every sign-in, which is also what refreshes
-    // a token the watch has had refused.
-    if (user && isNative) import('../lib/wear-pairing.js').then(({ pairWatch }) => pairWatch()).catch(() => {});
     if (user) await loadServerSettings();
   } catch (e) {
     // Applying what the server said failed partway (settings):
@@ -350,8 +346,6 @@ export async function logout() {
     await clearSavedToken();
   } catch {}
   currentUser.set(null);
-  // The watch should not keep a working token for an account that signed out.
-  if (isNative) import('../lib/wear-pairing.js').then(({ unpairWatch }) => unpairWatch()).catch(() => {});
   if (logoutUrl) {
     if (isNative) {
       try {

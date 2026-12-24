@@ -11,7 +11,7 @@
  * a setting (CSRF token included, from /api/auth/me). Now addresses are
  * compared whole, and the Android app (current and older origins), PUBLIC_URL,
  * the web app on its own address and requests with no Origin (MCP, the API,
- * the watch app) work as before.
+ * scripts) work as before.
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -143,7 +143,7 @@ test('PUBLIC_URL\'s address is allowed, under a BASE_URL subpath too', { skip: !
   }
 });
 
-test('requests with no Origin (MCP, the API, the watch app, scripts) answer as before', { skip: !ready }, async () => {
+test('requests with no Origin (MCP, the API, scripts) answer as before', { skip: !ready }, async () => {
   const res = await ask(plain, { headers: { host: 'app.example.com' } });
   assert.equal(res.status, 200);
   assert.equal(res.headers['access-control-allow-origin'], undefined);

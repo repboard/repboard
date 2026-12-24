@@ -1,8 +1,7 @@
 /**
  * How the Android app enforces the plain-HTTP rule (src/lib/plain-http.js,
  * from TraceApps/nutritrace#194): the warning once per server, the backstop
- * on every request path, the watch's confirmation, images and media, native
- * players, and the web app left exactly as it was.
+ * on every request path, images and media, and the web app left exactly as it was.
  */
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,8 +19,8 @@ beforeEach(() => store.clear());
 const KEY = 'lt:plainHttpOk';
 const APP = 'lifttrace';
 const {
-  serverAddressCheck, confirmPlainHttp, plainHttpConfirmed, requestAllowed, confirmedServerOrigin,
-  mirroredConfirmation, mediaPolicy, mediaPolicyStale, blockedError, confirmedOrigins, logBlocked, canonicalServerBase,
+  serverAddressCheck, confirmPlainHttp, plainHttpConfirmed, requestAllowed,
+  mediaPolicy, mediaPolicyStale, blockedError, confirmedOrigins, logBlocked,
 } = await import('../src/lib/plain-http.js');
 const { nativeRequestUrl, nativeRequestOptions, NativeHttp } = await import('../src/lib/native-http.js');
 const { askPlainHttp, plainHttpRequest } = await import('../src/stores/plainHttp.js');
@@ -136,7 +135,7 @@ test('every CapacitorHttp request goes through lib/native-http.js', () => {
   assert.deepEqual(offenders, []);
 });
 
-test('every native download but the APK goes through the same check', () => {
+test('every native download goes through the same check', () => {
   const files = [];
   const walk = d => { for (const f of readdirSync(d)) { const p = join(d, f); if (statSync(p).isDirectory()) walk(p); else if (/\.(js|svelte)$/.test(f)) files.push(p); } };
   walk(new URL('../src', import.meta.url).pathname);
@@ -144,33 +143,9 @@ test('every native download but the APK goes through the same check', () => {
     const src = readFileSync(f, 'latin1');
     for (const m of src.matchAll(/Filesystem\.downloadFile\(/g)) {
       const at = src.slice(m.index, m.index + 60);
-      if (f.endsWith('updates.js')) continue; // https only, below
       assert.match(at, /downloadFile\(nativeRequestOptions\(/, f);
     }
   }
-});
-
-test('the watch gets the confirmation only for a confirmed local http server', () => {
-  assert.equal(mirroredConfirmation('https://lt.example.com'), '');
-  assert.equal(mirroredConfirmation('http://192.168.1.5:3002'), '');
-  confirmPlainHttp('http://192.168.1.5:3002');
-  assert.equal(mirroredConfirmation('http://192.168.1.5:3002'), 'http://192.168.1.5:3002');
-  assert.equal(mirroredConfirmation(`http://192.168.1.5:3002/${APP}/`), `http://192.168.1.5:3002/${APP}`);
-  // Written as the URL parser writes it, which the watch's Kotlin must rebuild exactly.
-  assert.equal(mirroredConfirmation('HTTP://192.168.1.5:3002/'), 'http://192.168.1.5:3002');
-  assert.equal(canonicalServerBase('http://0xC0A80105:80/lt'), 'http://192.168.1.5/lt');
-  confirmPlainHttp('http://straße.local:3002');
-  assert.equal(mirroredConfirmation('http://straße.local:3002'), 'http://xn--strae-oqa.local:3002');
-  assert.equal(mirroredConfirmation(''), '');
-  assert.equal(mirroredConfirmation(null), '');
-});
-
-test('native code gets the one origin it may use over plain HTTP: a confirmed server, never anything else', () => {
-  assert.equal(confirmedServerOrigin('http://192.168.1.5:3002/lt'), '');
-  assert.equal(confirmedServerOrigin('https://lt.example.com'), '');
-  assert.equal(confirmedServerOrigin(null), '');
-  confirmPlainHttp('http://192.168.1.5:3002');
-  assert.equal(confirmedServerOrigin('http://192.168.1.5:3002/lt'), 'http://192.168.1.5:3002');
 });
 
 test('images, audio, video and frames: no http except confirmed local servers', () => {
@@ -293,60 +268,6 @@ test('wiring: a saved http server is asked about at start, before auth goes to i
   assert.ok(gate > 0 && auth > gate);
   assert.match(app, /if \(plain === 'ask' \|\| plain === 'refuse'\) \{\s*authLoaded = false;/);
   assert.match(app, /askPlainHttp\(saved, \{ kind: plain, stored: true \}\)/);
-});
-
-test('wiring: the Android radio player reaches plain HTTP only at your confirmed server', () => {
-  const dir = '../android/app/src/main/java/com/lifttrace/app/';
-  const gate = read(dir + 'PlainHttpGate.java');
-  assert.match(gate, /connectionSpecs\(Collections\.singletonList\(ConnectionSpec\.MODERN_TLS\)\)/, 'https: no cleartext, a redirect to http included');
-  assert.match(gate, /\.followRedirects\(false\)\s*\.followSslRedirects\(false\)\s*\.addInterceptor\(GUARD\)/, 'http: never redirected, checked first');
-  const player = readFileSync(new URL(dir + 'RadioPlayerPlugin.java', import.meta.url), 'latin1');
-  assert.match(player, /new OkHttpDataSource\.Factory\(_calls\)/);
-  assert.doesNotMatch(player, /new OkHttpDataSource\.Factory\(_httpClient\)/);
-  assert.equal((player.match(/PlainHttpGate\.setConfirmedOrigin\(call\.getString\("httpOrigin"\)\)/g) || []).length, 2, 'play and setQueue');
-  assert.doesNotMatch(player, /setArtworkUri\(Uri\.parse\(/, 'every artwork goes through the gate');
-  const proxy = read(dir + 'StreamProxyPlugin.java');
-  assert.match(proxy, /_calls\.newCall\(req\)/);
-  assert.doesNotMatch(proxy, /_http\.newCall\(/);
-  const service = read(dir + 'RadioPlaybackService.java');
-  assert.ok(service.indexOf('if (!PlainHttpGate.allowed(s)) return null;') < service.indexOf('url.openConnection()'));
-});
-
-test('wiring: the watch uses plain HTTP only for the server the phone confirmed, and updates over HTTPS only', () => {
-  const wear = '../android/wear/src/main/java/com/lifttrace/app/wear/';
-  const api = read(wear + 'LiftApi.kt');
-  const base = api.indexOf('?: LocalAddress.workerBase(cfg.serverUrl, cfg.httpOk)');
-  // https:// goes as saved, as before; only plain HTTP needs the phone's confirmation.
-  assert.match(api, /val base = \(if \(cfg\.serverUrl\.trim\(\)\.startsWith\("https:\/\/", ignoreCase = true\)\) cfg\.serverUrl\.trim\(\) else null\)/);
-  assert.ok(base > 0 && base < api.indexOf('.newCall(request)'));
-  assert.match(api, /\.url\(base\.trimEnd\('\/'\) \+ path\)/);
-  assert.match(api, /\.connectionSpecs\(listOf\(ConnectionSpec\.MODERN_TLS\)\)/);
-  assert.match(api, /\.followRedirects\(false\)\s*\.followSslRedirects\(false\)/);
-  const pairing = read(wear + 'Pairing.kt');
-  assert.match(pairing, /map\.getString\("httpOk"\)/);
-  assert.match(read(wear + 'PairingService.kt'), /map\.getString\("httpOk"\)/);
-  assert.match(read(wear + 'WatchUpdate.kt'), /\.connectionSpecs\(listOf\(ConnectionSpec\.MODERN_TLS\)\)/);
-  assert.match(read('../android/app/src/main/java/com/lifttrace/app/WearPairingPlugin.java'), /putString\("httpOk", call\.getString\("httpOk", ""\)\)/);
-  assert.match(read('../src/lib/wear-pairing.js'), /httpOk: mirroredConfirmation\(serverUrl\)/);
-  const xml = read('../android/wear/src/main/res/xml/network_security_config.xml');
-  assert.match(xml, /<base-config cleartextTrafficPermitted="true">/);
-  assert.match(read('../android/wear/src/main/AndroidManifest.xml'), /android:networkSecurityConfig="@xml\/network_security_config"/);
-});
-
-test('Android allows cleartext app-wide but keeps both trust anchors; the app enforces the rule', () => {
-  for (const f of ['../android/app/src/main/res/xml/network_security_config.xml', '../android/app/src/debug/res/xml/network_security_config.xml']) {
-    const xml = read(f);
-    assert.match(xml, /<base-config cleartextTrafficPermitted="true">/, f);
-    assert.match(xml, /<certificates src="system" \/>/, f);
-    assert.match(xml, /<certificates src="user" \/>/, f);
-    assert.doesNotMatch(xml, /domain-config/, f);
-  }
-});
-
-test('the APK download stays on HTTPS', () => {
-  const src = read('../src/lib/updates.js');
-  const check = src.indexOf("if (assetUrl?.protocol !== 'https:') throw new Error('Download failed');");
-  assert.ok(check > 0 && check < src.indexOf('Filesystem.downloadFile('));
 });
 
 test('every plain_http string the screens use is in en.json', () => {

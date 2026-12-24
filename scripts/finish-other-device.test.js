@@ -1,64 +1,24 @@
 /**
- * A workout finished on the watch gets what one finished on the phone gets.
+ * A workout finished on one device stays finished when another, still
+ * holding its copy from before, saves to it.
  *
- * - The server sends the "Workout Complete" push and the NutriTrace
- *   calories for a save that says it finished the workout on the watch
- *   (`finished_on: 'watch'`), once, when that save is what marks it done
- *   (server/lib/watch-finish.js). A finish on the phone gets neither from
- *   the server: the phone sends its own, so nothing is doubled.
- * - The calories are worked out the same way on both sides: the server's
- *   copy (server/lib/workout-calories.js) runs the app's cases here.
- * - The watch's save says which of the session's own fields it changed
- *   (X-Changed-Fields), and the phone's says it in the body
- *   (`changed_fields`), so neither puts back a detail from a copy older
- *   than the server's: a workout finished on the watch stays finished when
- *   the Android app, still holding its own copy from before, saves a set.
+ * Each save says which of the session's own fields it changed (in the
+ * body's `changed_fields`, or X-Changed-Fields for a queued one), so none
+ * puts back a detail from a copy older than the server's. The server says
+ * whether a save is the one that finished the workout, so Workout Complete
+ * is said, and the calories sent, once.
  *
- * Against the real server (server/index.js on a scratch database), with a
- * stand-in push service and a stand-in NutriTrace on this machine.
+ * Against the real server (server/index.js on a scratch database).
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
-import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire, register } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-
-const client = await import('../src/lib/workout.js');
-const serverCalories = await import('../server/lib/workout-calories.js');
-
-// ── One estimate on both sides ──────────────────────────────────────────
-
-const PROFILES = [
-  { weight_kg: 80, height_cm: 180, age: 34, sex: 'male' },
-  { weight_kg: 62, height_cm: 165, age: 41, sex: 'female' },
-  { weight_kg: 70, height_cm: 172, age: 28, sex: null },
-  { weight_kg: 0, height_cm: 172, age: 28, sex: 'male' },
-  { weight_kg: 70, height_cm: null, age: 28, sex: 'male' },
-  { weight_kg: 70, height_cm: 172, age: null, sex: 'male' },
-];
-const WORKOUTS = [
-  { duration_min: 47.3, exercises: [{ sets: [{ weight: 185, reps: 5, completed: true }, { weight: 95, reps: 10, completed: true, warmup: true }] }] },
-  { duration_min: 0, exercises: [{ sets: [{ weight: 185, reps: 5, completed: true }, { weight: 185, reps: 5, completed: false }] }] },
-  { duration_min: null, exercises: [{ sets: [{ weight: 185, reps: 5, completed: false }] }] },
-  { duration_min: 10, exercises: [{ load_type: 'paired', sets: [{ weight: 100, reps: 12, completed: true }] }, { load_type: 'unilateral', sets: [{ weight: 60, reps_l: 8, reps_r: 7, completed: true }] }] },
-  { duration_min: 5, exercises: [{ set_type: 'time', sets: [{ weight: 500, reps: 9, duration_sec: 60, completed: true }] }, { sets: [{ weight: 400, reps: 10, completed: true }] }] },
-  { duration_min: 30, exercises: [] },
-];
-
-test('the server works out a workout\'s calories exactly as the app does', () => {
-  for (const w of WORKOUTS) for (const p of PROFILES) {
-    assert.equal(serverCalories.estimateWorkoutCalories(w, p), client.estimateWorkoutCalories(w, p), JSON.stringify({ w, p }));
-  }
-  assert.equal(serverCalories.estimateWorkoutCalories(null, PROFILES[0]), client.estimateWorkoutCalories(null, PROFILES[0]));
-  for (const dob of ['1990-05-04', '2000-12-31', '1985-01-01', '', null, 'not a date']) {
-    assert.equal(serverCalories.ageFromDob(dob), client.ageFromDob(dob), String(dob));
-  }
-});
 
 // ── The real server ─────────────────────────────────────────────────────
 
@@ -76,8 +36,7 @@ const cleanEnv = () => {
 };
 
 const PW = 'Str0ng-Pass-77!x';
-let proc = null, base = null, dir = null, token = null, stand = null, standBase = null;
-const heard = []; // what the stand-in push service and NutriTrace were sent
+let proc = null, base = null, dir = null, token = null;
 
 async function call(method, path, body, headers = {}) {
   const r = await fetch(base + path, {
@@ -90,14 +49,13 @@ async function call(method, path, body, headers = {}) {
   assert.ok(r.status < 300, `${method} ${path} -> ${r.status} ${text.slice(0, 300)}`);
   return data;
 }
-const setting = (key, value) => call('PUT', '/api/settings', { key, value });
 
 async function boot() {
   const port = await freePort();
   base = `http://127.0.0.1:${port}`;
   proc = spawn(process.execPath, ['index.js'], {
     cwd: fileURLToPath(new URL('../server/', import.meta.url)),
-    env: { ...cleanEnv(), PORT: String(port), DB_PATH: join(dir, 'lt.db'), UPLOADS_PATH: join(dir, 'uploads'), BACKUPS_PATH: join(dir, 'backups'), JWT_SECRET: 'watch-finish-test-0123456789abcdef0123456789', INSECURE_COOKIES: '1', NODE_ENV: 'test', LOG_LEVEL: 'error', UPDATE_CHECK: 'off' },
+    env: { ...cleanEnv(), PORT: String(port), DB_PATH: join(dir, 'lt.db'), UPLOADS_PATH: join(dir, 'uploads'), BACKUPS_PATH: join(dir, 'backups'), JWT_SECRET: 'other-finish-test-0123456789abcdef0123456789', INSECURE_COOKIES: '1', NODE_ENV: 'test', LOG_LEVEL: 'error', UPDATE_CHECK: 'off' },
     stdio: 'ignore',
   });
   for (let i = 0; i < 150; i++) {
@@ -109,37 +67,16 @@ async function boot() {
 
 test.before(async () => {
   if (!ready) return;
-  stand = http.createServer((req, res) => {
-    let raw = '';
-    req.on('data', (c) => { raw += c; });
-    req.on('end', () => {
-      heard.push({ path: req.url, title: req.headers.title || null, body: raw });
-      res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify({ ok: true }));
-    });
-  });
-  await new Promise((r) => stand.listen(0, '127.0.0.1', r));
-  standBase = `http://127.0.0.1:${stand.address().port}`;
-  dir = mkdtempSync(join(tmpdir(), 'lt-watch-finish-'));
+  dir = mkdtempSync(join(tmpdir(), 'lt-other-finish-'));
   await boot();
   await call('POST', '/api/auth/register', { username: 'alex', password: PW, full_name: 'Alex Rivera', birthday: '1990-05-04', gender: 'male' });
   token = (await call('POST', '/api/auth/login', { username: 'alex', password: PW })).token;
-  await setting('notifPushService', 'ntfy');
-  await setting('ntfyUrl', standBase);
-  await setting('ntfyTopic', 'lifts');
-  await setting('ntInstanceUrl', standBase);
-  await setting('ntInstanceToken', 'nt-token');
-  await setting('ntFederationEnabled', true);
-  await setting('caloriesBurnedEnabled', true);
-  await setting('currentWeightKg', 80);
-  await setting('heightCm', 180);
 });
 test.after(async () => {
   // A server that already exited (it failed to start) never says so again:
   // waiting for it hung here, and the folder stayed behind.
   try {
     if (proc && proc.exitCode == null && proc.signalCode == null) await new Promise((r) => { proc.once('exit', r); proc.kill(); });
-    if (stand) await new Promise((r) => stand.close(r));
   } finally {
     if (dir) rmSync(dir, { recursive: true, force: true });
   }
@@ -157,83 +94,35 @@ const exercises = (date, doneUpTo) => [
 async function startDay(date) {
   return (await call('PUT', `/api/workout/${date}`, { name: 'Push', notes: '', exercises: exercises(date, 1) })).workout;
 }
-/** The watch's save: the day it read, its changes on top, and what it changed. */
-async function watchSave(date, change, fields) {
+/** Another device's save: the day it read, its changes on top, and what it changed. */
+async function otherSave(date, change, fields) {
   const { workout } = await call('GET', `/api/workout/${date}`);
   const body = { ...workout, ...change.details };
   if (change.done) body.exercises = exercises(date, change.done);
   body.changed_uuids = { exercises: [], sets: change.sets || {} };
-  if (change.finished) body.finished_on = 'watch';
-  return (await call('PUT', `/api/workout/${date}`, body, { 'X-Changed-Fields': fields.join(',') })).workout;
-}
-async function heardFor(ms = 1500) {
-  const before = heard.length;
-  await sleep(ms);
-  return heard.slice(before);
+  return await call('PUT', `/api/workout/${date}`, body, { 'X-Changed-Fields': fields.join(',') });
 }
 
-test('finished on the watch: one push and one NutriTrace entry, from the server', { skip: !ready }, async () => {
+test('the server says which save finished the workout', { skip: !ready }, async () => {
   const date = '2026-10-21';
   await startDay(date);
-  const saved = await watchSave(date, {
-    done: 3, sets: { [`e1-${date}`]: [`s2-${date}`], [`e2-${date}`]: [`s3-${date}`] },
-    details: { completed: 1, duration_min: 47.3 }, finished: true,
-  }, ['completed', 'duration_min']);
-  assert.equal(saved.completed, 1);
-  assert.equal(saved.duration_min, 47.3);
-  const got = await heardFor();
-  const push = got.filter((h) => h.path === '/lifts');
-  const nt = got.filter((h) => h.path === '/api/v1/workouts');
-  assert.equal(push.length, 1, JSON.stringify(got));
-  assert.match(push[0].body, /"Push" is done/);
-  assert.equal(nt.length, 1, JSON.stringify(got));
-  const sent = JSON.parse(nt[0].body);
-  // What the phone would have sent for the same workout and profile.
-  const kcal = client.estimateWorkoutCalories(
-    { exercises: saved.exercises, duration_min: 47.3 },
-    { weight_kg: 80, height_cm: 180, age: client.ageFromDob('1990-05-04'), sex: 'male' },
-  );
-  assert.deepEqual(sent, { date, name: 'Push', duration_min: 47.3, calories_burned: kcal, external_id: `lt:workout:${date}`, start_time: null });
+  const finish = () => otherSave(date, { done: 3, details: { completed: 1, duration_min: 47.3 } }, ['completed', 'duration_min']);
+  const first = await finish();
+  assert.equal(first.workout.completed, 1);
+  assert.equal(first.workout.duration_min, 47.3);
+  assert.equal(first.finished, true);
+  assert.equal((await finish()).finished, false, 'sent again (its answer lost), it was done already');
 });
 
-test('sent again (its answer lost), the same finish says nothing twice', { skip: !ready }, async () => {
-  const date = '2026-10-21';
-  await watchSave(date, { done: 3, details: { completed: 1, duration_min: 47.3 }, finished: true }, ['completed', 'duration_min']);
-  assert.deepEqual(await heardFor(), []);
-});
-
-test('finished on the phone: the server sends neither, the phone does', { skip: !ready }, async () => {
-  const date = '2026-10-22';
-  await startDay(date);
-  const { workout } = await call('GET', `/api/workout/${date}`);
-  const saved = (await call('PUT', `/api/workout/${date}`, { ...workout, exercises: exercises(date, 3), completed: 1, duration_min: 40 })).workout;
-  assert.equal(saved.completed, 1);
-  assert.deepEqual(await heardFor(), []);
-});
-
-test('the account\'s settings decide, as on the phone', { skip: !ready }, async () => {
-  await setting('notifWorkoutComplete', false);
-  await setting('caloriesBurnedEnabled', false);
-  try {
-    const date = '2026-10-23';
-    await startDay(date);
-    await watchSave(date, { done: 3, details: { completed: 1 }, finished: true }, ['completed']);
-    assert.deepEqual(await heardFor(), []);
-  } finally {
-    await setting('notifWorkoutComplete', true);
-    await setting('caloriesBurnedEnabled', true);
-  }
-});
-
-test('a set saved on the watch leaves the session\'s details as the phone left them', { skip: !ready }, async () => {
+test('a set saved on one device leaves the session\'s details as another left them', { skip: !ready }, async () => {
   const date = '2026-10-24';
   await startDay(date);
-  // The watch read the day, then the phone renamed it.
+  // One device read the day, then another renamed it.
   const { workout: read } = await call('GET', `/api/workout/${date}`);
   await call('PUT', `/api/workout/${date}`, { ...read, name: 'Push Day', changed_fields: ['name'] });
   const body = { ...read, exercises: exercises(date, 2), changed_uuids: { exercises: [], sets: { [`e1-${date}`]: [`s2-${date}`] } } };
   const saved = (await call('PUT', `/api/workout/${date}`, body, { 'X-Changed-Fields': '' })).workout;
-  assert.equal(saved.name, 'Push Day', 'the name the watch read is not put back');
+  assert.equal(saved.name, 'Push Day', 'the name it read is not put back');
   assert.equal(saved.exercises[0].sets[1].completed, true, 'the set is saved');
 });
 
@@ -248,7 +137,7 @@ register('data:text/javascript,' + encodeURIComponent(`
     return next(specifier, context);
   }`), import.meta.url);
 
-// The Android app reads the day from its own copy first, which can be a
+// The phone app reads the day from its own copy first, which can be a
 // moment behind the server; `copy` stands in for it.
 let copy = null;
 const sent = [];
@@ -262,7 +151,7 @@ globalThis.__ltApi = {
 };
 globalThis.window = new EventTarget();
 
-test('a set saved on the phone from a copy older than the watch\'s finish keeps it finished', { skip: !ready }, async () => {
+test('a set saved on the phone from a copy older than another device\'s finish keeps it finished', { skip: !ready }, async () => {
   const { get } = await import('svelte/store');
   const store = await import('../src/stores/workout.js');
   const date = '2026-10-25';
@@ -271,10 +160,9 @@ test('a set saved on the phone from a copy older than the watch\'s finish keeps 
   await store.loadWorkout(date);
   const shown = get(store.todayLog);
   assert.equal(shown.completed, 0);
-  // The watch finishes it; the phone's copy is still from before.
+  // Another device finishes it; the phone's copy is still from before.
   copy = structuredClone(shown);
-  await watchSave(date, { done: 3, details: { completed: 1, duration_min: 47.3 }, finished: true }, ['completed', 'duration_min']);
-  await heardFor(300);
+  await otherSave(date, { done: 3, details: { completed: 1, duration_min: 47.3 } }, ['completed', 'duration_min']);
   // A set changed on the phone, against the screen it has.
   const next = structuredClone(shown);
   next.exercises[0].sets[1].reps = 6;

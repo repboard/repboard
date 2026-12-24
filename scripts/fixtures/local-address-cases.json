@@ -1,5 +1,5 @@
 {
-  "comment": "Server addresses and what plain HTTP to them is (#194). src/lib/local-address.js must give `expect` and read `host`; LocalAddress.kt must give `kotlin` when set (a host that is not ASCII once percent-decoded, refused on purpose because Java IDN and the WebView can read it as different hosts) and otherwise `expect` and the same `host`. https: always fine; local: http:// on your own network; public: http:// refused; invalid: not an http(s) URL.",
+  "comment": "Server addresses and what plain HTTP to them is (#194). src/lib/local-address.js must give `expect` and read `host`. https: always fine; local: http:// on your own network; public: http:// refused; invalid: not an http(s) URL.",
   "cases": [
     {
       "url": "https://example.com",
@@ -755,57 +755,49 @@
       "url": "http://１９２．１６８．１．１",
       "expect": "local",
       "note": "Unicode forms the URL parser maps to ASCII",
-      "host": "192.168.1.1",
-      "kotlin": "invalid"
+      "host": "192.168.1.1"
     },
     {
       "url": "http://nas。local",
       "expect": "local",
       "note": "Unicode forms the URL parser maps to ASCII",
-      "host": "nas.local",
-      "kotlin": "invalid"
+      "host": "nas.local"
     },
     {
       "url": "http://nаs.local",
       "expect": "local",
       "note": "Unicode forms the URL parser maps to ASCII",
-      "host": "xn--ns-7kc.local",
-      "kotlin": "invalid"
+      "host": "xn--ns-7kc.local"
     },
     {
       "url": "http://straße.local",
       "expect": "local",
       "note": "international local names",
-      "host": "xn--strae-oqa.local",
-      "kotlin": "invalid"
+      "host": "xn--strae-oqa.local"
     },
     {
       "url": "http://stra%C3%9Fe.local",
       "expect": "local",
       "note": "international local names",
-      "host": "xn--strae-oqa.local",
-      "kotlin": "invalid"
+      "host": "xn--strae-oqa.local"
     },
     {
       "url": "http://ς.local",
       "expect": "local",
       "note": "international local names",
-      "host": "xn--3xa.local",
-      "kotlin": "invalid"
+      "host": "xn--3xa.local"
     },
     {
       "url": "http://ｅｘａｍｐｌｅ.com",
       "expect": "public",
       "note": "Unicode public names",
-      "host": "example.com",
-      "kotlin": "invalid"
+      "host": "example.com"
     },
     {
       "url": "http://еxample.com",
       "expect": "public",
       "note": "Unicode public names",
-      "host": "xn--xample-2of.com",
-      "kotlin": "invalid"
+      "host": "xn--xample-2of.com"
     },
     {
       "url": "http://192.168.1.1.",

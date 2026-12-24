@@ -454,9 +454,9 @@
     "saved":                 "Profile saved",
     "password_changed":      "Password changed",
     "sign_out_everywhere": "Sign Out Everywhere",
-    "sign_out_everywhere_hint": "Every other browser, phone and watch signs out. This one stays signed in.",
+    "sign_out_everywhere_hint": "Every other browser and phone signs out. This one stays signed in.",
     "sign_out_everywhere_title": "Sign Out Everywhere?",
-    "sign_out_everywhere_message": "Every other browser, phone and watch signed in to your account is signed out and has to sign in again. A watch signs in again with your phone. This device stays signed in. API tokens keep working: revoke those under API Tokens.",
+    "sign_out_everywhere_message": "Every other browser and phone signed in to your account is signed out and has to sign in again. This device stays signed in. API tokens keep working: revoke those under API Tokens.",
     "signed_out_everywhere": "Signed out everywhere else",
     "linked_accounts":       "Linked accounts",
     "no_linked_accounts":    "No linked accounts yet.",
@@ -722,26 +722,15 @@
     "split_sides":    "Split L/R Times",
     "merge_sides":    "Merge L/R Times"
   },
-  "watch": {
-    "keep_awake_text": "Your watch is logging through this phone"
-  },
   "rest_bar": {
     "label":          "REST",
     "paused_label":   "PAUSED",
-    "title":          "Rest",
     "next":           "Next: {name}",
     "add":            "+{s}s",
     "add_title":      "Add {s} seconds",
     "skip":           "Skip Rest",
     "pause":          "Pause",
-    "resume":         "Resume",
-    "paused":         "Paused",
-    "paused_left":    "Rest paused, {time} left",
-    "set_of":         "Set {n} of {count} · {name}",
-    "round_of":       "Round {n} of {count} · {name}",
-    "warmup":         "Warm-Up · {name}",
-    "reps":           "{n} reps",
-    "last_time":      "Last time {set}"
+    "resume":         "Resume"
   },
   "trace_ai": {
     "unreachable": "Couldn't get an answer from {host}. Check the Base URL in Settings → AI Assistant. If it's right, that server has to allow requests from {origin} on every answer, errors included (with nginx, add_header … always), or Trace can be set up on the RepBoard server instead.",
@@ -2049,8 +2038,6 @@
       "tone_style":        "Tone Style",
       "tone_style_desc":   "Tap a row to select, tap ▶ to preview",
       "preview":           "Preview",
-      "dnd":               "Play Through Do Not Disturb",
-      "dnd_desc":          "Plays the rest alert like an alarm, at your alarm volume, so you still hear it with Do Not Disturb on",
       "tones": {
         "classic":         "Classic",
         "classic_desc":    "880 Hz beeps, higher chirp at 0",
@@ -2197,29 +2184,14 @@
     "last_checked_never":    "Never",
     "check_now":             "Check Now",
     "checking":              "Checking…",
-    "check_failed":          "Update check failed. Try again in a moment.",
     "up_to_date":            "You're on the Latest Version",
     "available_headline":    "{version} Is Available",
     "released":              "Released {when}",
     "release_notes_heading": "What's New",
-    "no_release_notes":      "No release notes were published for this build.",
     "view_on_github":        "View on GitHub",
-    "download_install":      "Download & Install",
-    "install_downloaded":    "Install",
-    "downloading":           "Downloading… {percent}%",
-    "install_starting":      "Opening installer…",
-    "install_failed":        "Install failed. Try again.",
     "skip_this_version":     "Skip This Version",
-    "no_apk_asset":          "This release has no APK asset attached.",
     "banner_cta":            "Tap to view what's new and install.",
     "banner_view":           "View",
-    "storage": {
-      "heading":     "Cached Update APKs",
-      "empty":       "No cached APKs. Cleanup passes ran successfully.",
-      "clear_now":   "Clear Now",
-      "clearing":    "Clearing…",
-      "cleared":     "Cache cleared."
-    },
     "server": {
       "heading":          "Server",
       "headline":         "Server update {latest} available",

@@ -20,7 +20,7 @@ test('the Diary reads nothing again after a quiet sync', () => {
   assert.match(read('../src/routes/Diary.svelte'), /if \(e\?\.detail\?\.changed === false\) return;/);
 });
 
-test('Statistics refreshes now and then after quiet syncs, for cardio from the web or the watch', () => {
+test('Statistics refreshes now and then after quiet syncs, for cardio from another device', () => {
   assert.match(read('../src/routes/Statistics.svelte'), /Date\.now\(\) - _quietAt < 5 \* 60 \* 1000/);
 });
 

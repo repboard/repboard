@@ -5,7 +5,7 @@
  * - The device that changed the password, turned two-step sign-in on or
  *   off, or chose Sign Out Everywhere takes the new session from the
  *   answer (lib/fresh-session.js):
- *   the Android app's token and biometric copy, a paired watch's, the
+ *   the Android app's token and biometric copy, the
  *   browser's CSRF token.
  * - Every other device, told session_ended, lands on the sign-in page with
  *   a plain message, from any of the ways it can hear it: /me at start, an
@@ -79,26 +79,6 @@ test('signed out that way, nothing waiting to go up is dropped', () => {
   assert.match(offline, /if \(user\) localStorage\.setItem\(_USER_KEY, user\);\s*else user = localStorage\.getItem\(_USER_KEY\);/);
   // The phone keeps unsent changes per account and sends them at its next sign-in.
   assert.match(end, /markSignedOut\(true\)/, 'no sync until someone signs in: the queue waits for this account');
-});
-
-test('a paired watch follows the phone: the new token goes to it, and a refused one keeps what it logged', () => {
-  const fresh = read('../src/lib/fresh-session.js');
-  assert.match(fresh, /import\('\.\/wear-pairing\.js'\)\.then\(\(\{ pairWatch \}\) => pairWatch\(\)\)/);
-  // The phone hands its token over again at every sign-in and every return to the app.
-  const auth = read('../src/stores/auth.js');
-  assert.match(auth, /if \(user && isNative\) import\('\.\.\/lib\/wear-pairing\.js'\)\.then\(\(\{ pairWatch \}\) => pairWatch\(\)\)/);
-  // The watch, refused, forgets only the token: its outbox stays and goes up with the next one.
-  const pairing = read('../android/wear/src/main/java/com/lifttrace/app/wear/Pairing.kt');
-  const forget = pairing.slice(pairing.indexOf('fun forget(ctx: Context)'), pairing.indexOf('fun clear(ctx: Context)'));
-  assert.match(forget, /remove\(KEY_TOKEN\)/);
-  assert.doesNotMatch(forget, /KEY_OUTBOX/);
-  // A pairing for another account (another user id in its token) clears what
-  // the previous one left, so it never goes up under the new account.
-  const save = pairing.slice(pairing.indexOf('fun save(ctx: Context'), pairing.indexOf('fun phoneRelease'));
-  assert.match(save, /val before = accountOf\(p\.getString\(KEY_TOKEN, null\) \?: p\.getString\(KEY_REFUSED, null\)\)\s*val now = accountOf\(token\)[\s\S]*?if \(switched \|\| \(before != null && now != null && before != now\)\) \{[\s\S]*?clear\(ctx\)/);
-  // So does a phone switched between a server and Local mode (#156).
-  assert.match(save, /val unmarked = viaPhone && wasUrl == PHONE && !p\.getBoolean\(KEY_VIA_PHONE, false\)\s*val switched = wasUrl != null && \(\(wasUrl == PHONE\) != viaPhone \|\| unmarked\)\s*if \(switched \|\| \(before != null && now != null && before != now\)\) \{[\s\S]*?clear\(ctx\)/);
-  assert.match(save, /\.putBoolean\(KEY_VIA_PHONE, viaPhone\)/);
 });
 
 test('the Android app links a provider in the phone\'s browser and comes back through its own link', () => {

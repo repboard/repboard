@@ -51,8 +51,8 @@ export function checkApiCardioInput(input = {}) {
   if (distance_unit != null && distance_unit !== 'km' && distance_unit !== 'mi') {
     throw new Error('distance_unit must be "km" or "mi"');
   }
-  // Rounded down to whole beats when stored, as the app does (a watch's
-  // average is often 142.3).
+  // Rounded down to whole beats when stored, as the app does (an
+  // imported average is often 142.3).
   if (avg_hr != null && (typeof avg_hr !== 'number' || !Number.isFinite(avg_hr) || avg_hr < 1 || avg_hr > MAX_AVG_HR)) {
     throw new Error(`avg_hr must be a number from 1 to ${MAX_AVG_HR}`);
   }

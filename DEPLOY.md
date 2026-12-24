@@ -103,23 +103,9 @@ one exact build, pin it by digest
 
 ---
 
-## Testing pre-release builds
+## Testing the latest build
 
-Two mechanisms cover pre-release testing between stable releases.
-
-### `dev-latest` (rolling, primary)
-
-Every dev-worthy build refreshes the [`dev-latest`](https://github.com/traceapps/lifttrace/releases/tag/dev-latest) GitHub pre-release. The APK is signed with the same keystore as stable releases, so it upgrades in place. Same guarantees as the Docker `:dev` tag, which auto-publishes on every push to `dev`. This is the default channel for testers who want "always the newest thing."
-
-### Milestone `v<version>-devNN` (occasional, pinnable)
-
-When a specific feature or fix is worth its own tester milestone (a new AI coach tool, a Radio backend, a big program-engine change), a numbered pre-release gets cut: `v1.0.4-dev01`, `v1.1.0-dev01`, etc. These get their own permanent GH release, their own tester-facing notes, but no Docker tag of their own: the server side of a milestone is the `:dev` image. `dev-latest` is refreshed to point at the same commit.
-
-Iteration numbers are zero-padded two digits for 1 through 9 (`dev01`, `dev02`, …, `dev09`) and natural two digits from 10 onward (`dev10`, `dev11`, …). No dot between `dev` and the number. That keeps the identifier inside SemVer 2.0.0 §9 and gives correct lex ordering everywhere (GitHub Tags, `gh release list`).
-
-Use numbered dev builds when reporting bugs ("I saw this on `v1.1.0-dev02`") or if you want to install a specific milestone and stay on it. Everyone else, `dev-latest` covers you.
-
-Both channels use the shared TraceApps keystore, so upgrading between them (or from either back to stable) works in place.
+`ghcr.io/repboard/repboard:edge` is built from every change merged to `main`.
 
 ---
 
@@ -250,11 +236,11 @@ Every reset is logged, and the person is emailed when the server sends email. Si
 
 ## Sessions
 
-A sign-in lasts until it expires (Settings > Users > Session Duration, up to a year) or until the account signs its sessions out. Changing the password (in Profile, with an emailed reset link, or by an admin), turning two-step sign-in on or off, any reset of it, and **Sign Out Everywhere** in Settings > Profile sign out every browser, phone and watch signed in to the account. The device that made the change stays signed in. The others go to the sign-in page, which says they were signed out, and anything they saved offline waits there and goes up at the next sign-in. A paired watch signs in again with the phone: it keeps what it logged, and takes the phone's new sign-in the next time the phone is opened. Sessions from before this keep working until one of those happens.
+A sign-in lasts until it expires (Settings > Users > Session Duration, up to a year) or until the account signs its sessions out. Changing the password (in Profile, with an emailed reset link, or by an admin), turning two-step sign-in on or off, any reset of it, and **Sign Out Everywhere** in Settings > Profile sign out every browser and phone signed in to the account. The device that made the change stays signed in. The others go to the sign-in page, which says they were signed out, and anything they saved offline waits there and goes up at the next sign-in. Sessions from before this keep working until one of those happens.
 
 API tokens and MCP tokens are separate credentials: none of this signs them out, and each has its own Revoke in Settings > API Tokens. Creating a token asks for the password (and the two-step code when that's on); an account that signs in with single sign-on only must have signed in within the last 15 minutes. A token can expire after 30 days, 90 days or a year, or never; tokens made before this keep working.
 
-The Android app finishes single sign-on with a one-time code that only it can swap for its sign-in. Android builds from before that code get their sign-in in the deep link itself (`lifttrace://oidc-callback`), which another app on the phone could catch. They still sign in, and the server log says so each time; set `OIDC_APP_LINK_TOKEN=off` to refuse them (they're told to update LiftTrace). Off will become the default after the next main release.
+The phone app finishes single sign-on with a one-time code that only it can swap for its sign-in. Android builds from before that code get their sign-in in the deep link itself (`lifttrace://oidc-callback`), which another app on the phone could catch. They still sign in, and the server log says so each time; set `OIDC_APP_LINK_TOKEN=off` to refuse them (they're told to update LiftTrace). Off will become the default after the next main release.
 
 ---
 
@@ -278,9 +264,7 @@ If you use Cloudflare Tunnel for external access, no special LiftTrace configura
 
 ## Behind a Sign-In Proxy
 
-Behind a sign-in proxy (an Authentik or Authelia outpost, VoidAuth, Cloudflare Access), let `/api/*` through to LiftTrace without it. The Android and Wear apps can't sign in to the proxy; LiftTrace signs people in itself, with SSO when OIDC is set up (its callback is under `/api/auth/oidc/`). If the proxy answers the app instead, the app says that something other than LiftTrace answered with a web page. Examples: [The Android app behind a sign-in proxy](https://traceapps.github.io/docs/getting-started/reverse-proxy/#android-behind-a-login).
-
-Any reverse proxy must also pass LiftTrace's `Access-Control-Allow-Origin` header (Cosmos Cloud removes it by default): the Android app's pages run at `https://app.lifttrace.local` and can't read the server without it. The app says so when you enter the server's address. See [The Android app and CORS](https://traceapps.github.io/docs/getting-started/reverse-proxy/#android-cors).
+Behind a sign-in proxy (an Authentik or Authelia outpost, VoidAuth, Cloudflare Access), let `/api/*` through to LiftTrace without it. Apps, scripts and MCP clients can't sign in to the proxy; LiftTrace signs people in itself, with SSO when OIDC is set up (its callback is under `/api/auth/oidc/`).
 
 ## Reverse Proxy with Subpath
 
@@ -333,59 +317,6 @@ When you configure an OIDC provider, register the callback URL with the IdP **in
 ### Service worker and PWA install
 
 The PWA service worker registers correctly under the subpath. Installing the PWA from a subpath uses the prefixed URL as `start_url`. Both work, but the in-app browser experience is the primary supported case for subpath deployments.
-
-### Native Android app
-
-If you connect the Android app to a server running at a subpath, enter the full URL including the prefix when prompted by the setup wizard (e.g. `https://example.com/lifttrace`). All subsequent API calls preserve the path.
-
----
-
-## Connecting from Android
-
-The Android app connects to your LiftTrace server over HTTPS, or over plain HTTP to a server on your own network. Local mode (no server) needs neither.
-
-### Plain HTTP on your own network
-
-Enter the `http://` address, such as `http://192.168.1.20:3002`. The app first asks **Connect Without Encryption?**: the connection isn't encrypted, and anyone on the same network can read and change what's sent, including your password. Use it only on your home network or over a VPN. Choose **Connect Anyway** and the app remembers the answer for that server. Settings > Server Connection then shows **Not Encrypted** under the address.
-
-Plain HTTP works only with a server at one of these addresses:
-
-- a private IPv4 address: `10.x.x.x`, `172.16.x.x` to `172.31.x.x`, `192.168.x.x`;
-- a Tailscale address (`100.64.x.x` to `100.127.x.x`), loopback `127.x.x.x` or link-local `169.254.x.x`;
-- an IPv6 unique local (`fc00::/7`), link-local (`fe80::/10`) or `::1` address;
-- a one-word name, such as `http://lifttrace:3002`;
-- a name ending in `.local`, `.home.arpa`, `.internal` or `.lan`.
-
-Any other `http://` address (a public domain or IP) is refused before the app sends anything, and the app points to the HTTPS options. Over a VPN such as Tailscale or WireGuard, the tunnel already encrypts the traffic.
-
-`INSECURE_COOKIES` makes no difference to the app: it signs in with a token, not the cookie. Set it only if browsers also open LiftTrace over plain HTTP.
-
-The Wear OS app uses plain HTTP only to the server the phone confirmed, and gets that with the server address the next time the phone app opens. Everything else the app and the watch reach directly (update checks, push services, AI providers, internet radio stations, pictures from elsewhere) is still HTTPS-only, as before.
-
-Coming from a build that allowed plain HTTP without asking (a debug build you built yourself)? On first start the app asks the same question before it contacts the server. Until you choose Connect Anyway it works with what's on the phone, nothing syncs, and it asks again on the next start. A saved `http://` server that isn't on your own network is refused the same way; to switch it to an HTTPS address, use Disconnect & Use Locally in Settings > Server Connection and connect again.
-
-### HTTPS
-
-HTTPS works with no prompt. Three ways to get it:
-
-#### Real domain + Let's Encrypt (recommended)
-
-Point a real domain at your server (`lifttrace.yourdomain.com`) and terminate TLS with a publicly-trusted cert via Caddy, Traefik, nginx + certbot, etc. The DNS-01 challenge works even when your server is on an internal IP, with no port forwarding needed. Enter `https://lifttrace.yourdomain.com` in the app and you're done.
-
-#### Cloudflare Tunnel / Tailscale Funnel / Tailscale mesh
-
-These hand out publicly-trusted certs automatically, with no domain or cert management on your end. Enter the tunnel URL (`https://lifttrace.yourtunnel.example.com`) in the app. See the Cloudflare Tunnel section above for the free-tier upload caveat.
-
-#### Self-signed cert + install your CA on Android
-
-If you generate your own root CA and use it to sign certs for `lifttrace.home.arpa` (or whatever internal domain you use), install your CA on the device once and the app accepts any cert your CA signed.
-
-1. Export your CA's certificate as a `.crt` or `.pem` file
-2. On your phone: Settings > Security & Privacy > More security settings > Encryption & credentials > Install a certificate > CA certificate
-3. Browse to the file and install. Android warns that anyone with this CA can monitor your traffic; that's expected, you're explicitly trusting your own CA
-4. Open LiftTrace and connect to `https://lifttrace.home.arpa`
-
-This survives app updates. You only need to repeat it if you regenerate the CA or factory-reset the device.
 
 ---
 

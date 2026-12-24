@@ -14,10 +14,7 @@
  *   - CapacitorHttp (lib/native-http.js);
  *   - images, audio, video and frames, through a Content-Security-Policy
  *     (mediaPolicy below);
- *   - native downloads and players, given only an address that passed
- *     requestAllowed();
- *   - the watch, by its own Kotlin copy of the rule and the confirmation
- *     mirroredConfirmation() hands it with the server address.
+ *   - native downloads, given only an address that passed requestAllowed().
  * Anything else over http:// is refused, as Android refused it before.
  */
 import { get } from 'svelte/store';
@@ -115,38 +112,6 @@ export function logBlocked(url) {
   if (_logged.has(origin)) return;
   _logged.add(origin);
   console.warn(`[http] plain HTTP to ${origin} refused (not a confirmed server on your own network)`);
-}
-
-/**
- * The confirmed server as the URL parser writes it: origin plus path, no
- * trailing slash. The watch rebuilds the same text from what it parsed
- * (LocalAddress.kt) and sends only when the two match, so it can never reach
- * a host the two parsers read differently.
- */
-export function canonicalServerBase(url) {
-  try {
-    const u = new URL(String(url));
-    return u.origin + u.pathname.replace(/\/+$/, '');
-  } catch { return ''; }
-}
-
-/**
- * What the watch gets with the server address (lib/wear-pairing.js): the
- * confirmed local http:// server as canonicalServerBase() writes it,
- * otherwise ''. The watch sends over HTTP only when the address it rebuilds
- * from the server URL is exactly this.
- */
-export function mirroredConfirmation(serverUrl) {
-  return serverUrl && plainHttpConfirmed(serverUrl) ? canonicalServerBase(serverUrl) : '';
-}
-
-/**
- * The confirmed server's origin when the saved server is a confirmed local
- * http:// one, otherwise ''. Native code that fetches by itself (players,
- * downloads) may use plain HTTP to this origin and no other.
- */
-export function confirmedServerOrigin(serverUrl) {
-  return serverUrl && plainHttpConfirmed(serverUrl) ? addressOrigin(serverUrl) : '';
 }
 
 /**
