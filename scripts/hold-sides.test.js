@@ -1,20 +1,15 @@
 /**
  * A hold timed per side (issue #143): an Alternating exercise tracked by
- * Time (side plank, single-arm carry, single-leg balance) times the left
- * side, counts a switch down, times the right side, and keeps each.
+ * Time (side plank, single-arm carry, single-leg balance) keeps a time for
+ * each side.
  *
- * On dev a timed set had one time and the hold timer one clock, so the
- * second side had to be timed by hand. Now:
  * - a set keeps `duration_l_sec` and `duration_r_sec`, and `duration_sec`
  *   is the shorter side, so records (the longest hold tracks the weaker
  *   side), charts, an older app and an older server read it
  *   unchanged;
  * - a set changed to one time by something that knows only duration_sec
  *   reads as that time, and the sides stay on it untouched;
- * - the hold timer runs lead-in, left, a switch countdown, right; stopping
- *   in each phase writes what was held and ticks only a full set;
- * - the REST API, MCP, Trace, the CSV export and the rest notification
- *   carry the sides.
+ * - the REST API, MCP, Trace, and the CSV export carry the sides.
  *
  * The first half runs the pure modules; the second the real server on a
  * scratch database.
@@ -31,7 +26,6 @@ import test from 'node:test';
 
 const client = await import('../src/lib/workout.js');
 const server = await import('../server/lib/volume.js');
-const phase = await import('../src/lib/holdPhase.js');
 const prSets = await import('../src/lib/pr-sets.js');
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -81,74 +75,6 @@ test('records and PR badges read the weaker side, through duration_sec, as for a
   assert.deepEqual(prSets.prKinds(bests, ex, { ...ex.sets[0], duration_sec: 46, duration_r_sec: 46 }), ['duration']);
 });
 
-// ── The hold timer's phases ──────────────────────────────────────────────
-
-test('a hold per side: lead-in, left, switch countdown, right, and both sides are written', () => {
-  const t0 = 1_000_000;
-  let s = phase.newHold({ date: '2026-11-07', sides: true, targetL: 45, targetR: 40, targetSec: 40 }, t0);
-  assert.deepEqual([s.side, s.targetSec, s.goAt], ['L', 45, t0 + phase.LEAD_IN_MS]);
-  assert.deepEqual(phase.holdPhase(s, t0 + 500), { side: 'L', leadIn: 3, elapsed: 0, switching: false, leftSec: null });
-  assert.equal(phase.switchSide(s, t0 + 500), null, 'no switching out of the lead-in');
-
-  // Left side held 50 s.
-  const leftEnd = s.goAt + 50_000;
-  assert.equal(phase.holdPhase(s, leftEnd).elapsed, 50);
-  s = phase.switchSide(s, leftEnd);
-  assert.deepEqual([s.side, s.leftSec, s.targetSec, s.goAt], ['R', 50, 40, leftEnd + phase.LEAD_IN_MS]);
-  assert.deepEqual(phase.holdPhase(s, leftEnd + 100), { side: 'R', leadIn: 3, elapsed: 0, switching: true, leftSec: 50 });
-  assert.equal(phase.switchSide(s, leftEnd + 5000), null, 'only one switch');
-
-  // A reload mid-switch reads the same phase from what was saved.
-  const reloaded = JSON.parse(JSON.stringify(s));
-  assert.deepEqual(phase.holdPhase(reloaded, leftEnd + 1200), phase.holdPhase(s, leftEnd + 1200));
-  assert.equal(phase.holdPhase(reloaded, leftEnd + 1200).leadIn, 2);
-
-  // Right side held 42 s, then Stop.
-  const rightEnd = s.goAt + 42_000;
-  const r = phase.stopResult(s, rightEnd);
-  assert.deepEqual([r.sideSec, r.elapsedSec, r.held, r.done], [{ l: 50, r: 42 }, 42, true, true]);
-  const set = phase.applyHold({ uuid: 'q1', duration_sec: 40, weight: 0, completed: false }, r);
-  assert.deepEqual([set.duration_l_sec, set.duration_r_sec, set.duration_sec, set.completed], [50, 42, 42, true]);
-  assert.deepEqual(client.holdSides(set), { l: 50, r: 42 });
-});
-
-test('stopping in each phase writes what was held, and ticks only a full set', () => {
-  const t0 = 2_000_000;
-  const start = phase.newHold({ sides: true, targetSec: 30 }, t0);
-  // In the lead-in: nothing held, nothing written.
-  assert.equal(phase.stopResult(start, t0 + 1000).held, false);
-  // During the left side: the left side alone, the set stays open.
-  const left = phase.stopResult(start, start.goAt + 20_000);
-  assert.deepEqual([left.sideSec, left.done, left.elapsedSec], [{ l: 20, r: null }, false, 20]);
-  const openSet = phase.applyHold({ duration_sec: 30, completed: false }, left);
-  assert.deepEqual([openSet.duration_l_sec, openSet.duration_r_sec, openSet.duration_sec, openSet.completed], [20, null, 20, false]);
-  // In the switch countdown: the left side, set open.
-  const sw = phase.switchSide(start, start.goAt + 25_000);
-  const inSwitch = phase.stopResult(sw, sw.goAt - 1000);
-  assert.deepEqual([inSwitch.sideSec, inSwitch.done], [{ l: 25, r: null }, false]);
-  // A left-only stop keeps a right side the set already had.
-  const kept = phase.applyHold({ duration_sec: 33, duration_l_sec: 35, duration_r_sec: 33, completed: false }, inSwitch);
-  assert.deepEqual([kept.duration_l_sec, kept.duration_r_sec, kept.duration_sec], [25, 33, 25]);
-  // Skipping the switch countdown starts the right side at once.
-  const skipped = phase.skipCountdown(sw, sw.goAt - 2000);
-  assert.equal(phase.holdPhase(skipped, sw.goAt - 2000).switching, false);
-  assert.equal(phase.skipCountdown(skipped, sw.goAt), null, 'nothing to skip once counting');
-});
-
-test('a single hold is unchanged: one clock, written to duration_sec and ticked', () => {
-  const t0 = 3_000_000;
-  const s = phase.newHold({ targetSec: 60 }, t0);
-  assert.equal(phase.switchSide(s, s.goAt + 5000), null);
-  assert.equal(phase.holdPhase(s, s.goAt + 5000).side, null);
-  const r = phase.stopResult(s, s.goAt + 65_000);
-  assert.deepEqual([r.elapsedSec, r.done, r.sideSec], [65, true, undefined]);
-  assert.deepEqual(phase.applyHold({ duration_sec: 60, completed: false }, r), { duration_sec: 65, completed: true });
-  // A hold saved by the app before #143 (no `sides`) resumes as a single hold.
-  const old = { date: '2026-11-07', targetSec: 60, startedAt: t0, goAt: t0 + 3000 };
-  assert.equal(phase.holdPhase(old, t0 + 9000).side, null);
-  assert.equal(phase.stopResult(old, t0 + 9000).elapsedSec, 6);
-});
-
 // ── Logging and reading ──────────────────────────────────────────────────
 
 test('a done set filling a planned one takes both sides, and one time drops sides it says nothing about', async () => {
@@ -180,16 +106,6 @@ test('the Last row, the summary and exercise history show a hold per side as bot
   assert.equal(client.fmtSetLabel({ set_type: 'time' }, { duration_sec: 40, duration_l_sec: 45, duration_r_sec: 40 }), '0:45/0:40');
   assert.equal(client.fmtSetLabel({ set_type: 'time' }, { weight: 10, duration_sec: 40, duration_l_sec: 45, duration_r_sec: 40 }), '10×0:45/0:40');
   assert.equal(client.fmtSetLabel({ set_type: 'time' }, { duration_sec: 50, duration_l_sec: 45, duration_r_sec: 40 }), '0:50');
-});
-
-test('what comes next carries a hold per side as both times', async () => {
-  const { nextUp } = await import('../src/lib/rest-next.js');
-  const ex = sidePlank([
-    { uuid: 'a', completed: true, duration_sec: 40, duration_l_sec: 45, duration_r_sec: 40 },
-    { uuid: 'b', completed: false, duration_sec: 40, duration_l_sec: 45, duration_r_sec: 40 },
-  ]);
-  const next = nextUp([ex], 0);
-  assert.deepEqual([next.durationL, next.durationR], [45, 40]);
 });
 
 test('Trace sees both sides and logs them, with duration_sec the shorter side', () => {
@@ -226,39 +142,20 @@ test('Trace sees both sides and logs them, with duration_sec the shorter side', 
   assert.deepEqual([workout.duration_sec, workout.duration_l_sec, workout.duration_r_sec], [30, 30, 35]);
 });
 
-// ── The Diary row and the timer ─────────────────────────────────────────
+// ── The Diary row ─────────────────────────────────────────
 
-test('the Diary row splits an Alternating hold into L and R times, typed by hand or by the timer', () => {
+test('the Diary row splits an Alternating hold into L and R times', () => {
   const row = read('../src/components/diary/SetRow.svelte');
   assert.match(row, /\$: perSide = timed && loadType === 'unilateral';/);
   assert.match(row, /\$: sides = perSide \? holdSides\(set\) : null;/);
   const split = row.slice(row.indexOf('{:else if isTimeSplit}'), row.indexOf('{:else if timed}'));
   assert.match(split, /commitSideDuration\('duration_l_sec'/);
   assert.match(split, /commitSideDuration\('duration_r_sec'/);
-  assert.match(split, /class="split-btn hold-btn tap"/, 'the timer stays in the split field');
   assert.match(split, /on:click=\{toggleTimeSplit\}/);
   // Typing a side keeps duration_sec the shorter side.
   assert.match(row, /dispatch\('update', \{ \.\.\.set, duration_l_sec: l, duration_r_sec: r, duration_sec: sideHoldSec\(l, r\) \}\)/);
   const single = row.slice(row.indexOf('{:else if timed}'), row.indexOf('{:else if distance}'));
-  assert.match(single, /\{#if perSide && !holdRunning\}/, 'a single time on an Alternating hold offers the split');
-});
-
-test('the card times an Alternating hold per side and applies the result through its normal update', () => {
-  const card = read('../src/components/diary/ExerciseCard.svelte');
-  assert.match(card, /const perSide = loadType === 'unilateral';/);
-  assert.match(card, /sides: true,/);
-  assert.match(card, /updateSet\(target, applyHold\(sets\[target\], r\)\);/);
-  const overlay = read('../src/components/diary/HoldTimer.svelte');
-  assert.match(overlay, /on:click=\{switchHoldSide\}/);
-  assert.match(overlay, /hold_timer\.side_left/);
-  assert.match(overlay, /hold_timer\.switch_ready/);
-  const store = read('../src/stores/holdTimer.js');
-  assert.match(store, /export function switchHoldSide\(\)/);
-  assert.match(store, /if \(result\.held\) holdResult\.set\(result\)/);
-  const en = JSON.parse(read('../src/i18n/en.json'));
-  for (const k of ['side_left', 'side_right', 'switch_sides', 'switch_ready', 'skip_switch', 'left_held', 'sides_held', 'left_only_held', 'left_time', 'right_time', 'split_sides', 'merge_sides']) {
-    assert.ok(en.hold_timer[k], `hold_timer.${k}`);
-  }
+  assert.match(single, /\{#if perSide \}/, 'a single time on an Alternating hold offers the split');
 });
 
 // ── The real server ─────────────────────────────────────────────────────

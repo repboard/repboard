@@ -202,8 +202,6 @@
   import Statistics      from './routes/Statistics.svelte';
   import Progress        from './routes/Progress.svelte';
   import Settings        from './routes/Settings.svelte';
-  import RestTimer       from './components/diary/RestTimer.svelte';
-  import WorkoutModeBar  from './components/WorkoutModeBar.svelte';
   import Wizard          from './routes/Wizard.svelte';
   import Login           from './routes/Login.svelte';
   import Profile         from './routes/Profile.svelte';
@@ -913,8 +911,6 @@
   <BottomNav />
 {/if}
 
-<RestTimer />
-<WorkoutModeBar />
 <Toast />
 <ConfirmDialogMount />
 <Trace />

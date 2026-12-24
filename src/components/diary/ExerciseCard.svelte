@@ -7,8 +7,6 @@
   import { getCollapseState, setCollapsed } from '../../lib/cardCollapse.js';
   import { generateWarmupSets, volumeDelta, resolveLoadType, resolveSetType, setKind, fmtSetLabel, rowShape, distanceUnitOf, fmtSetDuration, holdSides, parseDuration, lastCompletedSession, setReps } from '../../lib/workout.js';
   import { exerciseLoadTypes, exerciseSetTypes, exerciseDistanceUnits, trackRpe } from '../../stores/settings.js';
-  import { holdTimer, holdResult, startHold, stopHold, consumeHoldResult, holdMatches } from '../../stores/holdTimer.js';
-  import { applyHold } from '../../lib/holdPhase.js';
   import LoadTypeMenu from '../ui/LoadTypeMenu.svelte';
 
   export let exercise;
@@ -186,21 +184,11 @@
     return { weight: lastWeight + step, step };
   })();
 
-  // Auto-collapse when all sets complete. Signature-gated within a session,
-  // AND respects an explicit "expanded" state the user set earlier so it
-  // won't re-close a card the user deliberately re-opened.
-  let _autoCollapsedSignature = '';
-  $: {
-    if (autoCollapse && workingSets.length > 0 && completedCount === workingSets.length) {
-      const sig = `${exercise.exercise_id}|${workingSets.length}`;
-      if (_autoCollapsedSignature !== sig) {
-        _autoCollapsedSignature = sig;
-        // Don't auto-collapse if the user has explicitly expanded this card.
-        if (getCollapseState(date, rowKey) !== 'expanded') {
-          _setExpanded(false);
-        }
-      }
-    }
+  // Auto-collapse once the workout is saved, not while its last set is still
+  // being typed. A card the user opened since stays open.
+  $: _collapseSaved(autoCollapse && workoutDone, `${date}|${rowKey}`);
+  function _collapseSaved(on) {
+    if (on && progress === 'done' && getCollapseState(date, rowKey) !== 'expanded') _setExpanded(false);
   }
 
   // Persist collapse state across navigation. Initial read on mount — then
@@ -274,17 +262,6 @@
     dispatch('update', updated);
   }
 
-  // Index of the first uncompleted WORKING set — the one the lifter should
-  // do next. Used by SetRow to render a subtle highlight. -1 when the
-  // exercise has no incomplete working sets (all done, or warm-ups only).
-  $: nextSetIdx = (() => {
-    for (let i = 0; i < sets.length; i++) {
-      const s = sets[i];
-      if (!s.warmup && !s.completed) return i;
-    }
-    return -1;
-  })();
-
   // Warm-up handling
   $: hasWarmups    = sets.some(s => s.warmup);
   $: firstWorking  = sets.find(s => !s.warmup);
@@ -346,47 +323,6 @@
     dispatch('update', { ...exercise, sets: updatedSets });
   }
 
-  // ── Hold timer (issue #89) ────────────────────────────────────────────
-  function startHoldFor(setIdx) {
-    const set = sets[setIdx];
-    if (!set) return;
-    // An Alternating exercise is timed per side (issue #143), each side
-    // aiming at its own time when the set already has them.
-    const perSide = loadType === 'unilateral';
-    const split = perSide ? holdSides(set) : null;
-    startHold({
-      date,
-      exIdx: idx,
-      setIdx,
-      exerciseId: exercise.exercise_id ?? null,
-      exerciseUuid: exercise.uuid || null,
-      setUuid: set.uuid || null,
-      exerciseName: exercise.exercise_name,
-      // The duration already on the set (prescribed, or carried from last
-      // session) is the target the timer cues at.
-      targetSec: Number(set.duration_sec) || 0,
-      ...(perSide ? {
-        sides: true,
-        targetL: split ? split.l : (Number(set.duration_sec) || 0),
-        targetR: split ? split.r : (Number(set.duration_sec) || 0),
-      } : {}),
-    });
-  }
-
-  // A finished hold is applied by the card that owns the set, through the
-  // same updateSet path a tapped tick takes, so rest timer, PR detection and
-  // superset rounds behave identically. Locating by uuid first means a
-  // reorder mid-hold still lands on the right set.
-  $: if ($holdResult && holdMatches($holdResult, { date, exIdx: idx, exercise })) {
-    const r = $holdResult;
-    let target = r.setUuid ? sets.findIndex(s => s.uuid === r.setUuid) : -1;
-    if (target < 0 && sets[r.setIdx]) target = r.setIdx;
-    if (target >= 0) {
-      consumeHoldResult();
-      updateSet(target, applyHold(sets[target], r));
-    }
-  }
-
   function removeSet(setIdx) {
     dispatch('update', { ...exercise, sets: sets.filter((_, i) => i !== setIdx) });
   }
@@ -423,7 +359,8 @@
         </button>
       </div>
       <div class="ex-meta-row">
-        <span class="ex-meta">{completedCount}/{workingSets.length} sets</span>
+        <span class="ex-meta">{$_('exercise_card.n_sets', { values: { count: workingSets.length } })}</span>
+        {#if exercise.planned}<span class="planned-chip">{$_('exercise_card.planned')}</span>{/if}
         {#if exerciseMedia.length}
           <button type="button" class="ex-clip" on:click|stopPropagation={() => dispatch('openMedia', exerciseMedia[0])}
             title="Watch this set" aria-label="Watch this set">
@@ -481,7 +418,6 @@
         <!-- The distance unit sits in each row's field, as "kg" does in the
              weight field: "Distance (km)" wrapped onto two lines on a phone. -->
         <span class="sh-reps">{#if setType === 'distance'}<span class="sh-dist-word">{$_('exercise_card.distance')}</span><span class="sh-dist-unit">{distanceUnit}</span>{:else}{notReps ? $_(`exercise_card.${setType}`) : $_('exercise_card.reps')}{/if}</span>
-        <span class="sh-done"></span>
         {#if $trackRpe}<span class="sh-rpe"></span>{/if}
         <!-- placeholder over the remove-set column so the right edge of the
              header lines up with the right edge of every SetRow -->
@@ -495,15 +431,11 @@
           on:openMedia
           setNum={_workingSetNum(setIdx)}
           showAsWarmup={!!set.warmup}
-          isNext={setIdx === nextSetIdx}
           isPR={prSetIndices?.has(setIdx)}
           {unit}
           {loadType}
           {setType}
           {distanceUnit}
-          holdRunning={holdMatches($holdTimer, { date, exIdx: idx, exercise, setIdx })}
-          on:startHold={() => startHoldFor(setIdx)}
-          on:stopHold={() => stopHold()}
           on:update={e => updateSet(setIdx, e.detail)}
           on:remove={() => removeSet(setIdx)}
         />
@@ -550,6 +482,11 @@
     overflow: hidden;
     position: relative;
     transition: border-color var(--dur-fast);
+  }
+  .planned-chip {
+    font-size: 11px; font-weight: 700; color: var(--accent);
+    border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent);
+    border-radius: var(--radius-full); padding: 0 7px;
   }
   .ex-card.all-done { border-color: var(--success); }
 
@@ -675,32 +612,31 @@
      the "Set / Weight / Reps / ✓" labels line up over their inputs, with
      RPE on too (its column here is empty). */
   .sets-header {
-    --c-num: 28px; --c-w: 1.4fr; --c-s: 0.7fr; --c-check: 36px; --c-rpe: 40px; --c-rm: 32px; --row-gap: 6px;
+    --c-num: 28px; --c-w: 1.4fr; --c-s: 0.7fr; --c-rpe: 40px; --c-rm: 32px; --row-gap: 6px;
     display: grid;
-    grid-template-columns: var(--c-num) minmax(0, var(--c-w)) minmax(0, var(--c-s)) var(--c-check) var(--c-rm);
+    grid-template-columns: var(--c-num) minmax(0, var(--c-w)) minmax(0, var(--c-s)) var(--c-rm);
     gap: var(--row-gap);
     padding: 0 0 6px;
     border-bottom: 1px solid var(--border);
     margin-bottom: 4px;
   }
   .sets-header.rpe {
-    grid-template-columns: var(--c-num) minmax(0, var(--c-w)) minmax(0, var(--c-s)) var(--c-check) var(--c-rpe) var(--c-rm);
+    grid-template-columns: var(--c-num) minmax(0, var(--c-w)) minmax(0, var(--c-s)) var(--c-rpe) var(--c-rm);
   }
   .sets-header.wide { --c-w: 1fr; --c-s: 1fr; }
   @container sets (max-width: 340px) {
-    .sets-header { --c-num: 24px; --c-check: 30px; --c-rpe: 34px; --c-rm: 26px; --row-gap: 4px; }
+    .sets-header { --c-num: 24px; --c-rpe: 34px; --c-rm: 26px; --row-gap: 4px; }
     .sets-header.hold, .sets-header.uni { --c-w: 0.8fr; --c-s: 1.2fr; }
     .sets-header.sides { --c-w: 0.65fr; --c-s: 1.35fr; }
     .sets-header .sh-reps { padding-left: 4px; }
   }
   @container sets (max-width: 280px) {
-    .sets-header { --c-check: 28px; --c-rpe: 30px; --c-rm: 24px; --row-gap: 3px; }
+    .sets-header { --c-rpe: 30px; --c-rm: 24px; --row-gap: 3px; }
     .sets-header.hold { --c-w: 0.9fr; --c-s: 1.1fr; }
     .sets-header.sides { --c-w: 0.65fr; --c-s: 1.35fr; }
   }
   .sets-header span { font-size: 11px; font-weight: 600; color: var(--text-3); text-transform: uppercase; }
   .sh-set { text-align: center; }
-  .sh-done { text-align: center; }
   /* Indent each label so it sits over the LEFT edge of its input box,
      not the column boundary. The set-field has `padding: 0 8px` and the
      weight-field overrides to `padding: 0 4px` with a 22px step button +

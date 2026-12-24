@@ -455,7 +455,6 @@
     "sets": "Serie",
     "exercises": "Esercizi",
     "done": "Fine",
-    "duration": "Durata",
     "custom": "Personalizzato"
   },
   "smart_log": {
@@ -1195,7 +1194,6 @@
     "sections": {
       "goals": "Obiettivi e progressi",
       "logging": "Comportamento di registrazione",
-      "rest_timer": "Timer recupero",
       "body_measurements": "Misure corporee",
       "clips": "Video delle serie"
     },
@@ -1203,8 +1201,6 @@
       "weekly": "Obiettivo settimanale",
       "weekly_desc": "Numero target di giorni di allenamento a settimana",
       "weekly_option": "{n} allenamenti/settimana",
-      "keep_awake": "Schermo sempre acceso",
-      "keep_awake_desc": "Mantieni lo schermo acceso durante gli allenamenti",
       "calorie_est": "Mostra stima delle calorie",
       "calorie_est_desc": "Kcal approssimative per allenamento (BMR Mifflin-St Jeor + MET). Richiede altezza, peso, data di nascita e sesso nel profilo. Le stime per l'allenamento con i pesi sono approssimative del ±25%: trattale come un badge \"~stima\" nell'interfaccia, non come un numero preciso.",
       "track_cardio_desc": "Registra le sessioni di cardio (bici, corsa, vogatore, ecc.) dal Diario e vedi i minuti settimanali in Statistiche. Disattivato di default per non appesantire chi fa solo pesi. Solo inserimento manuale; la sincronizzazione dei dispositivi resta in NutriTrace.",
@@ -1216,9 +1212,6 @@
       "autofill": "Compila automaticamente gli ultimi pesi",
       "autofill_desc": "Precompila il peso e le ripetizioni della tua ultima sessione",
       "summary": "Riepilogo completamento",
-      "summary_desc": "Mostra il riepilogo delle statistiche una volta completate tutte le serie",
-      "auto_collapse": "Comprimi automaticamente gli esercizi completati",
-      "auto_collapse_desc": "Comprime una scheda quando tutte le serie sono spuntate; tocca per riaprirla",
       "auto_name": "Nome automatico degli allenamenti",
       "auto_name_desc": "Assegna un nome agli allenamenti vuoti dalle categorie di esercizi (Push Day, Pull Day, ecc.)",
       "reorder": "Metodo di riordino",
@@ -1235,36 +1228,6 @@
       "weight_step": "Passo del peso",
       "weight_step_desc": "La variazione minima di peso totale che puoi caricare; i pesi suggeriti vengono arrotondati a questo passo.",
       "weight_step_default": "Predefinito ({step} {unit})"
-    },
-    "rest": {
-      "enabled": "Timer recupero",
-      "enabled_desc": "Conto alla rovescia tra le serie",
-      "duration": "Durata riposo",
-      "duration_desc": "Predefinito, ricordato per esercizio dopo il primo utilizzo",
-      "duration_seconds": "{s}s",
-      "auto_start": "Avvio automatico dopo la serie",
-      "auto_start_desc": "Avvia il timer di recupero quando spunti una serie",
-      "alert": "Avviso al termine",
-      "alert_desc": "Ricevi una notifica allo scadere del timer",
-      "vibrate": "Vibra",
-      "vibrate_desc": "Breve vibrazione al termine",
-      "tone": "Riproduci suono",
-      "tone_desc": "Breve segnale acustico quando il timer raggiunge lo zero",
-      "tone_style": "Tipo di suono",
-      "tone_style_desc": "Tocca una riga per selezionarla, poi tocca ▶ per ascoltare l'anteprima",
-      "preview": "Anteprima",
-      "tones": {
-        "beeper": "Cicalino",
-        "classic_desc": "Bip a 880 Hz, trillo più acuto allo 0",
-        "minimal": "Minimale",
-        "beeper_desc": "Bip brevi e netti a onda quadra",
-        "bells": "Campane",
-        "classic": "Classico",
-        "bells_desc": "Rintocco musicale morbido, finale in terza maggiore",
-        "minimal_desc": "Un solo clic leggero allo 0",
-        "gym": "Palestra",
-        "gym_desc": "Conto alla rovescia con colpi bassi, tromba crescente allo 0"
-      }
     },
     "clips": {
       "label": "Clip salvate",
@@ -1334,10 +1297,7 @@
       "alert_time": "Orario avviso"
     },
     "alerts": {
-      "complete": "Allenamento completato",
-      "complete_desc": "Festeggia quando tutte le serie sono completate",
-      "prs": "Record personali",
-      "prs_desc": "Festeggia quando fai un nuovo record"
+      "complete": "Allenamento completato"
     },
     "summaries": {
       "weekly": "Riepilogo settimanale",
@@ -1448,7 +1408,6 @@
     },
     "toast": {
       "workout_cleared": "Allenamento svuotato",
-      "timer_reset": "Timer azzerato",
       "copied_yesterday": "Allenamento di ieri copiato",
       "superset_created": "Superset creato",
       "superset_removed": "Superset rimosso",
@@ -1502,9 +1461,6 @@
       "remove_superset_msg": "{list} verranno rimossi dall'allenamento di oggi.",
       "remove_confirm": "Rimuovi",
       "start_new_session": "Avvia una nuova sessione",
-      "reset_timer_title": "Scartare questo tempo?",
-      "reset_timer_msg": "Il timer si ferma e questa sessione torna senza durata registrata.",
-      "reset_timer_confirm": "Scarta",
       "delete_workout_title": "Eliminare questo allenamento?",
       "delete_workout_msg": "Elimina definitivamente l'intera sessione, con tutti gli esercizi e le serie. L'operazione non può essere annullata.",
       "delete_workout_confirm": "Elimina"
@@ -1946,38 +1902,10 @@
     "film_set": "Filma una serie"
   },
   "hold_timer": {
-    "label": "TENUTA",
-    "start": "Avvia timer di tenuta",
-    "stop": "Ferma",
-    "cancel": "Annulla",
-    "get_ready": "Mettiti in posizione · tocca per iniziare subito",
-    "skip_lead_in": "Inizia subito la tenuta",
-    "target": "Obiettivo {time}",
-    "target_reached": "Obiettivo {time} raggiunto · continua",
-    "open_date": "Apri {date} per fermare",
-    "set_not_found": "Serie non trovata. Hai tenuto {time}.",
-    "side_left": "SINISTRA",
-    "side_right": "DESTRA",
-    "switch_sides": "Cambia lato",
-    "switch_ready": "Sinistra tenuta {time} · cambia lato, tocca per iniziare subito",
-    "skip_switch": "Inizia subito il lato destro",
-    "left_held": "Sinistra {time}",
-    "sides_held": "sinistra {left}, destra {right}",
-    "left_only_held": "sinistra {left}",
     "left_time": "Tempo lato sinistro",
     "right_time": "Tempo lato destro",
     "split_sides": "Dividi tempi Sx/Dx",
     "merge_sides": "Unisci tempi Sx/Dx"
-  },
-  "rest_bar": {
-    "label": "RIPOSO",
-    "paused_label": "IN PAUSA",
-    "next": "Prossimo: {name}",
-    "add": "+{s}s",
-    "add_title": "Aggiungi {s} secondi",
-    "skip": "Salta riposo",
-    "pause": "Pausa",
-    "resume": "Riprendi"
   },
   "settings_api_tokens": {
     "intro_before": "I token di accesso personali permettono a un client MCP esterno (come Claude Desktop",

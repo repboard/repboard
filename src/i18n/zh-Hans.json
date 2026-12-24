@@ -209,7 +209,6 @@
     "toast": {
       "workout_cleared": "训练已清除",
       "workout_deleted": "训练已删除",
-      "timer_reset": "计时器已重置",
       "copied_yesterday": "已复制昨天的训练",
       "superset_created": "超级组已创建",
       "superset_removed": "超级组已移除",
@@ -257,9 +256,6 @@
       "replace_confirm": "替换",
       "start_new_session": "开始新训练",
       "load_over_msg": "这会覆盖当前打开的训练中的内容。",
-      "reset_timer_title": "放弃这次计时？",
-      "reset_timer_msg": "计时将停止，本次训练将回到未记录时长的状态。",
-      "reset_timer_confirm": "放弃",
       "delete_workout_title": "删除此训练？",
       "delete_workout_msg": "这将永久删除整个训练，包括每个动作和每组数据。此操作无法撤销。",
       "delete_workout_confirm": "删除",
@@ -637,16 +633,6 @@
     "film_set": "拍摄一组"
   },
   "hold_timer": {
-    "label": "保持",
-    "start": "开始保持计时",
-    "stop": "停止",
-    "cancel": "取消",
-    "get_ready": "就位 · 点击立即开始",
-    "skip_lead_in": "立即开始保持",
-    "target": "目标 {time}",
-    "target_reached": "已达到目标 {time} · 继续保持",
-    "open_date": "打开 {date} 以停止",
-    "set_not_found": "找不到该组。你保持了 {time}。"
   },
   "trace_ai": {
     "voice_error": "语音错误：{reason}",
@@ -700,7 +686,6 @@
   "workout_summary": {
     "sets": "组数",
     "exercises": "动作",
-    "duration": "时长",
     "custom": "自定义",
     "done": "完成"
   },
@@ -1556,7 +1541,6 @@
     "sections": {
       "goals": "目标与进展",
       "logging": "记录行为",
-      "rest_timer": "休息计时器",
       "clips": "组视频",
       "body_measurements": "身体测量"
     },
@@ -1564,8 +1548,6 @@
       "weekly": "每周目标",
       "weekly_desc": "每周目标训练天数",
       "weekly_option": "每周 {n} 次训练",
-      "keep_awake": "屏幕保持唤醒",
-      "keep_awake_desc": "训练期间保持屏幕常亮",
       "calorie_est": "显示卡路里估算",
       "calorie_est_desc": "每次训练的近似千卡（Mifflin-St Jeor BMR + MET）。需要在个人资料中设置身高、体重、出生日期和性别。抗阻训练估算误差约 ±25%，在 UI 中显示为“约估”徽章，而非精确数字。",
       "track_cardio": "追踪有氧",
@@ -1575,9 +1557,6 @@
       "autofill": "自动填充上次重量",
       "autofill_desc": "从上次训练预填重量和次数",
       "summary": "完成摘要",
-      "summary_desc": "所有组完成后显示统计回顾",
-      "auto_collapse": "自动折叠已完成的动作",
-      "auto_collapse_desc": "所有组打勾后折叠卡片，点击可重新展开",
       "auto_name": "自动命名训练",
       "auto_name_desc": "根据动作类别命名空白训练（推日、拉日等）",
       "reorder": "重新排序方式",
@@ -1594,36 +1573,6 @@
       "weight_step": "重量步进",
       "weight_step_desc": "你能装上的总重量最小变化；建议重量会按这个步进四舍五入。",
       "weight_step_default": "默认（{step} {unit}）"
-    },
-    "rest": {
-      "enabled": "休息计时器",
-      "enabled_desc": "组间倒计时",
-      "duration": "休息时长",
-      "duration_desc": "默认值，首次使用后会按动作记住",
-      "duration_seconds": "{s} 秒",
-      "auto_start": "完成组后自动开始",
-      "auto_start_desc": "勾选一组后自动开始休息计时",
-      "alert": "结束时提醒",
-      "alert_desc": "计时结束时收到通知",
-      "vibrate": "震动",
-      "vibrate_desc": "结束时短震动",
-      "tone": "播放提示音",
-      "tone_desc": "计时归零时短暂提示音",
-      "tone_style": "提示音样式",
-      "preview": "预览",
-      "tones": {
-        "classic": "经典",
-        "classic_desc": "880 Hz 提示音，归零时更高音",
-        "bells": "铃声",
-        "bells_desc": "柔和音乐铃声，大三度收尾",
-        "beeper": "蜂鸣",
-        "beeper_desc": "尖锐的短方波提示音",
-        "gym": "健身房",
-        "gym_desc": "低沉倒计时，归零时上扬号角",
-        "minimal": "极简",
-        "minimal_desc": "仅在归零时发出一声轻响"
-      },
-      "tone_style_desc": "点击一行选择，点击 ▶ 预览"
     },
     "body_stats": {
       "toggle_desc": "切换日志身体数据表中显示哪些数据",
@@ -1705,10 +1654,7 @@
       "alert_time": "提醒时间"
     },
     "alerts": {
-      "complete": "训练完成",
-      "complete_desc": "所有组完成后庆祝",
-      "prs": "个人纪录",
-      "prs_desc": "创下新 PR 时庆祝"
+      "complete": "训练完成"
     },
     "summaries": {
       "weekly": "每周摘要",

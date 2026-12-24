@@ -8,8 +8,7 @@
  * `currentDate` itself on the way, so every navigation path should go
  * through it.
  *
- * Found in the This Week strip and the Recent list (#111, by @benniemosher),
- * and again in the hold timer's "open this hold's date" button.
+ * Found in the This Week strip and the Recent list (#111, by @benniemosher).
  */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -17,7 +16,6 @@ import test from 'node:test';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const diary = read('../src/routes/Diary.svelte');
-const holdTimer = read('../src/components/diary/HoldTimer.svelte');
 
 /** Code only: the comments here discuss `currentDate.set()` by name. */
 const code = (src) => src
@@ -44,12 +42,6 @@ test('the day arrows and Today use that same sequence', () => {
 test('This Week and Recent go through the helper, not a bare store write', () => {
   assert.match(diary, /class="rail-week-day"[\s\S]{0,200}on:click=\{\(\) => goToDiaryDate\(day\.key\)\}/);
   assert.match(diary, /class="rail-recent-row" on:click=\{\(\) => goToDiaryDate\(w\.date\)\}/);
-});
-
-test("the hold timer asks the Diary to move rather than moving the date itself", () => {
-  assert.doesNotMatch(code(holdTimer), /currentDate\.set\(/, 'a component setting the date cannot fetch it');
-  assert.match(holdTimer, /on:click=\{\(\) => dispatch\('goToDate', state\.date\)\}/);
-  assert.match(diary, /<HoldTimer on:goToDate=\{\(e\) => goToDiaryDate\(e\.detail\)\} \/>/);
 });
 
 test('no click handler anywhere in the Diary moves the date without fetching it', () => {

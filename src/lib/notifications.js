@@ -222,58 +222,7 @@ export function celebrateWorkoutComplete(workoutName) {
   if (!enabled) return;
   _celebratedToday.add(key);
   _saveCelebrated();
-  notify('💪 Workout Complete!', workoutName ? `Great session. "${workoutName}" is done!` : 'Great session. All sets complete!', 5);
-}
-
-export function celebratePR(exerciseName, weight, unit, reps, type = 'weight') {
-  const lastCelebratedKey = `lt:prCelebrated:${exerciseName}:${new Date().toDateString()}`;
-  const lastWeight = parseFloat(localStorage.getItem(lastCelebratedKey) || '0');
-  if (weight <= lastWeight) return;
-  const enabled = DB.getSetting('notifPRCelebrations', true);
-  if (!enabled) return;
-  localStorage.setItem(lastCelebratedKey, String(weight));
-
-  const title = type === 'e1rm' ? '🏆 New Rep PR!' : '🏆 New Weight PR!';
-  const body = reps
-    ? `${exerciseName}: ${weight} ${unit} × ${reps}`
-    : `${exerciseName}: ${weight} ${unit}`;
-  notify(title, body, 5);
-}
-
-/**
- * Longest-hold PR on a timed exercise (issue #89). Kept apart from
- * celebratePR because that one dedupes on weight, and most holds have none:
- * a longer bodyweight plank would never beat a stored 0.
- */
-export function celebrateHoldPR(exerciseName, durationSec, weight, unit) {
-  const key = `lt:prHoldCelebrated:${exerciseName}:${new Date().toDateString()}`;
-  const last = parseFloat(localStorage.getItem(key) || '0');
-  if (durationSec <= last) return;
-  const enabled = DB.getSetting('notifPRCelebrations', true);
-  if (!enabled) return;
-  localStorage.setItem(key, String(durationSec));
-  const m = Math.floor(durationSec / 60);
-  const s = String(durationSec % 60).padStart(2, '0');
-  const body = weight > 0
-    ? `${exerciseName}: ${m}:${s} @ ${weight} ${unit}`
-    : `${exerciseName}: ${m}:${s}`;
-  notify('🏆 New Hold PR!', body, 5);
-}
-
-/**
- * Longest-distance or most-calories PR (issue #119), deduped per exercise
- * per day on the amount itself, for the same reason as holds: most rows and
- * rides carry no weight. `label` is the amount as shown ("500 m", "20 cal").
- */
-export function celebrateAmountPR(exerciseName, kind, amount, label, weight, unit) {
-  const key = `lt:prAmountCelebrated:${kind}:${exerciseName}:${new Date().toDateString()}`;
-  const last = parseFloat(localStorage.getItem(key) || '0');
-  if (amount <= last) return;
-  const enabled = DB.getSetting('notifPRCelebrations', true);
-  if (!enabled) return;
-  localStorage.setItem(key, String(amount));
-  const body = weight > 0 ? `${exerciseName}: ${label} @ ${weight} ${unit}` : `${exerciseName}: ${label}`;
-  notify(kind === 'distance' ? '🏆 New Distance PR!' : '🏆 New Calorie PR!', body, 5);
+  notify('💪 Workout Complete!', workoutName ? `Great session. "${workoutName}" is done!` : 'Great session. Logged!', 5);
 }
 
 // ── Reminder scheduling (Capacitor LocalNotifications) ──────────────────

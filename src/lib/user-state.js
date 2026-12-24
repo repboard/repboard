@@ -5,13 +5,11 @@
  * one), so the next account would see, and could change or save, the last
  * one's:
  *   - every setting store (stores/settings.js): notification tokens,
- *     favorites, rest kept per exercise and the rest are kept per account
+ *     favorites and the rest are kept per account
  *     in storage, but each store holds the value it read last, and a
  *     change still waiting to be sent would go up under the next account;
  *   - the workout on show (stores/workout.js): the day, its sessions, and
  *     a save still waiting to go;
- *   - the rest, hold and workout timers (stores/restTimer.js,
- *     holdTimer.js, workoutTimer.js), which also write back to settings;
  *   - progress photos held in memory (lib/photo-blobs.js) and the exercise
  *     list Smart Log keeps (lib/smartLogWorkout.js).
  * Cleared when the copy changes hands (local-account.js: another account,
@@ -26,9 +24,6 @@ export async function resetUserState() {
   await Promise.allSettled([
     import('../stores/settings.js').then(m => m.reloadSettingStores({ force: true })),
     import('../stores/workout.js').then(m => m.resetWorkoutState()),
-    import('../stores/restTimer.js').then(m => m.stopRest(false)),
-    import('../stores/holdTimer.js').then(m => m.cancelHold()),
-    import('../stores/workoutTimer.js').then(m => m.resetTimer()),
     import('./photo-blobs.js').then(m => m.clearPhotoBlobs()),
     import('./smartLogWorkout.js').then(m => m.forgetLibraryCache()),
   ]);

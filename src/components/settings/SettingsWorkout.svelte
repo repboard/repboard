@@ -3,18 +3,15 @@
   import { _ } from 'svelte-i18n';
   import Toggle from './Toggle.svelte';
   import {
-    weeklyWorkoutGoal, cardioEnabled, weeklyCardioMinutesGoal, screenKeepAwake, autoFillLastWeights,
+    weeklyWorkoutGoal, cardioEnabled, weeklyCardioMinutesGoal, autoFillLastWeights,
     showCompletionSummary, autoCollapseCompleted, autoNameWorkouts,
-    exerciseReorderMethod, confirmExerciseRemoval, restTimerEnabled,
-    restDuration, restAutoStart, restAlert, restAlertVibrate, restAlertTone,
-    bodyStatsVisible, autoGenerateWarmups, trackRpe, restAlertToneId,
+    exerciseReorderMethod, confirmExerciseRemoval,
+    bodyStatsVisible, autoGenerateWarmups, trackRpe,
     caloriesBurnedEnabled, weightStepSetting, weightUnit,
   } from '../../stores/settings.js';
-  import { REST_TONES } from '../../lib/restTones.js';
   import { LtApi } from '../../lib/api.js';
   import { showError, showSuccess } from '../../stores/toast.js';
   import { confirmDialog } from '../../stores/confirmDialog.js';
-  import { previewRestTone } from '../../stores/restTimer.js';
 
   // Set videos (issue #57): nothing expires on its own, so the only honest
   // thing to do is show what they cost and make the clear-out one action.
@@ -128,13 +125,6 @@
         {/if}
         <div class="setting-row">
           <div class="setting-label-group">
-            <span class="setting-label">{$_('settings_workout.goals.keep_awake')}</span>
-            <span class="setting-hint">{$_('settings_workout.goals.keep_awake_desc')}</span>
-          </div>
-          <Toggle bind:checked={$screenKeepAwake} />
-        </div>
-        <div class="setting-row">
-          <div class="setting-label-group">
             <span class="setting-label">{$_('settings_workout.goals.calorie_est')}</span>
             <span class="setting-hint">{$_('settings_workout.goals.calorie_est_desc')}</span>
           </div>
@@ -221,86 +211,6 @@
         </div>
       </div>
 
-      <p class="sub-label">{$_('settings_workout.sections.rest_timer')}</p>
-      <div class="card">
-        <div class="setting-row">
-          <div class="setting-label-group">
-            <span class="setting-label">{$_('settings_workout.rest.enabled')}</span>
-            <span class="setting-hint">{$_('settings_workout.rest.enabled_desc')}</span>
-          </div>
-          <Toggle bind:checked={$restTimerEnabled} />
-        </div>
-        {#if $restTimerEnabled}
-          <div class="setting-row">
-            <div class="setting-label-group">
-              <span class="setting-label">{$_('settings_workout.rest.duration')}</span>
-              <span class="setting-hint">{$_('settings_workout.rest.duration_desc')}</span>
-            </div>
-            <select class="form-select-sm" bind:value={$restDuration}>
-              {#each [30,45,60,75,90,120,150,180,240,300] as s}
-                <option value={s}>{s >= 60 ? `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}` : $_('settings_workout.rest.duration_seconds', { values: { s } })}</option>
-              {/each}
-            </select>
-          </div>
-          <div class="setting-row">
-            <div class="setting-label-group">
-              <span class="setting-label">{$_('settings_workout.rest.auto_start')}</span>
-              <span class="setting-hint">{$_('settings_workout.rest.auto_start_desc')}</span>
-            </div>
-            <Toggle bind:checked={$restAutoStart} />
-          </div>
-          <div class="setting-row">
-            <div class="setting-label-group">
-              <span class="setting-label">{$_('settings_workout.rest.alert')}</span>
-              <span class="setting-hint">{$_('settings_workout.rest.alert_desc')}</span>
-            </div>
-            <Toggle bind:checked={$restAlert} />
-          </div>
-          {#if $restAlert}
-            <div class="setting-row" style="padding-left:28px">
-              <div class="setting-label-group">
-                <span class="setting-label">{$_('settings_workout.rest.vibrate')}</span>
-                <span class="setting-hint">{$_('settings_workout.rest.vibrate_desc')}</span>
-              </div>
-              <Toggle bind:checked={$restAlertVibrate} />
-            </div>
-            <div class="setting-row" style="padding-left:28px">
-              <div class="setting-label-group">
-                <span class="setting-label">{$_('settings_workout.rest.tone')}</span>
-                <span class="setting-hint">{$_('settings_workout.rest.tone_desc')}</span>
-              </div>
-              <Toggle bind:checked={$restAlertTone} />
-            </div>
-            {#if $restAlertTone}
-              <div class="setting-row" style="padding-left:28px;flex-direction:column;align-items:stretch;gap:6px">
-                <div class="setting-label-group">
-                  <span class="setting-label">{$_('settings_workout.rest.tone_style')}</span>
-                  <span class="setting-hint">{$_('settings_workout.rest.tone_style_desc')}</span>
-                </div>
-                <div class="tone-list">
-                  {#each REST_TONES as tone}
-                    <div class="tone-row" class:active={$restAlertToneId === tone.id}>
-                      <button class="tone-main" on:click={() => $restAlertToneId = tone.id}>
-                        <div class="tone-info">
-                          <span class="tone-name">{(TONE_LABELS[tone.id] || tone).name}</span>
-                          <span class="tone-desc">{(TONE_LABELS[tone.id] || tone).desc}</span>
-                        </div>
-                        {#if $restAlertToneId === tone.id}
-                          <span class="material-symbols-rounded tone-selected">check_circle</span>
-                        {/if}
-                      </button>
-                      <button class="tone-preview" on:click={() => previewRestTone(tone.id)} title={$_('settings_workout.rest.preview')}>
-                        <span class="material-symbols-rounded">play_arrow</span>
-                      </button>
-                    </div>
-                  {/each}
-                </div>
-              </div>
-            {/if}
-          {/if}
-        {/if}
-      </div>
-
       <p class="sub-label">{$_('settings_workout.sections.body_measurements')}</p>
       <div class="card">
         <div class="setting-row">
@@ -358,35 +268,4 @@
 <style>
   /* Clear-out buttons sit side by side and wrap on a narrow phone. */
   .clip-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
-  .tone-list { display: flex; flex-direction: column; gap: 4px; }
-  .tone-row {
-    display: flex; align-items: stretch;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    transition: border-color var(--dur-fast), background var(--dur-fast);
-  }
-  .tone-row.active { border-color: var(--accent); background: var(--accent-dim); }
-  .tone-main {
-    flex: 1; display: flex; align-items: center; gap: 8px;
-    padding: 10px 12px;
-    background: none; border: none; cursor: pointer;
-    font-family: inherit; text-align: left;
-    color: var(--text-1);
-  }
-  .tone-info { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .tone-name { font-size: 13px; font-weight: 700; color: var(--text-1); }
-  .tone-row.active .tone-name { color: var(--accent); }
-  .tone-desc { font-size: 11px; color: var(--text-3); line-height: 1.35; }
-  .tone-selected { font-size: 18px; color: var(--accent); flex-shrink: 0; }
-  .tone-preview {
-    width: 42px; border: none; border-left: 1px solid var(--border);
-    background: none; color: var(--text-2);
-    cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    transition: background var(--dur-fast), color var(--dur-fast);
-  }
-  .tone-preview:hover { background: var(--surface-3); color: var(--accent); }
-  .tone-preview .material-symbols-rounded { font-size: 18px; }
 </style>

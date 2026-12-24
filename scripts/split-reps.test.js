@@ -72,14 +72,13 @@ test('records and the estimated 1RM read the weaker side; volume still counts bo
   assert.deepEqual([plain.maxReps, plain.e1rm], [12, 140]);
 });
 
-test('PR badges and the celebration read the weaker side', () => {
+test('PR badges read the weaker side', () => {
   // Best so far: 100 x 8, e1RM 127. Today 100 x L 10 / R 6 is e1RM 120.
   const history = [{ date: '2026-11-01', sets: [{ completed: true, weight: 100, reps: 8 }] }];
   const bests = prSets.historyBests(history, '2026-11-07');
   assert.equal(bests.e1rm, 127);
   const ex = lunge([stale]);
   assert.deepEqual(prSets.prKinds(bests, ex, stale), [], 'the weaker side beats nothing');
-  assert.equal(prSets.celebrationFor({ exercises: [ex], exIdx: 0, setIdx: 0, history, date: '2026-11-07' }), null);
   // The stronger side's 10 is not a PR either; both sides at 10 are.
   const both = { ...stale, reps_r: 10 };
   assert.deepEqual(prSets.prKinds(bests, ex, both), ['e1rm']);

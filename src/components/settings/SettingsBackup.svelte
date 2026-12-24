@@ -6,7 +6,7 @@
     appearance, applyAppearance, accentColor, applyAccentColor,
     weightUnit, dateFormat, timeFormat, weeklyWorkoutGoal,
     navStyle, sidebarPersistent, disableAnimations, bannerStyle,
-    startPage, screenKeepAwake, goalCelebrations, regionalFallback,
+    startPage, goalCelebrations, regionalFallback,
   } from '../../stores/settings.js';
   import { showSuccess, showError } from '../../stores/toast.js';
   import Dialog from '../ui/Dialog.svelte';
@@ -294,7 +294,6 @@
     disableAnimations.set(false);
     bannerStyle.set('off');
     startPage.set('/');
-    screenKeepAwake.set(true);
     goalCelebrations.set(true);
     showSuccess($_('settings_backup.toast.settings_reset'));
   }

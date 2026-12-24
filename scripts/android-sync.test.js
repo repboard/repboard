@@ -353,9 +353,9 @@ test('a workout another device finished, finished again on a phone holding an ol
 
 test('settings deleted on the server (DELETE /api/settings) reach the phone; a change the phone made after it stays, one made before it is reset', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('settingsReset');
-  assert.deepEqual(out.before, { restDuration: 120, restAutoStart: false, weightUnit: 'kg' });
-  assert.deepEqual(out.server, { restDuration: null, restAutoStart: false, weightUnit: null }, 'the server: the change made before the reset stays reset (dev: 150 came back), the one after it is kept');
-  assert.deepEqual(out.after, { restDuration: 90, restAutoStart: false, weightUnit: 'lbs' }, 'the phone shows the same: defaults, and the change made after the reset');
+  assert.deepEqual(out.before, { weeklyWorkoutGoal: 120, autoFillLastWeights: false, weightUnit: 'kg' });
+  assert.deepEqual(out.server, { weeklyWorkoutGoal: null, autoFillLastWeights: false, weightUnit: null }, 'the server: the change made before the reset stays reset (dev: 150 came back), the one after it is kept');
+  assert.deepEqual(out.after, { weeklyWorkoutGoal: 4, autoFillLastWeights: false, weightUnit: 'lbs' }, 'the phone shows the same: defaults, and the change made after the reset');
 });
 
 test('a setting deleted on the server reaches the phone even when it pulled while its own change of it waited', { skip, timeout: SCENARIO_MS }, async () => {

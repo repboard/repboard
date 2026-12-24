@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const { prFlags, celebrationFor, earlierWorkouts } = await import('../src/lib/pr-sets.js');
+const { prFlags, earlierWorkouts } = await import('../src/lib/pr-sets.js');
 const volume = await import('../server/lib/volume.js');
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
@@ -216,12 +216,6 @@ test('as of that date: a later day is judged against the earlier ones, so a matc
   assert.deepEqual(prFlags({ date: '2026-11-06', exercises: [ex([done(150, 8)])], history })[0], undefined);
 });
 
-test('as of that date: the first session celebrates nothing even when later days exist', () => {
-  const history = [{ date: '2026-11-06', sets: [done(100, 5)] }];
-  assert.equal(celebrationFor({ exercises: [ex([done(150, 8)])], exIdx: 0, setIdx: 0, history, date: DATE }), null);
-  assert.equal(celebrationFor({ exercises: [ex([done(150, 8)])], exIdx: 0, setIdx: 0, history: [...history, past(done(145, 8))], date: DATE }), 'weight');
-});
-
 test('as of that date: a backfilled day with a later best is badged by the days before it only', () => {
   // Logged afterwards for 2026-10-01: 120x5. The later 145x8 does not take its PR away.
   const history = hist({ date: '2026-09-20', sets: [done(110, 5)] }, past(done(145, 8)));
@@ -246,35 +240,6 @@ test('every day\'s badges are exactly the sets that move the records list folded
   }
 });
 
-// ── The celebration reads the same rule ─────────────────────────────────
-
-test('celebration: a first record is celebrated, an identical repeat is not', () => {
-  const exercises = [ex([done(150, 8), done(150, 8)])];
-  const history = [past(done(145, 8))];
-  assert.equal(celebrationFor({ exercises, exIdx: 0, setIdx: 0, history, date: DATE }), 'weight');
-  assert.equal(celebrationFor({ exercises, exIdx: 0, setIdx: 1, history, date: DATE }), null);
-});
-
-test('celebration: more reps at the same weight is an e1rm PR; a weight PR says weight', () => {
-  const history = [past(done(150, 8))];
-  assert.equal(celebrationFor({ exercises: [ex([done(150, 10)])], exIdx: 0, setIdx: 0, history, date: DATE }), 'e1rm');
-  assert.equal(celebrationFor({ exercises: [ex([done(155, 8)])], exIdx: 0, setIdx: 0, history, date: DATE }), 'weight');
-});
-
-test('celebration: nothing to beat on the very first session, none for a warm-up, none against the day\'s earlier workout', () => {
-  assert.equal(celebrationFor({ exercises: [ex([done(100, 5)])], exIdx: 0, setIdx: 0, history: [], date: DATE }), null);
-  assert.equal(celebrationFor({ exercises: [ex([done(500, 5, { warmup: true })])], exIdx: 0, setIdx: 0, history: [past(done(100, 5))], date: DATE }), null);
-  assert.equal(celebrationFor({ exercises: [ex([done(150, 8)])], exIdx: 0, setIdx: 0, history: [past(done(145, 8))], date: DATE, earlier: [[ex([done(150, 8)])]] }), null);
-  assert.equal(celebrationFor({ exercises: [ex([done(100, 5)])], exIdx: 0, setIdx: 0, history: [past(done(145, 8))], date: DATE }), null);
-});
-
-test('celebration: holds', () => {
-  const plank = (sets) => ({ exercise_id: BENCH, exercise_name: 'Plank', set_type: 'time', sets });
-  const history = [{ date: '2026-10-28', set_type: 'time', sets: [{ duration_sec: 50, completed: true }] }];
-  const exercises = [plank([{ duration_sec: 60, completed: true }, { duration_sec: 60, completed: true }])];
-  assert.equal(celebrationFor({ exercises, exIdx: 0, setIdx: 0, history, date: DATE }), 'hold');
-  assert.equal(celebrationFor({ exercises, exIdx: 0, setIdx: 1, history, date: DATE }), null);
-});
 
 // ── One rule with the records list ──────────────────────────────────────
 
@@ -319,12 +284,11 @@ test('a badged hold is exactly one that lengthens the longest hold or raises the
   }
 });
 
-test('the Diary reads the one rule: no rule of its own for the badge, the count or the celebration', () => {
+test('the Diary reads the one rule: no rule of its own for the badge or the count', () => {
   const diary = read('../src/routes/Diary.svelte');
   assert.match(diary, /from '\.\.\/lib\/pr-sets\.js'/);
   assert.match(diary, /prFlags\(\{ exercises, history: historyByExId, date: \$currentDate, earlier: earlierToday \}\)/);
   assert.match(diary, /earlierToday = earlierWorkouts\(\$todaySessions, \$currentSessionId, \$currentDate\)/);
-  assert.match(diary, /celebrationFor\(/);
   assert.doesNotMatch(diary, /1 \+ r \/ 30/, 'no estimated 1RM worked out in the Diary');
   assert.doesNotMatch(diary, /priorMax|priorE1rm|topE1rm|prevBestsByExId/, 'no bests of its own');
   // The summary's count and the cards' badges both come from the same flags.

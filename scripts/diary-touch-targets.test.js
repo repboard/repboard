@@ -41,28 +41,20 @@ test('the Diary\'s small controls carry it', () => {
   has('src/App.svelte', 'class="hamburger tap"');
   for (const a of ['showGymTools', 'showBodyStats', 'showWorkoutActions', 'showAddMenu']) has('src/routes/Diary.svelte', `class="btn-icon accent tap" on:click=\\{\\(\\) => ${a} = true\\}`);
   has('src/routes/Diary.svelte', 'class="btn-icon accent tap" on:click=\\{(prevDay|nextDay)\\}', 2);
-  for (const c of ['date-btn', 'wake-toggle', 'workout-title', 'notes-trigger']) has('src/routes/Diary.svelte', `class="${c} tap"`);
-  has('src/components/diary/WorkoutTimer.svelte', 'class="timer-btn tap"');
+  for (const c of ['date-btn', 'workout-title', 'notes-trigger']) has('src/routes/Diary.svelte', `class="${c} tap"`);
   has('src/components/diary/ExerciseCard.svelte', 'class="btn-icon-sm tap"', 4);
   for (const c of ['load-chip', 'btn-icon', 'add-set-btn', 'add-warmup-btn']) has('src/components/diary/ExerciseCard.svelte', `class="${c} tap"`);
   has('src/components/diary/SupersetCard.svelte', 'class="ss-remove-btn tap"');
   has('src/components/diary/SetRow.svelte', 'class="step-btn tap"', 2);
-  for (const c of ['set-num set-num-btn tap', 'check-btn tap', 'remove-btn tap', 'rpe-chip tap']) has('src/components/diary/SetRow.svelte', `class="${c}"`);
-  // The timer and the L/R button sit in a single time and in a hold timed
-  // per side (issue #143) as well as in split reps.
-  has('src/components/diary/SetRow.svelte', 'class="split-btn hold-btn tap"', 2);
+  for (const c of ['set-num set-num-btn tap', 'remove-btn tap', 'rpe-chip tap']) has('src/components/diary/SetRow.svelte', `class="${c}"`);
+  // The L/R button sits in a hold timed per side (issue #143) as well as in
+  // split reps.
   has('src/components/diary/SetRow.svelte', 'class="split-btn tap active"', 2);
-  has('src/components/diary/RestTimer.svelte', 'class="rest-btn( icon)? tap"', 3);
 });
 
 test('packed controls share the gap between them instead of overlapping', () => {
   const row = read('src/components/diary/SetRow.svelte');
-  // Set row: check reaches 3px left and 5px right, remove 1px left (and
-  // 11px into the card's edge), together the 6px gap between them.
-  assert.match(row, /\.check-btn \{ --tap-w: 44px; --tap-dx: 1px; \}/);
   assert.match(row, /\.remove-btn \{ --tap-w: 44px; --tap-dx: 5px; \}/);
-  // RPE on is a class on the row now (every row keeps the RPE column).
-  assert.match(row, /\.set-row\.rpe \.check-btn \{ --tap-w: calc\(100% \+ 6px\); --tap-dx: 0px; \}/);
   // On a phone the gaps are 4px (3px on the narrowest): see set-row-layout.test.js.
   assert.match(row, /\.set-row \.remove-btn, \.set-row\.rpe \.remove-btn \{ --tap-dx: 8px; \}/);
   // + never reaches over the unit beside it: a tap on "lbs" must not change the weight.

@@ -10,41 +10,13 @@
   import { LtApi } from '../../lib/api.js';
   import { showError } from '../../stores/toast.js';
   import { estimateWorkoutCalories, toKg, ageFromDob, exerciseVolume, fmtSetLabel, distanceUnitOf } from '../../lib/workout.js';
-  import { timerState, timerMs } from '../../stores/workoutTimer.js';
 
   export let open = false;
-  export let workout = null;  // { name, exercises, duration_min, date }
+  export let workout = null;  // { name, exercises, date }
   // Diary computes these once at finish-time and passes them in so the
   // summary can celebrate concretely instead of just "Workout Complete!".
   export let prCount = 0;
   export let streak = 0;
-  // Parent owns the workout row; we let it know when the user adjusts
-  // duration on the summary so it can persist + re-trigger downstream
-  // hooks (calorie display, NutriTrace federation push, etc.).
-  export let onDurationChange = (_newMin) => {};
-
-  // Tap-to-edit state for the duration tile.
-  let durationEditing = false;
-  let durationCustomMin = '';
-  const DURATION_PRESETS = [30, 45, 60, 75, 90, 120];
-
-  // Use the saved duration when present, otherwise fall back to the live
-  // workout timer's elapsed time if it's tracking this workout's date.
-  // Without this fallback, finishing a workout without ever toggling the
-  // timer wrote duration_min=0, which then rendered as "—" on the sheet
-  // (and as null kcal, since the calorie estimator returns null when
-  // duration <= 0). Reading the timer here lets the sheet show real
-  // numbers any time the user navigated the diary with the timer running,
-  // even if it was never explicitly stopped/saved.
-  $: effectiveDurationMin = (() => {
-    const saved = workout?.duration_min;
-    if (saved && saved > 0) return saved;
-    if ($timerState && workout?.date && $timerState.date === workout.date) {
-      return Math.round($timerMs / 60000 * 10) / 10;
-    }
-    return saved || 0;
-  })();
-
   // Calorie estimate — shown when the user opted in and the body profile
   // is filled out. Reads currentWeightKg from the reactive store so a
   // freshly synced value (or one set via Profile while the app is open)
@@ -55,7 +27,7 @@
     const sex = $currentUser?.gender   || DB.getSetting('gender', null);
     const age = ageFromDob(dob);
     return estimateWorkoutCalories(
-      { ...workout, duration_min: effectiveDurationMin },
+      workout,
       { weight_kg: $currentWeightKg, height_cm: $heightCm, age, sex },
     );
   })();
@@ -64,7 +36,7 @@
   async function handleShare() {
     if (!workout || sharing) return;
     sharing = true;
-    try { await shareWorkoutCard({ ...workout, duration_min: effectiveDurationMin }, $weightUnit); }
+    try { await shareWorkoutCard(workout, $weightUnit); }
     catch (e) { showError(e.message || 'Share failed'); }
     sharing = false;
   }
@@ -87,7 +59,7 @@
           if (e?.id != null && e.load_type) libLoadTypes.set(e.id, e.load_type);
         }
       } catch {}
-      await exportWorkoutCsv({ ...workout, duration_min: effectiveDurationMin }, $weightUnit, libLoadTypes);
+      await exportWorkoutCsv(workout, $weightUnit, libLoadTypes);
     }
     catch (e) { showError(e.message || 'Export failed'); }
     exportingCsv = false;
@@ -136,32 +108,11 @@
     return out;
   })();
 
-  function fmtDuration(min) {
-    if (!min) return '—';
-    const h = Math.floor(min / 60);
-    const m = Math.round(min % 60);
-    return h > 0 ? `${h}h ${m}m` : `${m}m`;
-  }
-
   function fmtVolume(v) {
     if (v >= 1000) return (v / 1000).toFixed(1) + 'k';
     return String(v);
   }
 
-  function pickDuration(min) {
-    const n = Number(min);
-    if (!Number.isFinite(n) || n <= 0 || n > 1440) return;
-    durationEditing = false;
-    durationCustomMin = '';
-    onDurationChange(n);
-  }
-  function openDurationEditor() {
-    durationCustomMin = effectiveDurationMin > 0 ? String(Math.round(effectiveDurationMin)) : '';
-    durationEditing = true;
-  }
-  function submitCustomDuration() {
-    pickDuration(durationCustomMin);
-  }
 </script>
 
 {#if open && workout}
@@ -211,54 +162,13 @@
           <span class="ws-stat-val">{stats.exercises}</span>
           <span class="ws-stat-label">{$_('workout_summary.exercises')}</span>
         </div>
-        <button class="ws-stat ws-stat-edit" on:click={openDurationEditor}
-                title="Tap to edit duration" type="button">
-          {#if effectiveDurationMin > 0}
-            <span class="ws-stat-val">{fmtDuration(effectiveDurationMin)}</span>
-            <span class="ws-stat-label">{$_('workout_summary.duration')}</span>
-          {:else}
-            <span class="ws-stat-val ws-stat-placeholder">Add</span>
-            <span class="ws-stat-label">{$_('workout_summary.duration')}</span>
-          {/if}
-          <span class="material-symbols-rounded ws-stat-edit-icon">edit</span>
-        </button>
       </div>
 
-      {#if durationEditing}
-        <div class="ws-duration-editor">
-          <div class="ws-duration-chips">
-            {#each DURATION_PRESETS as p}
-              <button class="ws-duration-chip" class:active={Math.round(effectiveDurationMin) === p}
-                      on:click={() => pickDuration(p)} type="button">
-                {p}m
-              </button>
-            {/each}
-          </div>
-          <div class="ws-duration-custom">
-            <input class="ws-duration-input" type="number" inputmode="numeric"
-                   min="1" max="1440" step="1" placeholder={$_('workout_summary.custom')}
-                   bind:value={durationCustomMin}
-                   on:keydown={(e) => { if (e.key === 'Enter') submitCustomDuration(); }} />
-            <span class="ws-duration-unit">min</span>
-            <button class="btn btn-primary ws-duration-save" on:click={submitCustomDuration}
-                    disabled={!durationCustomMin || Number(durationCustomMin) <= 0} type="button">
-              Set
-            </button>
-            <button class="btn btn-ghost ws-duration-cancel" on:click={() => durationEditing = false}
-                    type="button">
-              Cancel
-            </button>
-          </div>
-        </div>
-      {/if}
-
       {#if calorieEstimate != null}
-        <div class="ws-calorie-row" title={effectiveDurationMin > 0 ? 'MET-based estimate from BMR + duration' : 'Rough estimate based on set count — add a duration for a better number'}>
+        <div class="ws-calorie-row" title="Rough estimate based on set count">
           <span class="material-symbols-rounded ws-calorie-icon">local_fire_department</span>
           <span class="ws-calorie-val">~{calorieEstimate} kcal</span>
-          <span class="ws-calorie-badge" class:rough={effectiveDurationMin <= 0}>
-            {effectiveDurationMin > 0 ? 'est' : 'rough'}
-          </span>
+          <span class="ws-calorie-badge rough">rough</span>
         </div>
       {/if}
 
@@ -367,7 +277,7 @@
   }
 
   /* Confetti — 14 spans drop from above the title row with slight x-drift,
-     gravity-style. Pure CSS, ~1.4s duration; honors reduced-motion. */
+     gravity-style. Pure CSS, ~1.4s; honors reduced-motion. */
   .confetti {
     position: absolute; inset: 0;
     pointer-events: none; overflow: hidden;
@@ -397,7 +307,7 @@
   }
 
   .ws-stats-grid {
-    display: grid; grid-template-columns: repeat(4, 1fr);
+    display: grid; grid-template-columns: repeat(3, 1fr);
     gap: 8px; padding: 12px 20px 16px;
   }
   .ws-stat {
@@ -407,74 +317,6 @@
   }
   .ws-stat-val { display: block; font-size: 20px; font-weight: 800; color: var(--text-1); }
   .ws-stat-label { display: block; font-size: 11px; color: var(--text-3); margin-top: 2px; }
-  /* Duration tile — looks like a tappable button (accent-tinted background
-     + solid accent border), distinct from the three plain read-only stat
-     tiles next to it. The pencil icon sits in the top-right with a
-     filled accent dot behind it so it reads as an action button rather
-     than a decorative icon. Placeholder "Add" uses muted italic to read
-     as an invitation. */
-  .ws-stat-edit {
-    position: relative;
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface-2));
-    border: 1.5px solid var(--accent);
-    cursor: pointer;
-    transition: background var(--dur-fast), transform var(--dur-fast);
-  }
-  .ws-stat-edit:hover,
-  .ws-stat-edit:active {
-    background: color-mix(in srgb, var(--accent) 18%, var(--surface-2));
-  }
-  .ws-stat-edit:active { transform: scale(0.97); }
-  .ws-stat-edit-icon {
-    position: absolute; top: 6px; right: 6px;
-    font-size: 14px;
-    color: var(--accent-text, #0A0B0F);
-    background: var(--accent);
-    border-radius: 50%;
-    padding: 3px;
-    line-height: 1;
-    box-shadow: 0 1px 4px color-mix(in srgb, var(--accent) 40%, transparent);
-  }
-  .ws-stat-placeholder { color: var(--text-3); font-style: italic; font-weight: 600; }
-
-  .ws-duration-editor {
-    display: flex; flex-direction: column; gap: 10px;
-    margin: 0 20px 12px; padding: 12px;
-    background: var(--surface-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-  }
-  .ws-duration-chips {
-    display: flex; flex-wrap: wrap; gap: 6px;
-  }
-  .ws-duration-chip {
-    background: var(--surface-1);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-full);
-    padding: 6px 14px; font-size: 13px; font-weight: 600;
-    color: var(--text-1); cursor: pointer;
-    transition: background var(--dur-fast), border-color var(--dur-fast);
-  }
-  .ws-duration-chip:hover { background: var(--surface-2); border-color: var(--accent); }
-  .ws-duration-chip.active {
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .ws-duration-custom {
-    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  }
-  .ws-duration-input {
-    background: var(--surface-1); border: 1px solid var(--border);
-    border-radius: var(--radius-sm); padding: 8px 10px;
-    color: var(--text-1); font-size: 14px; font-family: inherit;
-    width: 80px;
-  }
-  .ws-duration-input:focus { outline: 2px solid var(--accent-dim); border-color: var(--accent); }
-  .ws-duration-unit { font-size: 13px; color: var(--text-3); }
-  .ws-duration-save, .ws-duration-cancel { height: 36px; font-size: 13px; padding: 0 14px; }
-  .ws-duration-cancel { margin-left: auto; }
-
   .ws-calorie-row {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     margin: 0 20px 12px; padding: 10px 14px;

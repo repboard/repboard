@@ -28,16 +28,14 @@ const SERVER_SETTINGS = new Set([
   'pageBanners', 'bannerStyle', 'bannerAnimation',
   // NutriTrace federation — workout calorie sync (Phase 2)
   'ntInstanceUrl', 'ntInstanceToken', 'ntFederationEnabled', 'ntConnectionVerified',
-  'screenKeepAwake', 'goalCelebrations', 'autoFillLastWeights', 'showCompletionSummary', 'favoriteExercises', 'customEquipment',
+  'goalCelebrations', 'autoFillLastWeights', 'showCompletionSummary', 'favoriteExercises', 'customEquipment',
   'exerciseReorderMethod', 'autoCollapseCompleted', 'autoNameWorkouts', 'confirmExerciseRemoval',
   'autoGenerateWarmups', 'trackRpe', 'weightStep',
-  'restTimerEnabled', 'restDuration', 'restAutoStart', 'restAlert',
-  'restAlertVibrate', 'restAlertTone', 'restAlertToneId', 'restPerExercise',
   'notifLocalEnabled', 'notifPushService',
   'gotifyUrl', 'gotifyToken', 'ntfyUrl', 'ntfyTopic', 'ntfyToken', 'appriseUrl', 'appriseTag',
   'notifWorkoutReminder', 'notifWorkoutTime', 'notifRestDay',
   'notifStreakAlert', 'notifStreakTime',
-  'notifWorkoutComplete', 'notifPRCelebrations', 'notifRestTimer',
+  'notifWorkoutComplete',
   'notifWeeklySummary', 'weeklySummaryDay', 'weeklySummaryTime',
   'bodyStatsVisible', 'exerciseLoadTypes', 'exerciseSetTypes', 'exerciseDistanceUnits',
   'updateCheckInterval', // hours between checks: 1, 4, 12, 24, or 0 for manual only
@@ -311,7 +309,6 @@ export const bannerAnimation = createSettingStore('bannerAnimation', 'shimmer');
 // embed code that still imports the symbol; new internal call sites
 // should read `bannerStyle` directly.
 export const pageBanners = derived(bannerStyle, $s => $s !== 'off');
-export const screenKeepAwake  = createSettingStore('screenKeepAwake',  false);
 // Android-only, per-device biometric unlock for sign-in. Intentionally NOT
 // in SERVER_SETTINGS — each device opts in independently.
 export const biometricLoginEnabled = createSettingStore('biometricLoginEnabled', false);
@@ -335,18 +332,6 @@ export const autoGenerateWarmups    = createSettingStore('autoGenerateWarmups', 
 export const trackRpe               = createSettingStore('trackRpe', false);
 export const weightStepSetting = createSettingStore('weightStep', null);
 
-// Rest timer
-export const restTimerEnabled = createSettingStore('restTimerEnabled', false);
-export const restDuration     = createSettingStore('restDuration',     90);
-export const restAutoStart    = createSettingStore('restAutoStart',    true);
-export const restAlert        = createSettingStore('restAlert',        true);
-export const restAlertVibrate = createSettingStore('restAlertVibrate', true);
-export const restAlertTone    = createSettingStore('restAlertTone',    true);
-export const restAlertToneId  = createSettingStore('restAlertToneId',  'classic');
-// Per-exercise rest memory (map of exercise_id -> seconds). Auto-populated each
-// time the timer runs to completion; overrides the global restDuration when present.
-export const restPerExercise  = createSettingStore('restPerExercise',  {});
-
 // Notifications
 export const notifLocalEnabled    = createSettingStore('notifLocalEnabled',    true);
 export const notifPushService     = createSettingStore('notifPushService',     'none');
@@ -363,10 +348,6 @@ export const notifRestDay         = createSettingStore('notifRestDay',         f
 export const notifStreakAlert     = createSettingStore('notifStreakAlert',      false);
 export const notifStreakTime      = createSettingStore('notifStreakTime',       '20:00');
 export const notifWorkoutComplete = createSettingStore('notifWorkoutComplete', true);
-export const notifPRCelebrations  = createSettingStore('notifPRCelebrations',  true);
-// The rest's notifications on this phone: Rest Complete and the countdown on
-// the lock screen (#182). Its sound and buzz are Settings, Workout's.
-export const notifRestTimer       = createSettingStore('notifRestTimer',       true);
 export const notifWeeklySummary   = createSettingStore('notifWeeklySummary',   false);
 export const weeklySummaryDay     = createSettingStore('weeklySummaryDay',     0);
 export const weeklySummaryTime    = createSettingStore('weeklySummaryTime',    '09:00');
