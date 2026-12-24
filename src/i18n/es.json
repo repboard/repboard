@@ -436,9 +436,7 @@
       "create_directly": "Crear usuario",
       "session_duration": "Duración de la sesión",
       "save": "Guardar",
-      "disable_um": "Desactivar la gestión de usuarios",
       "disable_um_subtitle": "Elimina todas las cuentas; la aplicación queda de acceso libre",
-      "disable_um_title": "¿Desactivar la gestión de usuarios?",
       "disable_um_message": "Esto ELIMINARÁ todas las cuentas de usuario. Cualquiera en tu red podrá acceder a la aplicación sin iniciar sesión.",
       "disable_um_confirm": "Desactivar",
       "enable_um": "Activar la gestión de usuarios",
@@ -485,7 +483,6 @@
       "cancel": "Cancelar",
       "hide": "Ocultar",
       "show": "Mostrar",
-      "disable_um_hint": "Elimina todas las cuentas, la aplicación queda de acceso libre",
       "strong_passwords_desc": "Rechaza las contraseñas débiles (puntuación zxcvbn menor que 3) además de las reglas estándar de 8 caracteres, mayúsculas y minúsculas, número y símbolo. Afecta a los registros nuevos, las invitaciones y los cambios de contraseña. Las contraseñas existentes no se vuelven a comprobar.",
       "generate_invite_link": "Generar el enlace de invitación",
       "delete_user": "Eliminar el usuario"

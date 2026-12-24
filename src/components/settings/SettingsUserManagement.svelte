@@ -573,8 +573,8 @@
           <div class="setting-divider"></div>
           <div class="setting-row">
             <span class="setting-label">{$_('settings.users.session_duration')}</span>
-            <div style="display:flex;gap:8px;align-items:center">
-              <select class="form-select-sm" bind:value={sessionHours}>
+            <div style="display:flex;gap:8px;align-items:center;min-width:0">
+              <select class="form-select-sm" style="min-width:0;flex:0 1 auto" bind:value={sessionHours}>
                 <option value="0">{$_('settings.users.session_never')}</option>
                 <option value="8">{$_('settings.users.session_8h')}</option>
                 <option value="24">{$_('settings.users.session_1d')}</option>
