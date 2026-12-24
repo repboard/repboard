@@ -1,7 +1,7 @@
 /**
  * Settings shows no hardcoded English: every label, hint, button, title,
  * placeholder and aria-label in Settings and its sections goes through $_(),
- * so it follows the app's language. Names (LiftTrace, Plex, Strong...),
+ * so it follows the app's language. Names (RepBoard, LiftTrace, Plex, Strong...),
  * addresses, formats and code samples stay as written; they are listed below.
  */
 import assert from 'node:assert/strict';
@@ -19,7 +19,7 @@ const FILES = [
 
 // Text that is the same in every language: names, addresses, formats, code.
 const KEEP = new Set([
-  'LiftTrace', 'TraceApps', '(AGPL-3.0)', 'RGB', '/api/mcp',
+  'RepBoard', 'LiftTrace', 'TraceApps', '(AGPL-3.0)', 'RGB', '/api/mcp',
   'https://nutritrace.example.com', 'write:workouts', 'nt_pat_…', 'you@example.com',
   'https://lifttrace.example.com', '#rrggbb',
   'console.anthropic.com', 'platform.openai.com', 'aistudio.google.com',

@@ -294,7 +294,7 @@
 <div class="setup-wrap">
   <div class="setup-inner">
     <div class="setup-brand">
-      <img src={iconUrl('/icons/icon-192.png')} alt="LiftTrace" class="setup-logo" />
+      <img src={iconUrl('/icons/icon-192.png')} alt="RepBoard" class="setup-logo" />
       <h1 class="setup-title">{$_('native_setup.title')}</h1>
       <p class="setup-subtitle">{$_('native_setup.subtitle')}</p>
     </div>

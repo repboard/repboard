@@ -90,9 +90,9 @@
     aria-label="Navigation menu"
   >
     <div class="sidebar-brand">
-      <img class="brand-icon" src={iconUrl('/icons/icon-192.png')} alt="LiftTrace" />
+      <img class="brand-icon" src={iconUrl('/icons/icon-192.png')} alt="RepBoard" />
       <div class="brand-text">
-        <span class="brand-name">LiftTrace</span>
+        <span class="brand-name">RepBoard</span>
         <span class="brand-tagline">Track Every Rep — Personal Weightlifting Tracker</span>
       </div>
     </div>
@@ -145,7 +145,7 @@
           </button>
         </div>
       {:else}
-        <span class="sidebar-version">LiftTrace {APP_VERSION}</span>
+        <span class="sidebar-version">RepBoard {APP_VERSION}</span>
       {/if}
     </div>
   </aside>

@@ -1,4 +1,9 @@
-# RepBoard
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/wordmark-dark.png">
+    <img src="docs/brand/wordmark-light.png" alt="RepBoard" width="320">
+  </picture>
+</h1>
 
 **A self-hosted, open-source training log for strength and conditioning: lifting, CrossFit-style WODs and Hyrox-style racing, in one place.**
 
