@@ -18,6 +18,7 @@
 - **Workouts are logged after they are done**: a set counts once its numbers are in, with nothing to tick, and **Save workout** finishes the day. A workout you load, copy or plan ahead is marked Planned until you save it. The rest timer, hold timer and workout timer are gone, with their settings, and a summary no longer shows how long lifting took. A WOD still records its time.
 - **One 1RM per lift on the records page**: the heaviest single you've lifted, or an estimate from your best set, marked est., when you have no single or have since lifted heavier for reps. An exercise's own page still has its 3, 5 and 10 rep bests.
 - **One exercise library**: the Free Exercise DB, with the CrossFit and Hyrox movements it lacks, such as wall balls, thrusters, toes to bar and sled pull. wger and ExerciseDB are gone. If you have the Free Exercise DB already, unused exercises from the others are cleared at the next start, and any you've logged, set as a favorite or written tips on stay. Search finds a lift by its gym name: "back squat", "T2B", "RDL".
+- **The shared workout picture shows the WOD**: its name, Rx or scaled, and your score, above the lifts.
 - **Fixed: a workout deleted on another device stayed on the phone** if it had been edited there offline before the delete.
 
 ---
