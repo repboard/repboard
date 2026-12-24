@@ -4,8 +4,8 @@
  * Log a workout of the day (WOD) on a day's workout: its format, Rx or
  * scaled, and its score. A known benchmark (Fran, Cindy, …) needs only
  * its name and score — format, description and cap come with it. The WOD
- * goes on the day's workout that names it, else the first with no WOD,
- * else the first, and a scored WOD is never replaced unless asked.
+ * goes on the day's workout that already has it, else the first with no
+ * WOD, else the first, and a scored WOD is never replaced unless asked.
  * Rules are src/lib/wod.js; benchmarks are src/lib/wod-benchmarks.js.
  */
 import { z } from 'zod';
@@ -45,11 +45,13 @@ export function logWodCore(userId, { name, format, description, time_cap, scalin
       throw new Error('name must be text, for example "Fran" or "Tuesday".');
     }
     nameSent = name.trim();
+    if (nameSent.length > 100) throw new Error('name can be 100 characters at most.');
   }
 
   let descriptionSent = false;
   if (_sent(description)) {
     if (typeof description !== 'string') throw new Error('description must be text.');
+    if (description.trim().length > 2000) throw new Error('description can be 2,000 characters at most.');
     descriptionSent = true;
   }
 
@@ -106,29 +108,30 @@ export function logWodCore(userId, { name, format, description, time_cap, scalin
       'SELECT * FROM workout_log WHERE user_id = ? AND date = ? AND deleted_at IS NULL ORDER BY session_seq ASC, id ASC'
     ).all(userId, day);
 
-    // The workout of the day: the one named, else the first unscored one
-    // this call names (same name, same format when one is sent), else the
-    // first with no WOD, else the first.
+    // The workout of the day: the one asked for, else the one with this
+    // WOD planned, else the one with it already scored (so a repeat or a
+    // correction finds it, rather than a second workout), else the first
+    // with no WOD, else the first.
     let target = null;
     if (workoutId != null) {
       target = live.find(r => Number(r.id) === workoutId) || null;
       if (!target) throw new Error(`No workout ${workoutId} on ${day}. Send a workout_id from that date, or leave it out.`);
     } else {
-      if (nameSent) {
-        target = live.find(r => {
-          const w = cleanWod(r.wod);
-          return w && !w.score && _sameName(w.name, nameSent) && (!formatSent || w.format === formatSent);
-        }) || null;
-      }
+      const holding = (test) => live.find(r => {
+        const w = cleanWod(r.wod);
+        return w && test(w) && (!formatSent || w.format === formatSent);
+      }) || null;
+      target = holding(w => !w.score && (!nameSent || _sameName(w.name, nameSent)));
+      if (!target && nameSent) target = holding(w => _sameName(w.name, nameSent));
       if (!target) target = live.find(r => !cleanWod(r.wod)) || live[0] || null;
     }
 
-    // The format, when not sent: the target's unscored WOD of that name,
-    // else the benchmark of that name.
+    // The format, when not sent: the target's own WOD when this call is
+    // about it, else the benchmark of that name.
     let format = formatSent;
     if (!format) {
       const tw = target ? cleanWod(target.wod) : null;
-      if (tw && !tw.score && (!nameSent || _sameName(tw.name, nameSent))) {
+      if (tw && (!nameSent || _sameName(tw.name, nameSent))) {
         format = tw.format;
       } else if (nameSent) {
         const b = BENCHMARKS.find(x => _sameName(x.name, nameSent));
@@ -147,7 +150,7 @@ export function logWodCore(userId, { name, format, description, time_cap, scalin
     // error. No score field at all means no score yet.
     const hasTime = timeClock != null, hasTimeSec = timeSec != null;
     const hasRounds = roundsVal != null, hasReps = repsVal != null;
-    let score = null, scorePresent = false;
+    let score = null;
     if (format === 'for_time') {
       if (hasTime && hasTimeSec) throw new Error('Send time or time_sec, not both.');
       if (isCapped && (hasTime || hasTimeSec)) {
@@ -155,8 +158,8 @@ export function logWodCore(userId, { name, format, description, time_cap, scalin
       }
       if (hasRounds) throw new Error('for_time is scored by time, not rounds; send time, time_sec, or capped: true instead.');
       if (!isCapped && hasReps) throw new Error('for_time reps count only for a capped finish; send capped: true with reps, or a time.');
-      if (isCapped) { score = { capped: true, reps: repsVal ?? 0 }; scorePresent = true; }
-      else if (hasTime || hasTimeSec) { score = { time_sec: hasTime ? timeClock : timeSec }; scorePresent = true; }
+      if (isCapped) { score = { capped: true, reps: repsVal ?? 0 }; }
+      else if (hasTime || hasTimeSec) { score = { time_sec: hasTime ? timeClock : timeSec }; }
     } else if (format === 'amrap' || format === 'emom') {
       if (hasTime || hasTimeSec) throw new Error(`${format} is scored by rounds and reps, not a time; send rounds and/or reps instead.`);
       if (isCapped) throw new Error(`${format} has no capped finish; send rounds and/or reps instead.`);
@@ -164,7 +167,7 @@ export function logWodCore(userId, { name, format, description, time_cap, scalin
         if ((roundsVal ?? 0) === 0 && (repsVal ?? 0) === 0) {
           throw new Error(`${format} needs rounds and/or reps above zero.`);
         }
-        score = { rounds: roundsVal ?? 0, reps: repsVal ?? 0 }; scorePresent = true;
+        score = { rounds: roundsVal ?? 0, reps: repsVal ?? 0 };
       }
     } else { // ladder
       if (hasTime || hasTimeSec) throw new Error('ladder is scored by reps, not a time; send reps instead.');
@@ -172,7 +175,7 @@ export function logWodCore(userId, { name, format, description, time_cap, scalin
       if (hasRounds) throw new Error('ladder is scored by reps, not rounds; send reps instead.');
       if (hasReps) {
         if (repsVal === 0) throw new Error('ladder needs reps above zero.');
-        score = { reps: repsVal }; scorePresent = true;
+        score = { reps: repsVal };
       }
     }
 
@@ -203,18 +206,20 @@ export function logWodCore(userId, { name, format, description, time_cap, scalin
     const existing = cleanWod(target.wod);
     let candidate = fresh;
     if (existing) {
-      // An unscored WOD of the same name and format is filled in: what is
-      // sent replaces, the rest stays. replace: true builds it fresh.
-      const fillable = !replace && !existing.score && existing.format === format
-        && (!nameSent || _sameName(existing.name, nameSent));
-      if (fillable) {
+      // The same WOD: what is sent replaces, the rest stays, whether that
+      // scores a planned one or corrects a scored one. Any other WOD is
+      // built fresh. Over a score, or another WOD, only with replace.
+      const same = existing.format === format && (!nameSent || _sameName(existing.name, nameSent));
+      const fillable = same && !existing.score;
+      if (same) {
+        const extra = fillable && useBenchmark ? benchmark : {};
         candidate = cleanWod({
-          format: existing.format,
+          format,
           name: existing.name,
-          description: descriptionSent ? description : (existing.description ?? (useBenchmark ? benchmark.description : null)),
-          cap_sec: capSec != null ? capSec : (existing.cap_sec ?? (useBenchmark ? (benchmark.cap_sec ?? null) : null)),
-          scaling: scalingSent != null ? scalingSent : existing.scaling,
-          score: scorePresent ? score : existing.score,
+          description: descriptionSent ? description : (existing.description ?? extra.description),
+          cap_sec: capSec ?? existing.cap_sec ?? extra.cap_sec,
+          scaling: scalingSent ?? existing.scaling,
+          score: score ?? existing.score,
         });
       }
       // The same WOD again is the same WOD once.
@@ -252,9 +257,10 @@ export function registerLogWod(server, { userId }) {
         'reps when the cap was hit; amrap and emom take rounds and/or reps; ' +
         'ladder takes reps. Send no score field to plan the WOD and score ' +
         'it later. Only say rx or scaled when the user did — leave scaling ' +
-        'out otherwise. It goes on the day\'s workout that names the WOD, ' +
-        'else the first with no WOD, else the first; a WOD already there is ' +
-        'never replaced — only pass replace: true after the user agrees. ' +
+        'out otherwise. It goes on the day\'s workout that has the WOD, ' +
+        'else the first with no WOD, else the first. A repeated call is ' +
+        'safe. A scored WOD, or a different one, is never changed without ' +
+        'replace: true — only pass it after the user agrees. ' +
         'Date defaults to today in the server\'s timezone.',
       inputSchema: {
         name: z.string().min(1).max(100).optional(),

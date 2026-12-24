@@ -132,6 +132,40 @@ run('several workouts that day: the one named, else the one with it planned, els
   assert.throws(() => log(me, { name: 'Fran', time: '4:32', workout_id: 999999, date: D }), /workout/i);
 });
 
+run('a second empty workout never takes a repeat or a correction of the first one\'s WOD', () => {
+  const first = add();
+  const second = add({ seq: 1 });
+  const call = { name: 'Fran', time: '4:32', scaling: 'rx', date: D };
+  assert.equal(log(me, call).workout_id, first);
+  assert.equal(log(me, call).workout_id, first);
+  assert.throws(() => log(me, { name: 'Fran', time: '4:10', date: D }), /replace/);
+  assert.equal(log(me, { name: 'Fran', time: '4:10', replace: true, date: D }).workout_id, first);
+  assert.equal(rows().find(r => r.id === second).wod, null);
+});
+
+run('filling in a planned WOD twice is safe, and correcting its score keeps the rest', () => {
+  const planned = { format: 'for_time', name: 'Tuesday', description: '5 rounds', cap_sec: 900, scaling: 'rx', score: null };
+  add({ wod: planned });
+  const call = { name: 'Tuesday', time: '12:10', date: D };
+  const a = log(me, call);
+  const stamp = rows()[0].field_times;
+  assert.deepEqual(log(me, call).wod, a.wod);
+  assert.equal(rows()[0].field_times, stamp, 'nothing written the second time');
+  assert.deepEqual(log(me, { ...call, time: '12:00', replace: true }).wod, { ...planned, score: { time_sec: 720 } });
+});
+
+run('a score with no name goes to the WOD planned that day', () => {
+  add();
+  const planned = add({ seq: 1, wod: { format: 'amrap', name: 'Tuesday', score: null } });
+  const r = log(me, { rounds: 7, reps: 3, date: D });
+  assert.deepEqual([r.workout_id, r.wod.name, r.score_text], [planned, 'Tuesday', '7 + 3']);
+});
+
+run('text too long to keep whole is refused, not cut', () => {
+  assert.throws(() => log(me, { name: 'x'.repeat(101), format: 'amrap', date: D }), /name/);
+  assert.throws(() => log(me, { description: 'x'.repeat(2001), format: 'amrap', date: D }), /description/);
+});
+
 run('deleted workouts and other accounts are left alone', () => {
   add({ deleted: '2026-12-01 10:00:00' });
   const other = user();
