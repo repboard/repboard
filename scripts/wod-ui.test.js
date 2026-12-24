@@ -20,6 +20,8 @@ test('the Diary card saves through the workout, by the shared rules', { skip: !e
   const card = read('../src/components/diary/WodCard.svelte');
   assert.match(card, /from '\.\.\/\.\.\/lib\/wod\.js'/);
   assert.match(card, /BENCHMARKS/);
+  assert.match(card, /\{#if !showForm && !displayWod\}\s*<button class="wod-add"/, 'adding never replaces the WOD already there');
+  assert.match(card, /\$currentSessionId !== _lastSession\) showForm = false/, 'an open form never saves onto another workout');
   assert.doesNotMatch(card, /fetch\(|LtApi/, 'the Diary saves it, not the card');
   const diary = read('../src/routes/Diary.svelte');
   assert.match(diary, /<WodCard wod=\{\$todayLog\?\.wod \?\? null\} onSave=\{saveWod\} \/>/);
