@@ -14,7 +14,7 @@
       <div class="rep-max-tile">
         <span class="rep-max-label">{n}RM</span>
         {#if entry}
-          <span class="rep-max-weight">{entry.weight}{#if unit} {unit}{/if}</span>
+          <span class="rep-max-weight">{unit ? `${entry.weight} ${unit}` : entry.weight}</span>
           <span class="rep-max-date">{entry.date}</span>
           {#if entry.reps > n}<span class="rep-max-date">× {entry.reps}</span>{/if}
         {:else}
