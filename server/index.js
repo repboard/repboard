@@ -36,10 +36,6 @@ import workoutImport     from './routes/workout-import.js';
 import exerciseImport    from './routes/exercise-import.js';
 import notifyRoutes      from './routes/notify.js';
 import ntFederation      from './routes/nt-federation.js';
-import trainerRoutes     from './routes/trainer.js';
-import coachingRoutes    from './routes/coaching.js';
-import prescriptionRoutes from './routes/prescriptions.js';
-import coachFeedbackRoutes from './routes/coach-feedback.js';
 import syncRoutes         from './routes/sync.js';
 import oidcRoutes        from './routes/oidc.js';
 import oidcAdminRoutes   from './routes/oidc-admin.js';
@@ -59,7 +55,6 @@ import { seedOidcFromEnv } from './lib/oidc-env.js';
 import { autoSeed }        from './exercise-sources/index.js';
 import { seedPrograms }    from './seed-templates.js';
 import { startScheduler }  from './lib/scheduler.js';
-import { adoptExistingPairings } from './lib/coaching.js';
 import { createMetrics, metricsMiddleware, startMetricsServer, metricsEnabled, metricsPort } from './lib/metrics.js';
 
 // Initialise DB (runs schema)
@@ -71,9 +66,6 @@ seedSmtpFromEnv();
 seedAiFromEnv();
 seedOidcFromEnv();
 
-// Coaching from before consent stays as it was: a client who already has a
-// trainer keeps them, accepted, with nothing to answer.
-try { adoptExistingPairings(); } catch (e) { logger.warn(`[coaching] keeping existing pairings failed: ${e?.message || e}`); }
 
 // Seed built-in programs (Monumental Valley, Shredville) on first startup
 seedPrograms();
@@ -131,8 +123,6 @@ const EMBEDDED_PHOTO_LIMIT = '6mb';
 for (const path of ['/api/body-stats/photos', '/api/exercises', '/api/auth/profile']) {
   router.use(path, express.json({ limit: EMBEDDED_PHOTO_LIMIT }));
 }
-// A coaching message can carry one photo (scaled down by the app first).
-router.use('/api/coaching', express.json({ limit: '5mb' }));
 router.use(express.json({ limit: '1mb' }));
 router.use(cookieParser());
 
@@ -156,8 +146,6 @@ router.use((req, res, next) => {
       // workout saves send X-Changed-Fields from the WebView, and without it
       // here the preflight failed, so each save waited in the queue instead.
       res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Changed-Fields, X-Edited-At, X-Field-Edits');
-      // The Android app reads this from an answer (another origin).
-      res.setHeader('Access-Control-Expose-Headers', 'X-LT-Coaching');
     }
   }
   if (req.method === 'OPTIONS') return res.sendStatus(204);
@@ -264,10 +252,6 @@ router.use('/api/workout-import', workoutImport);
 router.use('/api/exercise-import', exerciseImport);
 router.use('/api/notify',       notifyRoutes);
 router.use('/api/nt',           ntFederation);
-router.use('/api/trainer',      trainerRoutes);
-router.use('/api/coaching',     coachingRoutes);
-router.use('/api/prescriptions', prescriptionRoutes);
-router.use('/api/coach-feedback', coachFeedbackRoutes);
 router.use('/api/sync',          syncRoutes);
 // Any signed-in user's own tokens; /api/admin/api-tokens stays for older
 // Android builds.

@@ -259,7 +259,7 @@ export const TOOLS = [
   {
     name: 'get_workout',
     description:
-      "Get one workout in full detail by id, every set, notes, coach feedback (if any), and program context. Use after get_workouts to pull specifics.",
+      "Get one workout in full detail by id, every set, notes, and program context. Use after get_workouts to pull specifics.",
     parameters: {
       type: 'object',
       properties: { id: { type: 'integer', description: 'workout_log id' } },
@@ -410,17 +410,6 @@ export const TOOLS = [
       },
     },
   },
-  {
-    name: 'get_coach_prescription',
-    description:
-      "Get the coach-prescribed workout for a given date (default today) if the user has a trainer. Returns { prescribed: false } if none was set. Use before generating a workout so any coach direction is honored.",
-    parameters: {
-      type: 'object',
-      properties: {
-        date: { type: 'string', description: 'YYYY-MM-DD. Defaults to today.' },
-      },
-    },
-  },
 
   // ── WRITE ──
   {
@@ -549,22 +538,6 @@ export const TOOLS = [
       },
     },
   },
-  {
-    name: 'add_coach_prescription',
-    description:
-      "COACH ONLY. Prescribe a workout template to a trainee on a target date. Fails with a clear error if the caller is not a trainer/admin or does not coach the trainee. Use when the coach says 'prescribe Push Day to Alex for Friday'.",
-    parameters: {
-      type: 'object',
-      properties: {
-        trainee_id:  { type: 'integer', description: 'The member (users.id) to prescribe to.' },
-        template_id: { type: 'integer', description: 'workout_templates.id to prescribe.' },
-        target_date: { type: 'string',  description: 'YYYY-MM-DD the trainee should perform the workout.' },
-        date_confirmed: { type: 'boolean', description: 'Only after the user confirmed a date more than 60 days from today.' },
-        notes:       { type: 'string',  description: 'Optional coach notes for the trainee.' },
-      },
-      required: ['trainee_id', 'template_id', 'target_date'],
-    },
-  },
 ];
 
 // ── Dispatcher ─────────────────────────────────────────────────────────────
@@ -601,7 +574,6 @@ const WRITE_DATE_FIELD = {
   log_cardio: 'date',
   add_exercise_to_diary: 'date',
   start_workout_from_template: 'date',
-  add_coach_prescription: 'target_date',
 };
 
 // A calendar day, checked in UTC: read as local noon, a date at UTC+13/+14
@@ -674,7 +646,6 @@ async function _dispatch(name, args) {
     case 'get_cardio':             return _getCardio(args);
     case 'get_excused_days':       return _getExcusedDays(args);
     case 'get_stats_overview':     return _getStatsOverview(args);
-    case 'get_coach_prescription': return _getCoachPrescription(args);
 
     // ── WRITE ───────────────────────────────────────────────────────────
     case 'log_workout':                 return _logWorkout(args);
@@ -684,7 +655,6 @@ async function _dispatch(name, args) {
     case 'log_cardio':                  return _logCardio(args);
     case 'start_workout_from_template': return _startWorkoutFromTemplate(args);
     case 'set_active_program':          return _setActiveProgram(args);
-    case 'add_coach_prescription':      return _addCoachPrescription(args);
   }
   throw new Error('Unknown tool: ' + name);
 }
@@ -820,20 +790,11 @@ async function _getWorkout({ id }) {
   const { rows } = await _recentWorkouts({ id });
   const w = rows.find(r => r.id === Number(id));
   if (!w) throw new Error(`Workout ${id} not found`);
-  // Pull the same date via the by-date GET so feedback + program_duration
-  // context land too.
+  // Pull the same date via the by-date GET so program_duration context lands
+  // too.
   try {
     const detail = await _get(`/api/workout/${w.date}?id=${w.id}`);
-    const shaped = _shapeWorkout(detail?.workout || w);
-    if (detail?.workout?.feedback?.length) {
-      shaped.coach_feedback = detail.workout.feedback.map(f => ({
-        trainer_name: f.trainer_name,
-        exercise_idx: f.exercise_idx,
-        note: f.note,
-        updated_at: f.updated_at,
-      }));
-    }
-    return shaped;
+    return _shapeWorkout(detail?.workout || w);
   } catch {
     return _shapeWorkout(w);
   }
@@ -1286,27 +1247,6 @@ async function _getStatsOverview({ range } = {}) {
   };
 }
 
-async function _getCoachPrescription({ date } = {}) {
-  const d = date || _today();
-  const row = await _get(`/api/prescriptions/my/${d}`).catch(() => null);
-  if (!row) return { prescribed: false };
-  return {
-    prescribed: true,
-    prescription: {
-      trainer_name: row.trainer_name || null,
-      // Not loadable until the user accepts it on the Diary.
-      workout_template_ref: row.template_id && (row.status || 'accepted') === 'accepted' ? { id: row.template_id, name: row.template_name } : null,
-      workout_name: row.template_name || row.name || null,
-      program_name: row.program_name || null,
-      inline_name: row.name || null,
-      notes: row.notes || null,
-      target_date: row.date || d,
-      // 'pending' (waiting for the user's Accept or Decline), 'accepted' or 'declined'.
-      status: row.status || 'accepted',
-    },
-  };
-}
-
 // ── Executors: WRITE ──────────────────────────────────────────────────────
 
 /** Find an exercise in the library by case-insensitive name. */
@@ -1632,31 +1572,4 @@ async function _setActiveProgram({ program_id, program_name }) {
     previous_active_program_id: previous && previous.id !== target.id ? previous.id : null,
     name: target.name,
   };
-}
-
-async function _addCoachPrescription({ trainee_id, template_id, target_date, notes }) {
-  if (trainee_id == null || template_id == null || !target_date) {
-    throw new Error('trainee_id, template_id, and target_date are required');
-  }
-  try {
-    const row = await _post(`/api/trainer/members/${Number(trainee_id)}/prescriptions`, {
-      template_id: Number(template_id),
-      date: target_date,
-      notes: notes || null,
-    });
-    return {
-      prescription_id: row?.id,
-      trainee_id: Number(trainee_id),
-      template_id: Number(template_id),
-      target_date,
-    };
-  } catch (e) {
-    // Requires coach/admin + ownership of the trainee. Surface a
-    // human-legible error so the model can relay it.
-    const msg = e?.message || 'Failed to create prescription';
-    if (/not your member|forbidden|403/i.test(msg)) {
-      throw new Error('Only a coach or admin can prescribe workouts to their own members.');
-    }
-    throw e;
-  }
 }

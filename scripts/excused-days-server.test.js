@@ -11,16 +11,12 @@
  *   days restores none.
  * - Clear Data, account deletion, and the first account claiming what was
  *   excused without accounts.
- * - Coaching: a prescribed day the client excused tells the coach the
- *   reason (activity kind prescription_excused, a push with the reason),
- *   and the coach's views carry it.
  * - MCP and /api/v1 read them through the same core.
  */
 import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer as netServer } from 'node:net';
-import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -68,41 +64,27 @@ function server() {
   };
   s.ok = async (...a) => { const r = await s.call(...a); assert.ok(r.status < 300, `${a[1]} ${a[2]} -> ${r.status} ${JSON.stringify(r.data).slice(0, 200)}`); return r.data; };
   s.db = () => new (serverRequire('better-sqlite3'))(join(s.dir, 'lt.db'));
-  // Async, so the stand-in ntfy in this process can answer the pushes the
-  // child sends while it runs.
   s.node = (code) => new Promise((res, rej) => execFile(process.execPath, ['--input-type=module', '-e', code], { cwd: serverDir, env: s.env(), encoding: 'utf8', timeout: 60000 }, (e, out) => (e ? rej(e) : res(out))));
   s.user = async (name, role, full_name) => {
     const { user } = await s.ok('admin', 'POST', '/api/auth/register', { username: name, password: PW, full_name, role });
     s.ids[name] = user.id;
     s.tok[name] = serverRequire('jsonwebtoken').sign({ id: user.id, username: name, role: user.role }, JWT_SECRET, { expiresIn: '1h' });
-    if (role === 'member') await s.ok('admin', 'PUT', `/api/auth/users/${user.id}/trainer`, { trainer_id: null });
   };
   s.close = async () => { await s.stop(); rmSync(s.dir, { recursive: true, force: true }); };
   return s;
 }
 
-let S, ntfy;
-const pushes = [];
+let S;
 test.before(async () => {
   if (!ready) return;
-  ntfy = await new Promise((res) => {
-    const h = http.createServer((req, resp) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => { pushes.push({ path: req.url, body: b }); resp.end('{}'); }); });
-    h.listen(0, '127.0.0.1', () => res(h));
-  });
   S = server();
   await S.boot();
   await S.ok(null, 'POST', '/api/auth/register', { username: 'admin', password: PW, full_name: 'Ada Admin' });
   S.tok.admin = (await S.ok(null, 'POST', '/api/auth/login', { username: 'admin', password: PW })).token;
-  await S.user('coach', 'trainer', 'Sam Coach');
   await S.user('client', 'member', 'Cleo Client');
   await S.user('other', 'member', 'Oli Other');
-  const r = await S.ok('coach', 'POST', `/api/trainer/members/${S.ids.client}`, {});
-  await S.ok('client', 'POST', `/api/coaching/pairings/${r.id}/accept`);
-  await S.ok('coach', 'PUT', '/api/settings', { key: 'notifPushService', value: 'ntfy' });
-  await S.ok('coach', 'PUT', '/api/settings', { key: 'ntfyUrl', value: `http://127.0.0.1:${ntfy.address().port}` });
-  await S.ok('coach', 'PUT', '/api/settings', { key: 'ntfyTopic', value: 'lt-coach' });
 });
-test.after(async () => { await S?.close(); ntfy?.close(); });
+test.after(async () => { await S?.close(); });
 
 test('excuse a day, change it, remove it: one row per account and date, and nobody else sees it', { skip }, async () => {
   const d = '2026-03-10';
@@ -207,39 +189,6 @@ test('full backup: excused days restore as backed up; a backup from before them 
   assert.deepEqual(await S.ok('client', 'GET', '/api/excused-days'), []);
 });
 
-test("a prescribed day the client excused tells the coach why, and the coach's views show it", { skip }, async () => {
-  const day = shift(TODAY, -3), missed = shift(TODAY, -4);
-  const px = await S.ok('coach', 'POST', `/api/trainer/members/${S.ids.client}/prescriptions`, { name: 'Leg Day', exercises: [], date: day });
-  const px2 = await S.ok('coach', 'POST', `/api/trainer/members/${S.ids.client}/prescriptions`, { name: 'Push Day', exercises: [], date: missed });
-  for (const p of [px, px2]) await S.ok('client', 'POST', `/api/prescriptions/${p.id}/answer`, { answer: 'accept' });
-  await S.ok('client', 'PUT', `/api/excused-days/${day}`, { reason: 'injury', note: 'Sprained ankle' });
-  pushes.length = 0;
-  await S.node("const m = await import('./lib/coach-activity.js'); m.checkMissedPrescriptions();");
-  const d = S.db();
-  const kinds = (id) => d.prepare('SELECT kind FROM coach_activity WHERE prescription_id = ?').all(id).map(r => r.kind);
-  assert.deepEqual(kinds(px.id), ['prescription_excused']);
-  assert.deepEqual(kinds(px2.id), ['prescription_missed'], 'a day not excused is still missed');
-  d.close();
-  for (let i = 0; i < 60 && pushes.length < 2; i++) await sleep(50);
-  const bodies = pushes.filter(p => p.path === '/lt-coach').map(p => p.body);
-  assert.ok(bodies.includes(`Cleo Client excused Leg Day on ${day}: Injury.`), JSON.stringify(bodies));
-  assert.ok(!bodies.some(b => /Sprained/.test(b)), 'the push says the reason, not the note');
-  const feed = await S.ok('coach', 'GET', '/api/trainer/activity');
-  const row = feed.find(a => a.prescription_id === px.id);
-  assert.deepEqual([row.kind, row.excused_reason, row.excused_note], ['prescription_excused', 'injury', 'Sprained ankle']);
-  const list = await S.ok('coach', 'GET', `/api/trainer/members/${S.ids.client}/prescriptions`);
-  assert.equal(list.find(p => p.id === px.id).excused_reason, 'injury');
-  assert.equal(list.find(p => p.id === px2.id).excused_reason, null);
-  const overview = await S.ok('coach', 'GET', `/api/trainer/members/${S.ids.client}`);
-  assert.ok(overview.excused_days.some(e => e.date === day && e.reason === 'injury' && e.note === 'Sprained ankle'));
-  // Trained anyway: the day's workout carries the excuse too.
-  await S.ok('client', 'PUT', `/api/workout/${day}`, { exercises: [{ uuid: 'e1', exercise_id: 1, exercise_name: 'Squat', sets: [{ uuid: 's1', weight: 60, reps: 5, completed: true }] }] });
-  const w = await S.ok('coach', 'GET', `/api/trainer/members/${S.ids.client}/workout/${day}`);
-  assert.equal(w.excused.reason, 'injury');
-  // Another coach's client: nothing.
-  assert.equal((await S.call('coach', 'GET', `/api/trainer/members/${S.ids.other}`)).status >= 400, true);
-});
-
 test('MCP and /api/v1 read excused days through the same core', { skip }, async () => {
   await S.ok('client', 'PUT', `/api/excused-days/${shift(TODAY, -1)}`, { reason: 'illness', note: 'Cold' });
   await S.ok('client', 'PUT', `/api/excused-days/${shift(TODAY, 5)}`, { reason: 'appointment' });
@@ -277,16 +226,3 @@ test('account deletion takes them; the first account claims those excused withou
   } finally { await solo.close(); }
 });
 
-test('excused after the coach was told it was missed: the coach hears it as excused, and as missed again if removed', { skip }, async () => {
-  const day = shift(TODAY, -6);
-  const px = await S.ok('coach', 'POST', `/api/trainer/members/${S.ids.client}/prescriptions`, { name: 'Late Day', exercises: [], date: day });
-  await S.ok('client', 'POST', `/api/prescriptions/${px.id}/answer`, { answer: 'accept' });
-  await S.node("const m = await import('./lib/coach-activity.js'); m.checkMissedPrescriptions();");
-  const kind = async () => (await S.ok('coach', 'GET', '/api/trainer/activity')).find(a => a.prescription_id === px.id);
-  assert.equal((await kind()).kind, 'prescription_missed');
-  await S.ok('client', 'PUT', `/api/excused-days/${day}`, { reason: 'illness', note: 'Migraine' });
-  const now = await kind();
-  assert.deepEqual([now.kind, now.excused_reason], ['prescription_excused', 'illness']);
-  await S.ok('client', 'DELETE', `/api/excused-days/${day}`);
-  assert.equal((await kind()).kind, 'prescription_missed');
-});

@@ -50,7 +50,6 @@ function run(make, { files = [], text = '', busy = false }) {
 
 for (const [file, name, busy, use, shape] of [
   ['src/components/ai/Trace.svelte', 'onPaste', 'sending', 'handleFiles', 'list'],
-  ['src/components/coaching/Conversation.svelte', 'onPaste', 'sending', 'onFiles', 'event'],
 ]) {
   test(`${file}: the message box pastes a screenshot as an attachment`, () => {
     const src = read('../' + file);

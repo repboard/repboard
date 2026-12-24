@@ -10,14 +10,9 @@
     notifWorkoutReminder, notifWorkoutTime, notifRestDay,
     notifStreakAlert, notifStreakTime,
     notifWorkoutComplete, notifPRCelebrations, notifRestTimer,
-    notifMemberCompletes, notifMemberMissed, notifMemberReply,
-    notifCoachFeedback, notifCoachRecommendation, notifClientAnswer, notifCoachMessage, notifCoachMessageEmail,
     notifWeeklySummary, weeklySummaryDay, weeklySummaryTime,
   } from '../../stores/settings.js';
-  import { currentUser } from '../../stores/auth.js';
-  import { inCoaching, coachTab } from '../../stores/coaching.js';
   import { showSuccess, showError } from '../../stores/toast.js';
-  $: isCoach = $currentUser?.role === 'trainer' || $currentUser?.role === 'admin';
 
   export let expanded = false;
   export let visible = true;
@@ -269,80 +264,7 @@
             </div>
             <Toggle bind:checked={$notifPRCelebrations} />
           </div>
-          <div class="setting-row">
-            <div class="setting-label-group">
-              <span class="setting-label">{$_('settings_notifications.alerts.coach_feedback')}</span>
-              <span class="setting-hint">{$_('settings_notifications.alerts.coach_feedback_desc')}</span>
-            </div>
-            <Toggle bind:checked={$notifCoachFeedback} />
-          </div>
         </div>
-
-        {#if isCoach || $inCoaching}
-          <p class="sub-label">{$_('settings_notifications.sections.coaching')}</p>
-          <div class="card">
-            <!-- Only for people in coaching: everyone else sees this card as before. -->
-            {#if $inCoaching}
-              <div class="setting-row">
-                <div class="setting-label-group">
-                  <span class="setting-label">{$_('settings_notifications.coach.message')}</span>
-                  <span class="setting-hint">{$_('settings_notifications.coach.message_desc')}</span>
-                </div>
-                <Toggle bind:checked={$notifCoachMessage} />
-              </div>
-              {#if $notifCoachMessage}
-                <div class="setting-row">
-                  <div class="setting-label-group">
-                    <span class="setting-label">{$_('settings_notifications.coach.email')}</span>
-                    <span class="setting-hint">{$_('settings_notifications.coach.email_desc')}</span>
-                  </div>
-                  <Toggle bind:checked={$notifCoachMessageEmail} />
-                </div>
-              {/if}
-            {/if}
-            {#if $coachTab}
-              <div class="setting-row">
-                <div class="setting-label-group">
-                  <span class="setting-label">{$_('settings_notifications.coach.recommendation')}</span>
-                  <span class="setting-hint">{$_('settings_notifications.coach.recommendation_desc')}</span>
-                </div>
-                <Toggle bind:checked={$notifCoachRecommendation} />
-              </div>
-            {/if}
-            {#if isCoach && $inCoaching}
-              <div class="setting-row">
-                <div class="setting-label-group">
-                  <span class="setting-label">{$_('settings_notifications.coach.answer')}</span>
-                  <span class="setting-hint">{$_('settings_notifications.coach.answer_desc')}</span>
-                </div>
-                <Toggle bind:checked={$notifClientAnswer} />
-              </div>
-            {/if}
-            {#if isCoach}
-            <div class="setting-row">
-              <div class="setting-label-group">
-                <span class="setting-label">{$_('settings_notifications.coach.member_completes')}</span>
-                <span class="setting-hint">{$_('settings_notifications.coach.member_completes_desc')}</span>
-              </div>
-              <Toggle bind:checked={$notifMemberCompletes} />
-            </div>
-            <div class="setting-row">
-              <div class="setting-label-group">
-                <span class="setting-label">{$_('settings_notifications.coach.member_missed')}</span>
-                <span class="setting-hint">{$_('settings_notifications.coach.member_missed_desc')}</span>
-              </div>
-              <Toggle bind:checked={$notifMemberMissed} />
-            </div>
-            <div class="setting-row">
-              <div class="setting-label-group">
-                <span class="setting-label">{$_('settings_notifications.coach.member_reply')}</span>
-                <span class="setting-hint">{$_('settings_notifications.coach.member_reply_desc')}</span>
-              </div>
-              <Toggle bind:checked={$notifMemberReply} />
-            </div>
-            {/if}
-          </div>
-        {/if}
 
         <p class="sub-label">{$_('settings_notifications.sections.summaries')}</p>
         <div class="card">

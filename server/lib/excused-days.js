@@ -1,8 +1,8 @@
 /**
  * Excused days (issue #121): one row per account and date, with a reason
  * (injury, illness, appointment, other) and an optional note. The app's
- * routes (routes/excused-days.js), the sync pull, the coaching view, the
- * weekly summary, MCP and /api/v1 all read and write through here.
+ * routes (routes/excused-days.js), the sync pull, the weekly
+ * summary, MCP and /api/v1 all read and write through here.
  *
  * Writes follow the newer edit (lib/newer-wins.js) like every other row a
  * device can change offline: a queued edit made before a later one made
@@ -16,17 +16,6 @@ import { cleanExcuse, isCalendarDate } from '../../src/lib/trained-day.js';
 
 const FIELDS = ['reason', 'note'];
 
-// A coach already told that a prescribed day was missed hears it as
-// excused once the client excuses it, and as missed again if the excuse is
-// removed: the feed and the prescription list then agree (issue #121).
-function _relabelPrescriptions(userId, date, from, to) {
-  if (userId == null) return;
-  db.prepare(
-    `UPDATE OR IGNORE coach_activity SET kind = ?
-      WHERE kind = ? AND member_id = ?
-        AND prescription_id IN (SELECT id FROM coach_prescriptions WHERE member_id = ? AND date = ?)`
-  ).run(to, from, userId, userId, date);
-}
 const _who = (userId) => (userId == null ? 'user_id IS NULL' : 'user_id = ?');
 const _args = (userId, ...rest) => (userId == null ? rest : [userId, ...rest]);
 
@@ -95,7 +84,6 @@ export function saveExcusedDay(userId, date, input, req = _noHeaders) {
       db.prepare(`INSERT INTO excused_days (user_id, date, reason, note, field_times) VALUES (?, ?, ?, ?, ?)`)
         .run(userId, date, clean.reason, clean.note, times);
     }
-    _relabelPrescriptions(userId, date, 'prescription_missed', 'prescription_excused');
     return { excused: excusedOut(_row(userId, date)), created: true };
   }
   // Only the fields the request sent: a note left out stays as it is.
@@ -121,6 +109,5 @@ export function removeExcusedDay(userId, date, req = _noHeaders) {
   const times = { ...fieldTimes(existing), _removed: new Date(editedAt(req)).toISOString() };
   db.prepare(`UPDATE excused_days SET deleted_at = datetime('now'), field_times = ? WHERE id = ?`)
     .run(JSON.stringify(times), existing.id);
-  _relabelPrescriptions(userId, date, 'prescription_excused', 'prescription_missed');
   return { ok: true, removed: true };
 }

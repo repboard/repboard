@@ -8,17 +8,9 @@
  * stored. It is written only when it changes.
  *
  * Read where the server works out an account's "today" without the account
- * asking: the coach's view of a client, a client's missed prescriptions,
- * MCP get_active_program, /api/v1 and the program.advanced webhook (through
- * program-pause.js), the streaks, the coach's client list (workouts this
- * week), a client's waiting prescriptions, and the scheduler's reminders and
- * weekly summary. With none kept, the order is:
- *   1. the zone the account's own app said last (kept, above);
- *   2. the zone the coach's browser or app is saying right now (`?tz=` on
- *      the coach's request), when a coach is viewing a client: used for that
- *      one request, never kept as the client's;
- *   3. the server's own zone (what the scheduler and the webhooks, which
- *      have no request, always get when none is kept).
+ * asking: MCP get_active_program, /api/v1 and the program.advanced webhook
+ * (through program-pause.js), the streaks, and the scheduler's reminders and
+ * weekly summary. With none kept, it is the server's own zone.
  */
 import db from '../db.js';
 import { anchorTime, dayOf } from './programWeek.js';
@@ -40,9 +32,9 @@ function _parse(raw) {
 }
 
 /**
- * The zone to work out `userId`'s days in for someone else: the one their
- * app said last, else `fallbackZone` (the coach's, from their request) when
- * it's a real one, else undefined (the server's). Never stores anything.
+ * The zone to work out `userId`'s days in when their app isn't asking: the
+ * one it said last, else `fallbackZone` when it's a real one, else undefined
+ * (the server's). Never stores anything.
  */
 export function zoneFor(userId, fallbackZone) {
   return userZone(userId) ?? (isValidTimeZone(fallbackZone) ? fallbackZone : undefined);

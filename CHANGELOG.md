@@ -9,6 +9,7 @@
 - **WODs over MCP and the REST API**: `log_wod` records one and `get_wods` reads the history. A benchmark needs only its name and score, and a WOD already scored is replaced only when asked.
 - **Weights for percentage work**: Gym Tools has a % Work tab. Type a line such as `Back squat 5x3 @ 75%` for the weight of each set, from the estimated 1RM on your records page. Settings > Workout > Weight Step sets what the weights round to.
 - **Load Workout offers workouts to do**: your own named ones, the girls, 19 hero workouts, and a Hyrox sim and half sim, each with your best score. A loaded WOD goes beside the day's lifts, ready to score. A program's workouts are on its Diary card.
+- **Removed: coaching.** The Coaching pages, messages, feedback, prescribed workouts and the Trainer role are gone; a Trainer from LiftTrace becomes a Member. A LiftTrace database still opens and its backups still restore, without the coaching data. Your own set videos stay.
 
 ---
 

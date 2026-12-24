@@ -15,8 +15,8 @@ export function newUuid() {
 }
 
 /**
- * Exercises copied into a day from somewhere else (a template, a
- * prescription, yesterday, a recent workout) are new entries on that day,
+ * Exercises copied into a day from somewhere else (a template,
+ * yesterday, a recent workout) are new entries on that day,
  * so they get new ids. Keeping the source's ids broke re-adding (issue #99):
  * templates keep the same exercise ids forever, so after Clear Workout
  * tombstoned them for the day, loading the same template again sent ids

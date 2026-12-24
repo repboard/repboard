@@ -211,65 +211,6 @@ function _statRow(icon, label, value) {
   </tr>`;
 }
 
-// ── Coach Feedback Notification ────────────────────────────────────────────
-// Fired when a trainer posts a NEW feedback note on a trainee's workout via
-// POST /api/trainer/feedback. Best-effort and non-blocking; sending failure
-// never breaks the feedback insert. Skip conditions live at the call site
-// (no email address, self-feedback, opt-out, SMTP unconfigured).
-export async function sendCoachFeedback(email, workoutName, coachName, feedbackText, viewUrl) {
-  if (!email) return;
-  const origin      = new URL(viewUrl).origin;
-  const safeCoach   = _escapeHtml(coachName || 'Your coach');
-  const safeWorkout = _escapeHtml(workoutName || 'your workout');
-  const raw         = String(feedbackText || '').trim();
-  const max         = 120;
-  const trimmed     = raw.length > max ? raw.slice(0, max - 1) + '…' : raw;
-  const safePreview = _escapeHtml(trimmed);
-  const body = `
-    ${greeting(null)}
-    <p style="margin:0 0 10px;font-size:22px;font-weight:700;color:#FFFFFF;line-height:1.3;">
-      ${safeCoach} left feedback on your workout
-    </p>
-    <p style="margin:0 0 16px;font-size:15px;color:#8A93A8;line-height:1.7;">
-      New note on <strong style="color:#FFFFFF;">${safeWorkout}</strong>.
-    </p>
-    ${safePreview ? `<blockquote style="margin:0 0 24px;padding:14px 18px;background-color:#0D0F14;border-left:3px solid #FF7433;border-radius:6px;font-size:14px;color:#C8CDD9;line-height:1.6;font-style:italic;">${safePreview}</blockquote>` : ''}
-    ${ctaButton(viewUrl, 'View Workout')}
-    ${fallbackUrl(viewUrl)}`;
-  await sendMail({
-    to: email,
-    subject: `${coachName || 'Your coach'} left feedback on your workout`,
-    html: emailWrapper(origin, body, 'You received this because coach-feedback notifications are enabled in your settings.'),
-    text: `${coachName || 'Your coach'} left feedback on ${workoutName || 'your workout'}.\n\n${raw ? `"${raw}"\n\n` : ''}Open it: ${viewUrl}`,
-  });
-}
-
-/**
- * A new coaching message: who wrote, never what. At most one per
- * conversation every 30 minutes (lib/coaching-messages.js decides).
- */
-export async function sendCoachMessage(email, senderName, appUrl) {
-  if (!email) return;
-  const origin = new URL(appUrl).origin;
-  const who = `<strong style="color:#FFFFFF;">${_escapeHtml(senderName || 'Someone')}</strong>`;
-  const body = `
-    ${greeting(null)}
-    <p style="margin:0 0 10px;font-size:22px;font-weight:700;color:#FFFFFF;line-height:1.3;">
-      New Message
-    </p>
-    <p style="margin:0 0 24px;font-size:15px;color:#8A93A8;line-height:1.7;">
-      ${who} sent you a message in LiftTrace. Open the app to read it.
-    </p>
-    ${ctaButton(appUrl, 'Open LiftTrace')}
-    ${fallbackUrl(appUrl)}`;
-  await sendMail({
-    to: email,
-    subject: `New message from ${senderName || 'your coach'}`,
-    html: emailWrapper(origin, body, 'You get this because you turned on email for new coaching messages. Turn it off in Settings, Notifications.'),
-    text: `${senderName || 'Someone'} sent you a message in LiftTrace. Open the app to read it:\n${appUrl}\n\nTurn these emails off in Settings, Notifications.`,
-  });
-}
-
 /**
  * Weekly summary (issue #98). `summary` comes from buildWeeklySummary in
  * lib/weekly-summary.js. Charts are plain table bars: mail clients drop

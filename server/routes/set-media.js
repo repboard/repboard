@@ -6,7 +6,7 @@
  * upload route unaware of workouts and reusable.
  *
  * The bytes are never served from /uploads (see lib/set-media.js); they come
- * from GET /:id/file, which checks the row's owner and that owner's trainer.
+ * from GET /:id/file, which checks the row's owner.
  */
 import express from 'express';
 import db from '../db.js';
@@ -39,7 +39,7 @@ function ownWorkout(userId, workoutId) {
 
 // GET /api/set-media?date=YYYY-MM-DD, a day's clips, so the Diary can mark
 // which sets have footage without fetching any video.
-// GET /api/set-media?workout_id=N, one session's clips, with coach notes.
+// GET /api/set-media?workout_id=N, one session's clips.
 router.get('/', wrap((req, res) => {
   const userId = uid(req);
   if (req.query.workout_id) {
@@ -88,8 +88,7 @@ router.post('/', wrap((req, res) => {
   });
 }));
 
-// GET /api/set-media/:id/file, the video itself, for the owner or their
-// trainer. Range requests matter here in a way they never did for photos: a
+// GET /api/set-media/:id/file, the video itself, for its owner. Range requests matter here in a way they never did for photos: a
 // <video> element seeks by asking for byte ranges, and res.sendFile answers
 // those (Accept-Ranges plus 206), so scrubbing works.
 router.get('/:id/file', wrap((req, res) => {
@@ -113,9 +112,6 @@ router.delete('/:id', wrap((req, res) => {
   if (!row) return res.status(404).json({ error: 'Not found' });
 
   db.prepare("UPDATE set_media SET deleted_at = datetime('now') WHERE id = ?").run(id);
-  // A note that pointed at this clip keeps its words and loses the pointer,
-  // rather than being deleted along with footage the coach did not own.
-  db.prepare('UPDATE coach_feedback SET media_id = NULL, media_time_sec = NULL WHERE media_id = ?').run(id);
   unlinkMediaFile(row.url);
   res.json({ ok: true });
 }));

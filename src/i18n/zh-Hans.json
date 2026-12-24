@@ -73,9 +73,6 @@
     "progress": {
       "title": "进度"
     },
-    "coaching": {
-      "title": "教练"
-    },
     "settings": {
       "title": "设置"
     },
@@ -266,15 +263,11 @@
     "confirm": {
       "delete_cardio_title": "删除有氧训练？",
       "delete_cardio_msg": "{activity} · {duration} 分钟",
-      "delete_reply_title": "删除你的回复？",
-      "delete_reply_msg": "你对这条备注的回复将被删除。",
       "replace_workout_title": "替换训练？",
       "replace_confirm": "替换",
       "start_new_session": "开始新训练",
-      "replace_suggested_msg": "加载推荐的训练将覆盖你今天的当前训练。",
       "replace_template_msg": "选择新模板将覆盖你今天的当前训练。",
       "load_over_msg": "这会覆盖当前打开的训练中的内容。",
-      "replace_prescribed_msg": "加载指定的训练将覆盖你今天的当前训练。",
       "reset_timer_title": "放弃这次计时？",
       "reset_timer_msg": "计时将停止，本次训练将回到未记录时长的状态。",
       "reset_timer_confirm": "放弃",
@@ -494,7 +487,6 @@
       "role": "角色",
       "role_admin": "管理员",
       "role_member": "成员",
-      "role_trainer": "教练",
       "role_self_suffix": "（你）",
       "create": "创建",
       "creating": "正在创建…",
@@ -544,8 +536,6 @@
       "revoke_confirm": "撤销",
       "err_could_not_revoke": "无法撤销邀请",
       "invite_revoked": "邀请已撤销",
-      "trainer_assigned": "已分配教练",
-      "trainer_removed": "已移除教练",
       "err_invite_email": "输入有效的电子邮箱，或留空以生成可分享的链接",
       "err_failed_create_invite": "创建邀请失败",
       "err_could_not_create_invite": "无法创建邀请",
@@ -555,9 +545,7 @@
       "network_error": "网络错误",
       "save_failed_status": "保存失败（{status}）",
       "role_member_opt": "成员",
-      "role_trainer_opt": "教练",
       "role_admin_opt": "管理员",
-      "no_trainer": "无教练",
       "pending_invites": "待处理的邀请",
       "strong_passwords": "要求强密码",
       "session_never": "永不过期",
@@ -573,7 +561,6 @@
       "show": "显示",
       "disable_um_hint": "删除所有账户，应用变为开放访问",
       "generate_invite_link": "生成邀请链接",
-      "coach_option": "教练 {name}",
       "delete_user": "删除用户",
       "strong_passwords_desc": "在标准的 8 字符 + 大小写混合 + 数字 + 符号规则之上，拒绝弱密码（zxcvbn 评分低于 3）。影响新注册、邀请和密码修改。现有密码不会被重新检查。",
       "reset_password_prompt": "为 {name} 设置新密码\n\n（必须为 8+ 字符，包含大写、小写、数字和特殊字符。）"
@@ -678,23 +665,8 @@
     "playback_failed": "该视频片段无法播放。",
     "delete": "删除视频片段",
     "delete_failed": "该视频片段无法删除。",
-    "no_note": "此组还没有教练备注。",
-    "your_coach": "你的教练",
-    "jump_to": "跳转到 {time}",
-    "your_reply": "你的回复",
-    "reply_placeholder": "回复你的教练",
-    "reply_failed": "该回复无法发送。",
-    "send": "发送",
     "has_clip": "观看此组",
-    "film_set": "拍摄一组",
-    "note_at": "备注时间点",
-    "mark_here": "在视频暂停处标记备注",
-    "note_placeholder": "他们应该改进什么？",
-    "save_note": "保存备注",
-    "note_failed": "该备注无法保存。",
-    "watch": "观看",
-    "watch_set": "第 {n} 组",
-    "their_reply": "他们的回复"
+    "film_set": "拍摄一组"
   },
   "hold_timer": {
     "label": "保持",
@@ -723,9 +695,6 @@
     "density_compact": "紧凑",
     "density_comfortable": "舒适"
   },
-  "coaching_dialogs": {
-    "cancel": "取消"
-  },
   "workout_frequency_chart": {
     "title": "每周训练次数",
     "this_week": "本周"
@@ -740,9 +709,7 @@
     "time_format": "时间格式"
   },
   "superset_card": {
-    "superset": "超级组",
-    "delete": "删除",
-    "cancel": "取消"
+    "superset": "超级组"
   },
   "muscle_recovery": {
     "title": "肌肉恢复",
@@ -1015,7 +982,6 @@
   "program_detail": {
     "toast": {
       "settings_saved": "计划设置已保存",
-      "assigned_to": "已分配给 {name}",
       "set_active": "计划已设为激活",
       "deactivated": "计划已停用",
       "workout_added": "训练已添加",
@@ -1025,7 +991,6 @@
     },
     "workouts": "训练",
     "add_workout": "添加训练",
-    "assign_hint": "选择要分配 {name} 给的成员：",
     "advance_week_by": "推进周数",
     "option_sessions": "完成的训练次数",
     "past_final_week": "超过最后一周",
@@ -1064,9 +1029,6 @@
   },
   "diary_extra": {
     "toast": {
-      "reply_failed": "回复失败",
-      "cant_load_template": "无法加载模板",
-      "no_exercises": "此训练处方没有动作",
       "loaded_named": "已加载“{name}”",
       "loaded_workout": "已加载“{name}”",
       "workout_fallback": "训练",
@@ -1077,18 +1039,13 @@
     },
     "sets": "组数",
     "exercises": "动作",
-    "reply_ph": "回复你的教练…",
-    "delete": "删除",
-    "cancel": "取消",
     "active_program": "激活的计划",
     "tap_pick_workout": "点击选择训练",
-    "coach_pick": "教练推荐",
     "last_workout": "上次训练",
     "untitled_workout": "未命名训练",
     "notes_ph": "训练备注...",
     "load_workout": "加载训练",
     "auto": "自动",
-    "mark_all_seen": "全部标记为已读",
     "add_menu_title": "添加",
     "add_exercise_action": "添加动作",
     "exercise_count": "{count, plural, one {#个动作} other {#个动作}}"
@@ -1397,50 +1354,6 @@
       "deleted": "照片已删除",
       "delete_failed": "无法删除照片",
       "load_failed": "无法加载进展照片"
-    }
-  },
-  "coaching": {
-    "toast": {
-      "program_active": "{program} 现在是 {name} 的激活计划",
-      "feedback_saved": "反馈已保存",
-      "feedback_removed": "反馈已移除",
-      "note_saved": "备注已保存",
-      "note_removed": "备注已移除",
-      "program_removed": "计划已移除",
-      "pick_template": "选择训练模板",
-      "workout_prescribed": "训练已指定",
-      "pick_program": "选择计划",
-      "prescription_updated": "处方已更新",
-      "prescription_removed": "处方已移除"
-    },
-    "mark_all_seen": "全部标记为已读",
-    "stat_streak": "连续天数",
-    "stat_recent": "最近训练",
-    "stat_active": "激活的计划",
-    "programs": "计划",
-    "active": "已激活",
-    "prescribed": "指定的训练",
-    "completed": "已完成",
-    "missed": "未完成",
-    "recent_workouts": "最近训练",
-    "assign_hint": "选择一个你的计划分配给 {name}。",
-    "program_label": "计划",
-    "make_active": "将其设为他们的激活计划",
-    "cancel": "取消",
-    "date": "日期",
-    "duration": "时长",
-    "feedback_ph": "动作姿势、强度、下一步推进什么…",
-    "notes": "备注",
-    "template": "训练模板",
-    "confirm": {
-      "delete_note_title": "删除此备注？",
-      "delete_workout_note_msg": "你对此训练的反馈将被移除。",
-      "delete_exercise_note_msg": "你对此动作的备注将被移除。",
-      "remove_program_title": "移除计划？",
-      "remove_program_msg": "从 {name} 已分配的计划中移除 {program}？",
-      "remove_confirm": "移除",
-      "remove_prescription_title": "移除处方？",
-      "remove_prescription_msg": "该成员将不再在其日志中看到此处方。"
     }
   },
   "settings_main": {
@@ -1858,7 +1771,7 @@
       "clear_6m": "删除超过 6 个月的",
       "clear_1m": "删除超过 1 个月的",
       "confirm_title": "删除较旧的片段？",
-      "confirm_msg": "在 {date} 之前拍摄的所有片段及其文件都将被删除。其上的教练备注将保留。",
+      "confirm_msg": "在 {date} 之前拍摄的所有片段及其文件都将被删除。",
       "cleared": "已删除 {count} 个片段",
       "clear_failed": "那些片段无法删除。"
     }
@@ -1868,7 +1781,6 @@
       "delivery": "投递",
       "scheduled_reminders": "定时提醒",
       "alerts": "提醒与庆祝",
-      "coaching": "教练",
       "summaries": "摘要"
     },
     "toast": {
@@ -1922,17 +1834,7 @@
       "complete": "训练完成",
       "complete_desc": "所有组完成后庆祝",
       "prs": "个人纪录",
-      "prs_desc": "创下新 PR 时庆祝",
-      "coach_feedback": "教练反馈",
-      "coach_feedback_desc": "当教练在训练上留下备注时提醒"
-    },
-    "coach": {
-      "member_completes": "成员完成指定训练",
-      "member_completes_desc": "当成员完成你当天指定的训练时推送",
-      "member_missed": "成员错过指定训练",
-      "member_missed_desc": "在指定日期的训练日后第二天早上，若未完成训练则推送",
-      "member_reply": "成员回复了反馈",
-      "member_reply_desc": "当学员回复你的某条备注时推送"
+      "prs_desc": "创下新 PR 时庆祝"
     },
     "summaries": {
       "weekly": "每周摘要",

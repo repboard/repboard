@@ -44,7 +44,7 @@ export function resolveUploadPath(url) {
  *
  * set-videos: the same argument for footage of someone lifting in their gym
  * (issue #57). Read only through GET /api/set-media/:id/file, which checks
- * the row's owner and that owner's trainer.
+ * the row's owner.
  *
  * backups: BACKUPS_PATH defaults to a directory INSIDE UPLOADS_PATH, and a
  * full-backup ZIP contains every user's photos, password hashes, reset
@@ -53,9 +53,9 @@ export function resolveUploadPath(url) {
  * the artefact itself from the pre-auth static tree handed the same data to
  * anyone. Gating photos while leaving this open would have achieved nothing.
  *
- * coaching: photos sent in a coach and client's conversation. Read only
- * through GET /api/coaching/photos/:name, which serves them to the two
- * people in that conversation.
+ * coaching: photos LiftTrace kept from coach and client conversations.
+ * RepBoard has no coaching, but an uploads folder it takes over may still
+ * hold them: never served.
  */
 const PRIVATE_SUBDIRS = ['body-stats', 'backups', 'set-videos', 'coaching'];
 

@@ -50,7 +50,6 @@ import { SYNC_FIELDS, syncOf } from '../lib/sync-fields.js';
 import { canChangeExercise } from '../lib/exercise-owner.js';
 import { localizeDataUrl } from '../lib/image-localizer.js';
 import { canChangeProgram, cleanWorkoutRefs, programFor, toId, visibleProgramsSql, visibleTemplatesSql } from '../lib/program-access.js';
-import { readablePairingIds, messageOut } from '../lib/coaching-messages.js';
 import { soloStart } from '../lib/solo-program.js';
 import { rememberZone } from '../lib/user-zone.js';
 import { clientSettingRaw, settingToStoreRaw } from '../lib/secret-settings.js';
@@ -216,7 +215,7 @@ function toSqlTime(iso) {
 router.get('/pull', wrap((req, res) => {
   const u = uid(req);
   // The phone's zone (?tz=), kept for the account so its "today" is right
-  // where the server works one out for it, the coach's view of it included
+  // where the server works one out for it
   // (lib/user-zone.js, issue #121).
   rememberZone(u, req.query.tz);
   const since = req.query.since || '1970-01-01T00:00:00.000Z';
@@ -256,17 +255,12 @@ router.get('/pull', wrap((req, res) => {
       ORDER BY p.updated_at`
   ).all(sinceSql, ...visible.args).map(parseRow);
 
-  // Days also go to the athlete a coach prescribed one to, and arrive
-  // when they are prescribed: the day itself may not have changed in months.
   const visibleDays = visibleTemplatesSql(u);
-  const prescribedSince = u != null
-    ? 'OR EXISTS (SELECT 1 FROM coach_prescriptions cp WHERE cp.template_id = t.id AND cp.member_id = ? AND cp.created_at >= ?)'
-    : '';
   const workout_templates = db.prepare(
     `SELECT t.* FROM workout_templates t JOIN programs p ON p.id = t.program_id
-      WHERE (t.updated_at >= ? ${prescribedSince}) AND ${visibleDays.sql}
+      WHERE t.updated_at >= ? AND ${visibleDays.sql}
       ORDER BY t.updated_at`
-  ).all(sinceSql, ...(u != null ? [u, sinceSql] : []), ...visibleDays.args).map(parseRow);
+  ).all(sinceSql, ...visibleDays.args).map(parseRow);
 
   const program_assignments = u != null
     ? db.prepare(
@@ -397,20 +391,6 @@ router.get('/pull', wrap((req, res) => {
       : null;
   }
 
-  // Coaching conversations, only for an app that asks (?coaching=1): an
-  // Android app from before them gets exactly the answer it always did.
-  // `coaching.pairings` lists every conversation this person may still read,
-  // so the phone drops one a coach no longer has.
-  const coachingOut = {};
-  if (req.query.coaching === '1' && u != null) {
-    const pairings = readablePairingIds(u);
-    const msgs = pairings.length
-      ? db.prepare(`SELECT * FROM coach_messages WHERE updated_at >= ? AND pairing_id IN (${pairings.map(() => '?').join(',')}) ORDER BY updated_at, id`).all(sinceSql, ...pairings)
-      : [];
-    coachingOut.coach_messages = msgs.map(messageOut);
-    coachingOut.coaching = { pairings };
-  }
-
   logger.debug?.(`[sync] pull since=${sinceSql} user=${u ?? '-'}: exercises=${exercises.length} programs=${programs.length} templates=${workout_templates.length} assignments=${program_assignments.length} workouts=${workout_log.length} body=${body_stats_log.length} settings=${settings.length} chat=${ai_chat_history.length} tombstones=${workout_tombstones.length}`);
 
   sendMaybeGzipped(req, res, {
@@ -428,7 +408,6 @@ router.get('/pull', wrap((req, res) => {
     ai_chat_history,
     keep,
     ...(u == null ? { solo_active } : {}),
-    ...coachingOut,
     server_time: serverTime,
   });
 }));
@@ -958,7 +937,6 @@ router.post('/push', wrap((req, res) => {
       if (!existing) continue;
       if (m.deleted_at && !existing.deleted_at && wins(m.updated_at, existing.updated_at)) {
         db.prepare(`UPDATE set_media SET deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`).run(existing.id);
-        db.prepare('UPDATE coach_feedback SET media_id = NULL, media_time_sec = NULL WHERE media_id = ?').run(existing.id);
       }
       result.set_media.push({ client_id: m.client_id, server_id: existing.id });
     }

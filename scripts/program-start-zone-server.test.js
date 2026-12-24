@@ -12,9 +12,7 @@
  *   goes on following it, from the same start, with the same workouts
  *   counted.
  * - The account's zone, as its app said it last (`?tz=` on a program read
- *   or a pull), is kept, and the coach's view of the client (week, pause,
- *   streak), MCP, the client's missed prescriptions and their streaks count
- *   their days in it. A zone that isn't one is never kept, and a different
+ *   or a pull), is kept, and MCP and their streaks count their days in it. A zone that isn't one is never kept, and a different
  *   one is taken only 12 hours after the last (scripts/user-zone-fallback-server.test.js).
  * - The Programs card's "Week N" for a one-week program counts calendar
  *   days at the athlete's midnight, not 24-hour blocks.
@@ -84,7 +82,6 @@ function server() {
     const { user } = await s.ok('admin', 'POST', '/api/auth/register', { username: name, password: PW, role });
     s.ids[name] = user.id;
     s.tok[name] = serverRequire('jsonwebtoken').sign({ id: user.id, username: name, role: user.role }, JWT_SECRET, { expiresIn: '1h' });
-    if (role === 'member') await s.ok('admin', 'PUT', `/api/auth/users/${user.id}/trainer`, { trainer_id: null });
   };
   s.close = async () => { await s.stop(); rmSync(s.dir, { recursive: true, force: true }); };
   return s;
@@ -304,28 +301,26 @@ test('turning accounts off and on again: the program followed, its start and its
   } finally { await S.close(); }
 });
 
-test("the coach's view of a client counts the client's days, in the zone the client's app said last", { skip }, async () => {
+test("a program counts the athlete's days, in the zone their app said last, and that zone is kept", { skip }, async () => {
   const S = server();
   await S.boot();
   try {
     await S.ok(null, 'POST', '/api/auth/register', { username: 'admin', password: PW });
     S.tok.admin = (await S.ok(null, 'POST', '/api/auth/login', { username: 'admin', password: PW })).token;
-    await S.user('coach', 'trainer');
     await S.user('client', 'member');
-    const r = await S.ok('coach', 'POST', `/api/trainer/members/${S.ids.client}`, {});
-    await S.ok('client', 'POST', `/api/coaching/pairings/${r.id}/accept`);
     const zToday = dayIn(ZONE);
-    const p = await S.ok('coach', 'POST', '/api/programs', { name: 'Coach Block', duration_weeks: 4, advance_mode: 'calendar' });
-    await S.ok('coach', 'POST', `/api/programs/${p.id}/assign`, { user_id: S.ids.client, start_date: shift(zToday, -14), make_active: true });
+    const p = await S.ok('client', 'POST', '/api/programs', { name: 'Block', duration_weeks: 4, advance_mode: 'calendar' });
+    await S.ok('client', 'POST', `/api/programs/${p.id}/activate`);
+    S.sql((d) => d.prepare('UPDATE program_assignments SET start_date = ? WHERE program_id = ?').run(shift(zToday, -14), p.id));
     await S.ok('client', 'PUT', `/api/excused-days/${zToday}`, { reason: 'injury' });
     await S.ok('client', 'PUT', `/api/workout/${shift(zToday, -2)}`, { exercises: lift });
     await S.ok('client', 'PUT', `/api/workout/${shift(zToday, -1)}`, { exercises: lift });
-    const view = async (tz) => S.ok('coach', 'GET', `/api/trainer/members/${S.ids.client}${tz ? `?tz=${tz}` : ''}`);
-    // Not known yet: the server's day (UTC), whatever the coach's zone.
+    const mcpWeek = async () => { const m = JSON.parse(await S.node(`const m = await import('./lib/mcp/tools/get-active-program.js'); console.log(JSON.stringify(m.getActiveProgramCore(${S.ids.client})));`)); return { week: m.current_week, pausedDays: m.paused_days }; };
+    // Not known yet: the server's day (UTC).
     // Ahead of UTC: 13 days in there, today's excuse not come yet; behind
     // it: 15 days in, the excuse a day ago.
     const utc = zToday > UTC_TODAY() ? { week: 2, pausedDays: 0 } : { week: 3, pausedDays: 1 };
-    assert.deepEqual(week((await view()).active_program), utc, 'unknown: the server\'s today');
+    assert.deepEqual(await mcpWeek(), utc, 'unknown: the server\'s today');
     // A zone that isn't one is never kept.
     await S.ok('client', 'GET', '/api/programs?tz=Not/AZone');
     assert.equal(S.sql((d) => d.prepare("SELECT value FROM user_settings WHERE user_id = ? AND key = 'timezone'").get(S.ids.client)), undefined);
@@ -333,19 +328,11 @@ test("the coach's view of a client counts the client's days, in the zone the cli
     const mine = (await S.ok('client', 'GET', `/api/programs?tz=${encodeURIComponent(ZONE)}`)).find((x) => x.id === p.id);
     assert.deepEqual(week(mine), { week: 2, pausedDays: 1 }, '14 days in, one excused today');
     assert.equal(S.sql((d) => d.prepare("SELECT value FROM user_settings WHERE user_id = ? AND key = 'timezone'").get(S.ids.client).value), JSON.stringify(ZONE));
-    for (const tz of [undefined, 'UTC', 'America/New_York']) {
-      const o = await view(tz);
-      assert.deepEqual(week(o.active_program), week(mine), `the coach (zone ${tz}) sees what the client sees`);
-      assert.equal(o.streak, 2, "the streak runs to the client's today");
-      assert.ok(o.excused_days.some((e) => e.date === zToday));
-    }
     // MCP's (no zone sent).
-    const mcp = JSON.parse(await S.node(`const m = await import('./lib/mcp/tools/get-active-program.js'); console.log(JSON.stringify(m.getActiveProgramCore(${S.ids.client})));`));
-    assert.deepEqual({ week: mcp.current_week, pausedDays: mcp.paused_days }, week(mine));
-    // Trained today (theirs): 3 days running, for the coach and in their own
+    assert.deepEqual(await mcpWeek(), week(mine));
+    // Trained today (theirs): 3 days running in their
     // statistics (a day ahead of the server's today, when they're ahead).
     await S.ok('client', 'PUT', `/api/workout/${zToday}`, { exercises: lift });
-    assert.equal((await view('UTC')).streak, 3);
     assert.equal((await S.ok('client', 'GET', '/api/stats/streaks')).currentStreak, 3);
     // The phone's pull says it too; written only when it changes, and a
     // different zone only once the one kept is 12 hours old (user-zone.js).
@@ -355,28 +342,6 @@ test("the coach's view of a client counts the client's days, in the zone the cli
     S.sql((d) => d.prepare("UPDATE user_settings SET updated_at = '2000-01-01 00:00:00' WHERE user_id = ? AND key = 'timezone'").run(S.ids.client));
     await S.ok('client', 'GET', '/api/sync/pull?since=2999-01-01T00:00:00.000Z&tz=Europe/Paris');
     assert.equal(S.sql((d) => d.prepare("SELECT updated_at FROM user_settings WHERE user_id = ? AND key = 'timezone'").get(S.ids.client).updated_at), '2000-01-01 00:00:00', 'the same zone: no write');
-  } finally { await S.close(); }
-});
-
-test("a client's prescription is missed once their day is over, in their zone", { skip }, async () => {
-  const S = server();
-  await S.boot();
-  try {
-    await S.ok(null, 'POST', '/api/auth/register', { username: 'admin', password: PW });
-    S.tok.admin = (await S.ok(null, 'POST', '/api/auth/login', { username: 'admin', password: PW })).token;
-    await S.user('coach', 'trainer');
-    await S.user('client', 'member');
-    const r = await S.ok('coach', 'POST', `/api/trainer/members/${S.ids.client}`, {});
-    await S.ok('client', 'POST', `/api/coaching/pairings/${r.id}/accept`);
-    await S.ok('client', 'GET', `/api/programs?tz=${encodeURIComponent(ZONE)}`);
-    // The earlier of the client's today and UTC's: over for the client only
-    // when it is before their today.
-    const zToday = dayIn(ZONE), utc = UTC_TODAY();
-    const date = zToday < utc ? zToday : utc;
-    const id = S.sql((d) => d.prepare(`INSERT INTO coach_prescriptions (trainer_id, member_id, name, exercises, date, status) VALUES (?, ?, 'Squats', '[]', ?, 'accepted')`).run(S.ids.coach, S.ids.client, date).lastInsertRowid);
-    await S.node("const m = await import('./lib/coach-activity.js'); m.checkMissedPrescriptions();");
-    const kind = S.sql((d) => d.prepare('SELECT kind FROM coach_activity WHERE prescription_id = ?').get(id)?.kind ?? null);
-    assert.equal(kind, date < zToday ? 'prescription_missed' : null, `${date} in ${ZONE}, today there ${zToday}`);
   } finally { await S.close(); }
 });
 

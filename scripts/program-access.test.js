@@ -4,7 +4,7 @@
  * The routes used to check nothing: any signed-in member could rename or
  * delete someone else's program, add, rewrite and delete its days, and every
  * pull handed every account's days to every device. Verified end to end
- * against a running server (the maker, a coached athlete, a prescribed day,
+ * against a running server (the maker, an assigned athlete,
  * and another account); these pin the rules on the real schema and keep the
  * routes wired to them.
  */
@@ -34,11 +34,9 @@ function seed() {
   const plan = (name, by, vis = 'private') => Number(db.prepare('INSERT INTO programs (name, created_by, visibility) VALUES (?, ?, ?)').run(name, by, vis).lastInsertRowid);
   const day = (p, name) => Number(db.prepare('INSERT INTO workout_templates (program_id, name) VALUES (?, ?)').run(p, name).lastInsertRowid);
   const assigned = plan('Assigned', coach), priv = plan('Private', coach), starter = plan('Starter', null, 'shared'), orphan = plan('Orphan', null);
-  const rxPlan = plan('Rx', coach);
-  const days = { assigned: day(assigned, 'A1'), priv: day(priv, 'P1'), starter: day(starter, 'S1'), rx: day(rxPlan, 'R1') };
+  const days = { assigned: day(assigned, 'A1'), priv: day(priv, 'P1'), starter: day(starter, 'S1') };
   db.prepare('INSERT INTO program_assignments (program_id, assigned_to, assigned_by) VALUES (?, ?, ?)').run(assigned, athlete, coach);
-  db.prepare('INSERT INTO coach_prescriptions (trainer_id, member_id, template_id) VALUES (?, ?, ?)').run(coach, athlete, days.rx);
-  return { coach, athlete, other, assigned, priv, starter, orphan, rxPlan, days };
+  return { coach, athlete, other, assigned, priv, starter, orphan, days };
 }
 
 test('the maker sees and changes their program; nobody else changes it', (t) => {
@@ -62,14 +60,6 @@ test('starters are seen by everyone; a deleted maker\'s program stays private', 
   assert.deepEqual(pick(access.programFor(s.orphan, s.other)), [false, false]);
 });
 
-test('a prescribed day is seen by its athlete without the program', (t) => {
-  if (!access) return t.skip('better-sqlite3 is not built for this Node');
-  const s = seed();
-  assert.deepEqual(pick(access.templateFor(s.days.rx, s.athlete)), [true, false]);
-  assert.deepEqual(pick(access.programFor(s.rxPlan, s.athlete)), [false, false]);
-  assert.deepEqual(pick(access.templateFor(s.days.rx, s.other)), [false, false]);
-});
-
 test('with user management off, everything stays open', (t) => {
   if (!access) return t.skip('better-sqlite3 is not built for this Node');
   const s = seed();
@@ -81,9 +71,9 @@ test('the pull SQL returns the same programs and days as the rules', (t) => {
   if (!access) return t.skip('better-sqlite3 is not built for this Node');
   const s = seed();
   const v = access.visibleTemplatesSql(s.athlete);
-  const names = db.prepare(`SELECT t.name FROM workout_templates t JOIN programs p ON p.id = t.program_id WHERE t.program_id IN (?, ?, ?, ?) AND ${v.sql} ORDER BY t.name`)
-    .all(s.assigned, s.priv, s.starter, s.rxPlan, ...v.args).map(r => r.name);
-  assert.deepEqual(names, ['A1', 'R1', 'S1']);
+  const names = db.prepare(`SELECT t.name FROM workout_templates t JOIN programs p ON p.id = t.program_id WHERE t.program_id IN (?, ?, ?) AND ${v.sql} ORDER BY t.name`)
+    .all(s.assigned, s.priv, s.starter, ...v.args).map(r => r.name);
+  assert.deepEqual(names, ['A1', 'S1']);
   const pv = access.visibleProgramsSql(s.other);
   const progs = db.prepare(`SELECT p.name FROM programs p WHERE p.id IN (?, ?, ?, ?) AND ${pv.sql}`).all(s.assigned, s.priv, s.starter, s.orphan, ...pv.args).map(r => r.name);
   assert.deepEqual(progs, ['Starter']);
@@ -93,7 +83,7 @@ const pick = a => [a.canSee, a.canChange];
 
 test('every program and day route asks program-access', () => {
   const programs = read('../server/routes/programs.js');
-  for (const route of ["router.get('/:id',", "router.put('/:id',", "router.delete('/:id',", "router.post('/:id/activate',", "router.post('/:id/week-cursor',", "router.post('/:id/assign',", "router.put('/:id/reorder',"]) {
+  for (const route of ["router.get('/:id',", "router.put('/:id',", "router.delete('/:id',", "router.post('/:id/activate',", "router.post('/:id/week-cursor',", "router.put('/:id/reorder',"]) {
     const body = programs.slice(programs.indexOf(route)).split('\n}));')[0];
     assert.match(body, /programFor\(/, `${route} checks access`);
   }
@@ -102,9 +92,6 @@ test('every program and day route asks program-access', () => {
     const body = templates.slice(templates.indexOf(route)).split('\n}));')[0];
     assert.match(body, /(programFor|templateFor)\(/, `${route} checks access`);
   }
-  const trainer = read('../server/routes/trainer.js');
-  assert.match(trainer, /if \(template_id && \(!templateFor\(template_id, uid\(req\)\)\.canSee \|\| dayDeleted\(template_id\)\)\)/, 'prescribing a day needs the coach to see it, and it not deleted elsewhere');
-  assert.match(trainer, /!templateFor\(next\.template_id, uid\(req\)\)\.canSee \|\| dayDeleted\(next\.template_id\)/, 'and so does changing it');
 });
 
 test('the sync pull and push go by the same rules', () => {
@@ -131,16 +118,7 @@ test('an id is checked and stored as the same number', (t) => {
   assert.equal(access.toId('40'), 40);
   const templates = read('../server/routes/templates.js');
   assert.match(templates, /const program_id = toId\(req\.body\.program_id\)/);
-  const trainer = read('../server/routes/trainer.js');
-  assert.equal((trainer.match(/toId\(/g) || []).length >= 2, true, 'both prescription routes parse the day id once');
   assert.match(read('../server/routes/sync.js'), /\.run\(toId\(t\.program_id\), t\.name/);
-});
-
-test("a coach can switch on a program their athlete already has", () => {
-  const programs = read('../server/routes/programs.js');
-  const assign = programs.slice(programs.indexOf("router.post('/:id/assign'")).split('\n}));')[0];
-  assert.match(assign, /const alreadyTheirs = db\.prepare\('SELECT 1 FROM program_assignments WHERE program_id = \? AND assigned_to = \?'\)/);
-  assert.match(assign, /if \(!alreadyTheirs && refuse\(/);
 });
 
 test("someone else's program opens without editing controls", () => {

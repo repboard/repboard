@@ -205,8 +205,6 @@
   import Statistics      from './routes/Statistics.svelte';
   import Progress        from './routes/Progress.svelte';
   import Settings        from './routes/Settings.svelte';
-  import Coaching        from './routes/Coaching.svelte';
-  import Coach           from './routes/Coach.svelte';
   import RestTimer       from './components/diary/RestTimer.svelte';
   import WorkoutModeBar  from './components/WorkoutModeBar.svelte';
   import Wizard          from './routes/Wizard.svelte';
@@ -229,9 +227,6 @@
     '/progress':              Progress,
     '/settings':              Settings,
     '/settings/:section':     Settings,
-    '/coach':                 Coach,
-    '/coaching':              Coaching,
-    '/coaching/:memberId':    Coaching,
     '/wizard':                Wizard,
     '/profile':               Profile,
     '/forgot-password':       ForgotPassword,

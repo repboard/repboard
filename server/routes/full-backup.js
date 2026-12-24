@@ -9,7 +9,6 @@ import db, { dedupeExercisesOnce } from '../db.js';
 import { logger } from '../logger.js';
 import { seedSmtpFromEnv } from '../email.js';
 import { seedAiFromEnv } from '../ai.js';
-import { adoptExistingPairings } from '../lib/coaching.js';
 import { isValidTimeZone, processTimeZone } from '../lib/zoned-time.js';
 import { effectiveTimeZone, nextBackupAt, backupFileStamp, newestFirst } from '../lib/backup-schedule.js';
 // Makes the two-step sign-in tables a backup reads and restores (nutritrace#222).
@@ -245,6 +244,9 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+/** An account's role as RepBoard has it: LiftTrace's Trainer is a Member. */
+const _role = (role) => (role === 'admin' ? 'admin' : 'member');
+
 function restoreFromZip(zip) {
   const data = JSON.parse(zip.readAsText('database.json'));
   // Signed-out sessions stay signed out (lib/session-version.js).
@@ -260,7 +262,6 @@ function restoreFromZip(zip) {
     db.prepare('DELETE FROM body_stats_log').run();
     db.prepare('DELETE FROM body_stat_media').run();
     db.prepare('DELETE FROM set_media').run();
-    db.prepare('DELETE FROM coach_prescriptions').run();
     db.prepare('DELETE FROM workout_templates').run();
     db.prepare('DELETE FROM program_assignments').run();
     db.prepare('DELETE FROM programs').run();
@@ -270,31 +271,10 @@ function restoreFromZip(zip) {
     try { db.prepare('DELETE FROM oidc_providers').run(); } catch {}
     db.prepare('DELETE FROM users').run();
 
-    // Two-pass user restore: insert with trainer_id NULL (avoids FK ordering), then fix up
+    // Coaching in a LiftTrace backup (coach_*, users.trainer_id) is skipped:
+    // RepBoard has none. Its Trainers come back as Members.
     const insUser = db.prepare(`INSERT OR IGNORE INTO users (id,username,password_hash,full_name,nickname,email,birthday,gender,avatar_url,role,created_at) VALUES (@id,@username,@password_hash,@full_name,@nickname,@email,@birthday,@gender,@avatar_url,@role,@created_at)`);
-    const linkTrainer = db.prepare('UPDATE users SET trainer_id = ? WHERE id = ?');
-    for (const u of data.users || []) insUser.run(u);
-    for (const u of data.users || []) if (u.trainer_id) linkTrainer.run(u.trainer_id, u.id);
-
-    // Coaching pairings (requests, answers, endings). Emptied with the users
-    // above (they cascade). A backup from before they existed has none: its
-    // trainers are kept as accepted pairings after the restore
-    // (adoptExistingPairings, below).
-    db.prepare('DELETE FROM coach_clients').run();
-    const insPairing = db.prepare(`INSERT OR IGNORE INTO coach_clients (id,coach_id,client_id,status,note,requested_at,responded_at,ended_at,ended_by,updated_at) VALUES (@id,@coach_id,@client_id,@status,@note,@requested_at,@responded_at,@ended_at,@ended_by,@updated_at)`);
-    for (const c of data.coach_clients || []) {
-      insPairing.run({ note: null, responded_at: null, ended_at: null, ended_by: null, ...c,
-        requested_at: c.requested_at || c.updated_at || new Date().toISOString().replace('T', ' ').slice(0, 19),
-        updated_at: c.updated_at || c.requested_at || new Date().toISOString().replace('T', ' ').slice(0, 19) });
-    }
-    // Their conversations (the photos come back with the uploads folder).
-    // updated_at is now, so every phone and browser gets the conversation
-    // again as restored (a message deleted since the backup comes back).
-    db.prepare('DELETE FROM coach_messages').run();
-    const insMessage = db.prepare(`INSERT OR IGNORE INTO coach_messages (id,uuid,pairing_id,sender_id,body,image_url,recommendation_id,read_at,created_at,updated_at,deleted_at) VALUES (@id,@uuid,@pairing_id,@sender_id,@body,@image_url,@recommendation_id,@read_at,COALESCE(@created_at, datetime('now')),datetime('now'),@deleted_at)`);
-    for (const m of data.coach_messages || []) {
-      insMessage.run({ body: null, image_url: null, recommendation_id: null, read_at: null, created_at: null, deleted_at: null, ...m });
-    }
+    for (const u of data.users || []) insUser.run({ ...u, role: _role(u.role) });
 
     // Rows deleted softly come back deleted (deleted_at), here and in every
     // table below that keeps one, so a restore never brings back what was
@@ -315,10 +295,6 @@ function restoreFromZip(zip) {
     const insAssign = db.prepare(`INSERT OR IGNORE INTO program_assignments (id,program_id,assigned_to,assigned_by,start_date,active,assigned_at,week_cursor,week_cursor_session_base,week_cursor_pinned_at,deleted_at) VALUES (@id,@program_id,@assigned_to,@assigned_by,@start_date,@active,@assigned_at,@week_cursor,@week_cursor_session_base,@week_cursor_pinned_at,@deleted_at)`);
     for (const a of data.program_assignments || []) insAssign.run(_withField(_withAssignDefaults(a), 'deleted_at'));
 
-    // A backup from before the Accept step has no status: accepted, as at upgrade.
-    const insPrescription = db.prepare(`INSERT OR IGNORE INTO coach_prescriptions (id,trainer_id,member_id,date,template_id,name,exercises,notes,created_at,status,responded_at) VALUES (@id,@trainer_id,@member_id,@date,@template_id,@name,@exercises,@notes,@created_at,@status,@responded_at)`);
-    for (const cp of data.coach_prescriptions || []) insPrescription.run({ responded_at: null, ...cp, status: cp.status || 'accepted' });
-
     // session_seq: the order of a day's workouts (issue #76); 0, as at
     // upgrade, in a backup from before it.
     const insWorkout = db.prepare(`INSERT OR IGNORE INTO workout_log (id,user_id,date,template_id,program_id,name,exercises,notes,duration_min,completed,created_at,program_week,field_times,deleted_at,session_seq,wod) VALUES (@id,@user_id,@date,@template_id,@program_id,@name,@exercises,@notes,@duration_min,@completed,@created_at,@program_week,@field_times,@deleted_at,@session_seq,@wod)`);
@@ -330,38 +306,6 @@ function restoreFromZip(zip) {
     // unless the restore brought back what they deleted: then they'd take it
     // away again on the next save, so they go (restoreTombstones).
     restoreTombstones(data.workout_tombstones);
-
-    // Coach feedback: trainer notes on member workouts, plus the member's
-    // read-receipt (seen_by_member_at) and single reply (member_reply /
-    // member_replied_at). Round-trip everything so the feedback loop
-    // survives restore. Must run AFTER workout_log insert because
-    // coach_feedback.workout_id references workout_log(id). Legacy backups
-    // predate these columns, so default them to NULL via _withField.
-    // The earlier DELETE FROM users cascades and already emptied this table;
-    // the DELETE here is defensive in case that cascade path ever changes.
-    // A note on a set video keeps the video (media_id), the moment in it
-    // (media_time_sec) and the exercise it is on (exercise_uuid, issue #57).
-    db.prepare('DELETE FROM coach_feedback').run();
-    const insFeedback = db.prepare(`INSERT OR IGNORE INTO coach_feedback (id,trainer_id,member_id,workout_id,exercise_idx,note,created_at,updated_at,seen_by_member_at,member_reply,member_replied_at,media_id,media_time_sec,exercise_uuid) VALUES (@id,@trainer_id,@member_id,@workout_id,@exercise_idx,@note,@created_at,@updated_at,@seen_by_member_at,@member_reply,@member_replied_at,@media_id,@media_time_sec,@exercise_uuid)`);
-    for (const f of data.coach_feedback || []) {
-      const row = { media_id: null, media_time_sec: null, exercise_uuid: null, ..._withField(_withField(_withField(_withField(_withField(f,
-        'updated_at'), 'seen_by_member_at'), 'member_reply'), 'member_replied_at'), 'exercise_idx') };
-      insFeedback.run(row);
-    }
-
-    // Coach activity feed: the trainer's inbox of member events
-    // (prescription completed / missed, feedback replies) with per-event
-    // seen_at state. Preserving occurred_at + seen_at keeps unread counts
-    // accurate across a restore. Must run AFTER coach_prescriptions,
-    // workout_log, and coach_feedback because the FK columns
-    // (prescription_id, workout_id, feedback_id) reference them. The
-    // feedback_id column is a later addition; legacy backups without it
-    // default to NULL.
-    db.prepare('DELETE FROM coach_activity').run();
-    const insActivity = db.prepare(`INSERT OR IGNORE INTO coach_activity (id,trainer_id,member_id,kind,prescription_id,workout_id,occurred_at,seen_at,feedback_id) VALUES (@id,@trainer_id,@member_id,@kind,@prescription_id,@workout_id,@occurred_at,@seen_at,@feedback_id)`);
-    for (const a of data.coach_activity || []) {
-      insActivity.run(_withField(a, 'feedback_id'));
-    }
 
     const insBody = db.prepare(`INSERT OR IGNORE INTO body_stats_log (id,user_id,date,stats,field_times,deleted_at) VALUES (@id,@user_id,@date,@stats,@field_times,@deleted_at)`);
     for (const b of data.body_stats_log || []) insBody.run(_withField(_withField(b, 'field_times'), 'deleted_at'));
@@ -458,14 +402,14 @@ function restoreFromZip(zip) {
     for (const w of (data.webhooks || []).filter(x => restoredUsers.has(x.user_id))) insHook.run({
       enabled: 1, last_delivery_at: null, last_delivery_status: null, last_delivery_error: null, created_at: null, ...w,
     });
-    const insInvite = db.prepare(`INSERT OR IGNORE INTO invite_tokens (token,email,role,created_by,expires_at,used,coach_id) VALUES (@token,@email,@role,@created_by,@expires_at,@used,@coach_id)`);
+    const insInvite = db.prepare(`INSERT OR IGNORE INTO invite_tokens (token,email,role,created_by,expires_at,used) VALUES (@token,@email,@role,@created_by,@expires_at,@used)`);
     const userOrNull = id => (id != null && restoredUsers.has(id) ? id : null);
     for (const i of (data.invite_tokens || []).filter(x => x?.token && x.expires_at)) insInvite.run({
-      email: null, role: 'member', used: 0, ...i, created_by: userOrNull(i.created_by), coach_id: userOrNull(i.coach_id),
+      email: null, used: 0, ...i, role: _role(i.role), created_by: userOrNull(i.created_by),
     });
 
-    // Coach messages, progress photos and set videos a device may hold
-    // that the backup doesn't: kept as deleted, so devices drop them.
+    // Progress photos and set videos a device may hold that the backup
+    // doesn't: kept as deleted, so devices drop them.
     keepGone(before);
 
     // OIDC providers: client_secret stays encrypted in the dump and is
@@ -514,6 +458,7 @@ function restoreFromZip(zip) {
     const rel = entry.entryName.slice('images/'.length);
     const dest = _safeZipExtractPath(rel, UPLOADS_DIR);
     if (!dest) continue;                    // path-traversal attempt — silently skip
+    if (path.relative(UPLOADS_DIR, dest).split(path.sep)[0] === 'coaching') continue; // photos of LiftTrace's coach conversations
     const data = entry.getData();
     totalBytes += data.length;
     if (totalBytes > ZIP_MAX_UNCOMPRESSED_BYTES) {
@@ -524,9 +469,6 @@ function restoreFromZip(zip) {
   }
   seedSmtpFromEnv();
   seedAiFromEnv();
-  // A backup from before coaching asked for consent: its trainers stay, as
-  // accepted pairings with nothing to answer.
-  try { adoptExistingPairings(); } catch { /* the next start-up does it */ }
   logTwoStepAfterRestore();
   // A backup from before TraceApps/cooktrace#92 holds secrets in the clear: stored encrypted.
   try { sealStoredSecrets(db); } catch (e) { logger.warn(`[secrets] not sealed after restore: ${e.message}`); }
@@ -540,8 +482,6 @@ function rowsBefore() {
   const all = (sql) => { try { return db.prepare(sql).all(); } catch { return []; } };
   return {
     users: new Map(all('SELECT id, username, created_at FROM users').map(u => [u.id, `${u.username}\n${u.created_at}`])),
-    pairings: new Map(all('SELECT id, coach_id, client_id FROM coach_clients').map(p => [p.id, p])),
-    coach_messages: all('SELECT * FROM coach_messages'),
     body_stat_media: all('SELECT * FROM body_stat_media'),
     set_media: all('SELECT * FROM set_media'),
   };
@@ -550,12 +490,9 @@ function rowsBefore() {
 /**
  * A row a device may hold that the restore took away is put back deleted,
  * the way these tables say a row is gone, so every device that pulls it
- * drops its copy (a coach message sent after the backup, a photo added
- * since). Only for the same people: an account (or a pairing) that is
- * someone else in the backup, or isn't in it, gets nothing of the other's.
- * A message keeps no text or photo, as when it is deleted; a message whose
- * id the backup uses goes under a new one (devices know a message by its
- * uuid).
+ * drops its copy (a photo added after the backup). Only for the same
+ * people: an account that is someone else in the backup, or isn't in it,
+ * gets nothing of the other's.
  */
 function keepGone(before) {
   const usersNow = new Map(db.prepare('SELECT id, username, created_at FROM users').all().map(u => [u.id, `${u.username}\n${u.created_at}`]));
@@ -564,17 +501,6 @@ function keepGone(before) {
   // onto a server with accounts, it would be handed to one of them).
   const solo = before.users.size === 0 && usersNow.size === 0;
   const same = id => (id == null ? solo : usersNow.has(id) && usersNow.get(id) === before.users.get(id));
-  const pairsNow = new Map(db.prepare('SELECT id, coach_id, client_id FROM coach_clients').all().map(p => [p.id, p]));
-  const samePairing = id => {
-    const a = before.pairings.get(id), b = pairsNow.get(id);
-    return !!(a && b && a.coach_id === b.coach_id && a.client_id === b.client_id && same(a.coach_id) && same(a.client_id));
-  };
-  const hasUuid = db.prepare('SELECT 1 FROM coach_messages WHERE uuid = ?');
-  const insMessage = db.prepare(`INSERT OR IGNORE INTO coach_messages (id,uuid,pairing_id,sender_id,body,image_url,recommendation_id,read_at,created_at,updated_at,deleted_at)
-    VALUES (CASE WHEN EXISTS (SELECT 1 FROM coach_messages WHERE id = @id) THEN NULL ELSE @id END,@uuid,@pairing_id,@sender_id,NULL,NULL,NULL,@read_at,@created_at,datetime('now'),COALESCE(@deleted_at, datetime('now')))`);
-  for (const m of before.coach_messages) {
-    if (!hasUuid.get(m.uuid) && samePairing(m.pairing_id) && same(m.sender_id)) insMessage.run(m);
-  }
   for (const t of ['body_stat_media', 'set_media']) {
     const has = db.prepare(`SELECT 1 FROM ${t} WHERE id = ?`);
     const cols = db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name).filter(c => c !== 'updated_at' && c !== 'deleted_at');
@@ -650,11 +576,6 @@ function dumpDatabase() {
     programs:            db.prepare('SELECT * FROM programs').all(),
     workout_templates:   db.prepare('SELECT * FROM workout_templates').all(),
     program_assignments: db.prepare('SELECT * FROM program_assignments').all(),
-    coach_prescriptions: db.prepare('SELECT * FROM coach_prescriptions').all(),
-    coach_feedback:      safe('SELECT * FROM coach_feedback'),
-    coach_activity:      safe('SELECT * FROM coach_activity'),
-    coach_clients:       safe('SELECT * FROM coach_clients'),
-    coach_messages:      safe('SELECT * FROM coach_messages'),
     workout_log:         db.prepare('SELECT * FROM workout_log').all(),
     workout_tombstones:  safe('SELECT * FROM workout_tombstones'),
     body_stats_log:      db.prepare('SELECT * FROM body_stats_log').all(),

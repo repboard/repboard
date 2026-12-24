@@ -9,7 +9,7 @@
  *     in storage, but each store holds the value it read last, and a
  *     change still waiting to be sent would go up under the next account;
  *   - the workout on show (stores/workout.js): the day, its sessions, the
- *     program being followed, a coach's prescription, and a save still
+ *     program being followed, and a save still
  *     waiting to go;
  *   - the rest, hold and workout timers (stores/restTimer.js,
  *     holdTimer.js, workoutTimer.js), which also write back to settings;

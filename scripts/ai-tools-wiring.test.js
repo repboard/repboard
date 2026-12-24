@@ -57,7 +57,7 @@ test('Trace is never handed progress photo image content', () => {
  * by Trace, or be listed here with a reason.
  *
  * This is the check that would have caught cardio, which shipped its own
- * table and diary card and then sat invisible to the coach for several
+ * table and diary card and then sat invisible to Trace for several
  * releases. A table added without either a tool or an entry below fails
  * this test, which forces the question to be asked rather than missed.
  */
@@ -75,13 +75,9 @@ const EXEMPT = {
   webhooks:              'integration config, not training data',
   workout_tombstones:    'sync bookkeeping',
   sync_deletions:        'sync bookkeeping: deleted program, day and assignment ids (#139)',
-  coach_activity:        'trainer audit trail, not the athlete view',
   program_assignments:   'reached through get_active_program',
-  coach_feedback:        'returned inside get_workout detail',
   body_stat_media:       'covered by get_progress_photos',
-  set_media:             'video Trace cannot watch; the coach note on a clip is returned inside get_workout detail',
-  coach_clients:         'who coaches whom: consent between two people, not training data Trace reasons about',
-  coach_messages:        'a conversation between two people: another person\'s words are never sent to an AI provider',
+  set_media:             'video Trace cannot watch',
 };
 
 // table -> a tool whose implementation must mention this API path
@@ -93,7 +89,6 @@ const COVERED = {
   programs:            /\/api\/programs/,
   workout_log:         /\/api\/workout/,
   workout_templates:   /\/api\/(templates|workout)/,
-  coach_prescriptions: /\/api\/(trainer|coach|prescription)/,
 };
 
 test('every user-data table is reachable by Trace or explicitly exempt', () => {

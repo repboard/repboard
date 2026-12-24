@@ -55,24 +55,10 @@ export const MIRRORED_GETS = [
   /^\/api\/excused-days$/,
   /^\/api\/settings$/,
   /^\/api\/stats(\/|$)/,
-  // Cardio and the coaching side of the diary: read-only lists that would
-  // otherwise leave holes in a screen that is otherwise complete.
+  // Cardio: a read-only list that would otherwise leave a hole in a screen
+  // that is otherwise complete.
   /^\/api\/cardio(\/|\?|$)/,
-  /^\/api\/prescriptions\//,
-  /^\/api\/coach-feedback\//,
-  /^\/api\/workout\/\d{4}-\d{2}-\d{2}\/feedback$/,
   /^\/api\/exercises\/sources\/list$/,
-  // The coaching side: a coach's roster, a member's session, the notes
-  // inbox. All read-only, and all wanted on a gym floor.
-  /^\/api\/trainer\/members$/,
-  /^\/api\/trainer\/members\/\d+$/,
-  /^\/api\/trainer\/members\/\d+\/workout\/\d{4}-\d{2}-\d{2}$/,
-  /^\/api\/trainer\/members\/\d+\/prescriptions$/,
-  /^\/api\/trainer\/activity$/,
-  // Where you stand in coaching, and the requests a coach sent: read-only
-  // here (asking, answering and leaving need the server, see writeOp).
-  /^\/api\/coaching\/state$/,
-  /^\/api\/coaching\/requests$/,
   // Who is signed in, and how. Without these the app reads an unreachable
   // server as "nobody is signed in" and starts forgetting what depends on it,
   // and Settings greets you with an error instead of your own profile.
@@ -129,34 +115,6 @@ export function writeOp(method, url, body) {
   match = path.match(/^\/api\/programs\/(\d+)\/week-cursor$/);
   if (match && m === 'POST') return { kind: 'program-week', key: `program:${match[1]}:week` };
 
-  // ── Coaching ──────────────────────────────────────────────────────
-  // Writing a note, replying to one, marking them read, and prescribing
-  // work: all of it is text or read state against rows that already exist,
-  // so it queues like anything else. Adding or removing a member, and
-  // assigning a program, are NOT here: they change who can see whose data,
-  // and doing that against a roster pulled down hours ago is how someone
-  // ends up with access they should not have.
-  if (path === '/api/trainer/feedback' && m === 'POST') {
-    // One note per exercise per coach, so a note written twice before the
-    // connection returns goes up once, with what it ended up saying.
-    const anchor = body?.exercise_uuid || (body?.exercise_idx ?? 'workout');
-    return { kind: 'coach-note', key: `note:${body?.workout_id}:${anchor}` };
-  }
-  match = path.match(/^\/api\/coach-feedback\/(\d+)\/reply$/);
-  if (match && m === 'PUT') return { kind: 'coach-reply', key: `reply:${match[1]}` };
-  if (path === '/api/coach-feedback/seen' && m === 'POST') return { kind: 'seen', key: 'seen:notes' };
-  if (path === '/api/trainer/activity/seen' && m === 'POST') return { kind: 'seen', key: 'seen:activity' };
-  match = path.match(/^\/api\/trainer\/members\/(\d+)\/prescriptions$/);
-  if (match && m === 'POST') return { kind: 'prescription-create', key: null };
-  // A client's answer to a prescription (Accept, Decline): their own
-  // answer, so it queues like their notes; the last one written goes up.
-  match = path.match(/^\/api\/prescriptions\/(\d+)\/answer$/);
-  if (match && m === 'POST') return { kind: 'prescription-answer', key: `prescription-answer:${match[1]}`, id: Number(match[1]) };
-  match = path.match(/^\/api\/trainer\/prescriptions\/(-?\d+)$/);
-  if (match && (m === 'PUT' || m === 'DELETE')) {
-    return { kind: m === 'PUT' ? 'prescription-update' : 'prescription-delete', key: `prescription:${match[1]}`, id: Number(match[1]) };
-  }
-
   // Your own profile: a name, a nickname, a picture. Nothing here decides
   // what anyone else can see, so it queues like the rest.
   if (path === '/api/auth/profile' && m === 'PUT') return { kind: 'profile', key: 'profile' };
@@ -184,11 +142,11 @@ export const newClientKey = () => {
 };
 
 // Creates the server keeps a key for, besides a new workout of the day.
-const _KEYED = ['cardio-create', 'exercise-create', 'prescription-create'];
+const _KEYED = ['cardio-create', 'exercise-create'];
 
 /** Does this write make a row the server keeps a key for: a cardio
- *  session, an exercise, a coach's prescription, or a new workout of the
- *  day (`new_session`)? */
+ *  session, an exercise, or a new workout of the day
+ *  (`new_session`)? */
 export function takesClientKey(op, body) {
   if (!op || !body || typeof body !== 'object' || Array.isArray(body)) return false;
   if (_KEYED.includes(op.kind)) return true;
@@ -262,11 +220,8 @@ export function byKeyPath(op) {
 }
 
 /** Where a change of a keyed create's row goes once the server's id for
- *  it is known: next to the create (`/api/cardio/:id`), except for a
- *  prescription, made under its client (`/api/trainer/members/:id/
- *  prescriptions`) and changed at `/api/trainer/prescriptions/:id`. */
+ *  it is known: next to the create (`/api/cardio/:id`). */
 export function editPathWithId(op, id) {
-  if (op.kind === 'prescription-create') return `/api/trainer/prescriptions/${id}`;
   return `${pathOf(op.path)}/${id}`;
 }
 
@@ -341,16 +296,16 @@ export function collapseOps(ops) {
     // (another tab, a double tap) or a late save of the deleted row, put in
     // its place, would go by a temporary id the server never had.
     if (prev?.byKey) continue;
-    if (prev?.kind === 'exercise-create' || prev?.kind === 'cardio-create' || prev?.kind === 'prescription-create') {
+    if (prev?.kind === 'exercise-create' || prev?.kind === 'cardio-create') {
       // Made offline and then changed again: still one create, with the
       // newest values. Made and then removed: it never happened, unless it
       // may have reached the server already (below).
-      if (op.kind === 'exercise-delete' || op.kind === 'cardio-delete' || op.kind === 'prescription-delete') {
+      if (op.kind === 'exercise-delete' || op.kind === 'cardio-delete') {
         const del = deleteOfSent(prev, op);
         if (del) byKey.set(op.key, del); else byKey.delete(op.key);
         continue;
       }
-      if (op.kind === 'exercise-update' || op.kind === 'cardio-update' || op.kind === 'prescription-update') {
+      if (op.kind === 'exercise-update' || op.kind === 'cardio-update') {
         const merged = { ...prev, body: { ...prev.body, ...op.body }, seq: op.seq, ...(prev.sent || op.sent ? { sent: true } : {}) };
         // A create with a key may have been made already (its answer lost),
         // and a repeat is answered with the row as first made, so the change
@@ -494,15 +449,6 @@ function _opsForWorkout(ops, date, want, firstId) {
  */
 export function answerWithOps(url, mirrored, ops, firstId = undefined) {
   const path = pathOf(url);
-  // A prescription answered here: shown answered until the server has it.
-  if (/^\/api\/prescriptions\/my\//.test(path)) {
-    const answers = new Map((ops || []).filter(op => op.kind === 'prescription-answer')
-      .sort((a, b) => (a.seq || 0) - (b.seq || 0))
-      .map(op => [op.id, op.body?.answer === 'accept' ? 'accepted' : 'declined']));
-    if (!answers.size || mirrored == null) return mirrored;
-    const apply = (r) => (r && answers.has(r.id) ? { ...r, status: answers.get(r.id) } : r);
-    return Array.isArray(mirrored) ? mirrored.map(apply) : apply(mirrored);
-  }
   const day = path.match(/^\/api\/workout\/(\d{4}-\d{2}-\d{2})$/);
   if (day) {
     // A day can hold more than one workout (#76): only what was queued for
@@ -610,22 +556,6 @@ export function answerWithOps(url, mirrored, ops, firstId = undefined) {
     return { ...(mirrored || {}), count: photos.length, photos };
   }
 
-  const memberDay = path.match(/^\/api\/trainer\/members\/\d+\/workout\/(\d{4}-\d{2}-\d{2})$/);
-  if (memberDay && mirrored) {
-    const notes = (ops || []).filter(op => op.kind === 'coach-note' && op.body?.workout_id === mirrored.id);
-    if (!notes.length) return mirrored;
-    const feedback = [...(mirrored.feedback || [])];
-    for (const op of notes) {
-      const at = feedback.findIndex(f => (op.body.exercise_uuid
-        ? f.exercise_uuid === op.body.exercise_uuid
-        : (f.exercise_idx ?? null) === (op.body.exercise_idx ?? null)));
-      const note = { ...(at >= 0 ? feedback[at] : {}), ...op.body, _pending: true };
-      if (!String(op.body.note || '').trim()) { if (at >= 0) feedback.splice(at, 1); continue; }
-      if (at >= 0) feedback[at] = note; else feedback.push({ id: op.seq * -1, ...note });
-    }
-    return { ...mirrored, feedback };
-  }
-
   const cardioDay = path.match(/^\/api\/cardio\/(\d{4}-\d{2}-\d{2})$/);
   if (path === '/api/cardio' || cardioDay) {
     const made = (ops || []).filter(op => op.kind === 'cardio-create'
@@ -702,18 +632,14 @@ export function queuedReply(op, body, tempId) {
     case 'excused-delete':
       return { ok: true, removed: true, ...queued };
     case 'cardio-create':
-    case 'exercise-create':
-    case 'prescription-create': {
+    case 'exercise-create': {
       // The key is the request's, never the row's (as for a workout, _asShown).
       const { client_key, ...shown } = body || {};
       return { ...shown, id: tempId, created_at: now, updated_at: now, ...queued };
     }
     case 'cardio-update':
     case 'exercise-update':
-    case 'prescription-update':
       return { ...(body || {}), id: op.id, updated_at: now, ...queued };
-    case 'prescription-answer':
-      return { id: op.id, status: body?.answer === 'accept' ? 'accepted' : 'declined', ...queued };
     default:
       return { ok: true, ...(body || {}), ...queued };
   }
@@ -757,13 +683,6 @@ export function describeOp(op) {
     case 'exercise-delete':  return 'an exercise you deleted';
     case 'program-activate': return 'the program you started';
     case 'program-week':     return 'the program week you moved to';
-    case 'coach-note':       return 'the note you left for your client';
-    case 'coach-reply':      return 'your reply to your coach';
-    case 'seen':             return 'marking notes as read';
-    case 'prescription-create': return 'the work you prescribed';
-    case 'prescription-update': return 'a prescription you changed';
-    case 'prescription-delete': return 'a prescription you removed';
-    case 'prescription-answer': return 'your answer to a prescription';
     case 'profile':          return 'your profile';
     case 'photo-add':        return 'the progress photo you took';
     case 'photo-delete':     return 'a progress photo you removed';

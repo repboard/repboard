@@ -21,7 +21,6 @@ import test from 'node:test';
 const STORE_API = `export const LtApi = {
   getWorkout: (date, id = null) => fetch('/api/workout/' + date + (id != null ? '?id=' + id : '')).then(r => r.json()),
   getWorkoutSessions: async (date) => ({ sessions: globalThis.__rows().filter(r => r.date === date && !r.deleted_at) }),
-  getMyPrescriptionForDate: async () => null,
   saveWorkout: (date, data) => fetch('/api/workout/' + date, { method: 'PUT', body: JSON.stringify(data) }).then(r => r.json()),
 };`;
 register('data:text/javascript,' + encodeURIComponent(`

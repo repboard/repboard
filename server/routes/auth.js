@@ -12,14 +12,12 @@ import { estimate as estimatePasswordStrength, STRONG_MIN_SCORE } from '../lib/p
 import { claimAnonymousData, releaseDataBeforeDisable, purgeUserRows } from '../lib/claim-anonymous-data.js';
 import { deleteMediaForUser } from '../lib/body-stat-media.js';
 import { deleteMediaForUser as deleteSetMediaForUser } from '../lib/set-media.js';
-import { deletePhotosForUser, deleteAllPhotos } from '../lib/coaching-messages.js';
-import {
-  COACHING_VERSION, coachingState, requestFromInvite, requestClient, endPairing, endAsClient,
-  endCoachingIfNotCoach, canCoach, roleOf, personName,
-} from '../lib/coaching.js';
 import { challengeFor, issuePending, isEnabled as twoStepEnabled, checkRecoveryToken } from '../lib/two-step.js';
 import { freshSignIn, FRESH_SIGN_IN_MINUTES, noteEmailChange, resetRecipient } from '../lib/link-grant.js';
 import { bumpSessionVersion } from '../lib/session-version.js';
+
+// The two kinds of account.
+const ROLES = ['admin', 'member'];
 
 const router = Router();
 
@@ -208,9 +206,6 @@ router.get('/status', wrap((req, res) => {
     // A random id for this server, so the Android app can tell the same
     // server at another address (LAN IP, domain) from a different one.
     instance_id: serverInstanceId(),
-    // Coaching with consent. Servers before it report none, and the app
-    // hides what is new there.
-    coaching: COACHING_VERSION,
   });
 }));
 
@@ -219,10 +214,7 @@ router.get('/me', wrap((req, res) => {
   // the sign-in page to say so.
   if (!req.user) return res.json({ user: null, ...(req.sessionEnded ? { session_ended: true } : {}) });
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
-  // Where this person stands in coaching, so the app knows whether to show
-  // the Coach tab without asking again.
-  const coaching = user && userMgmtActive() ? coachingState(user.id) : null;
-  res.json({ user: user ? safeUser(user) : null, coaching });
+  res.json({ user: user ? safeUser(user) : null });
 }));
 
 router.post('/login', rateLimitLogin, wrap((req, res) => {
@@ -251,18 +243,12 @@ router.post('/register', wrap((req, res) => {
   if (!username || !password) return res.status(400).json({ error: 'Username and password required' });
   { const pwErr = validatePassword(password, [username, email, full_name].filter(Boolean)); if (pwErr) return res.status(400).json({ error: pwErr }); }
   const assignedRole = isFirst ? 'admin' : (role || 'member');
-  // A coach chosen on the form (never implied by who created the account).
-  const coachId = isFirst ? null : _chosenCoach(req.body?.coach_id, assignedRole);
-  if (coachId === false) return res.status(400).json({ error: 'That person can\'t coach.' });
+  if (!ROLES.includes(assignedRole)) return res.status(400).json({ error: 'Invalid role' });
   const hash = bcrypt.hashSync(password, BCRYPT_COST);
   const result = db.prepare(
     `INSERT INTO users (username, password_hash, full_name, nickname, birthday, gender, role, email) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(username.trim().toLowerCase(), hash, full_name || null, nickname || null, birthday || null, gender || null, assignedRole, email ? email.trim().toLowerCase() : null);
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(result.lastInsertRowid);
-  // Whoever creates a member used to become their trainer. Now an account
-  // gets a coaching request only when a coach was chosen for it, from that
-  // coach; it waits for the first sign-in and shares nothing until accepted.
-  if (coachId) requestFromInvite(coachId, user.id);
   let token = null;
   if (isFirst) {
     claimAnonymousData(user.id);
@@ -337,17 +323,7 @@ router.post('/sign-out-everywhere', requireAuth, wrap((req, res) => {
 }));
 
 router.get('/users', requireAuth, requireAdmin, wrap((req, res) => {
-  // Coaching requests waiting for each member's answer, so Users shows them
-  // (the trainer picker sends one) without a request of its own.
-  const pending = new Map();
-  for (const r of db.prepare(`
-    SELECT cc.id, cc.client_id, u.id AS coach_id, u.full_name, u.nickname, u.username
-      FROM coach_clients cc JOIN users u ON u.id = cc.coach_id WHERE cc.status = 'pending' ORDER BY cc.id
-  `).all()) {
-    if (!pending.has(r.client_id)) pending.set(r.client_id, []);
-    pending.get(r.client_id).push({ id: r.id, coach: { id: r.coach_id, name: personName(r) } });
-  }
-  res.json(db.prepare('SELECT * FROM users ORDER BY created_at').all().map(u => ({ ...safeUser(u), coaching_requests: pending.get(u.id) || [] })));
+  res.json(db.prepare('SELECT * FROM users ORDER BY created_at').all().map(safeUser));
 }));
 
 router.delete('/me', requireAuth, wrap((req, res) => {
@@ -366,16 +342,11 @@ router.delete('/me', requireAuth, wrap((req, res) => {
   // so would any cascade that removed the rows before this ran.
   deleteMediaForUser(id);
   deleteSetMediaForUser(id);
-  // Coaching conversations go with the pairing (it cascades); their photo
-  // files go here, first, while the rows still say which they are.
-  deletePhotosForUser(id);
   db.prepare('DELETE FROM workout_log WHERE user_id = ?').run(id);
   db.prepare('DELETE FROM body_stats_log WHERE user_id = ?').run(id);
   db.prepare('DELETE FROM program_assignments WHERE assigned_to = ?').run(id);
-  db.prepare('DELETE FROM coach_prescriptions WHERE trainer_id = ? OR member_id = ?').run(id, id);
   db.prepare('DELETE FROM ai_chat_history WHERE user_id = ?').run(id);
   db.prepare('DELETE FROM user_settings WHERE user_id = ?').run(id);
-  db.prepare('UPDATE users SET trainer_id = NULL WHERE trainer_id = ?').run(id);
   // Tables with no FK to users(id) do not cascade — clear this user's rows.
   purgeUserRows(id);
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
@@ -391,16 +362,11 @@ router.delete('/users/:id', requireAuth, requireAdmin, wrap((req, res) => {
   // so would any cascade that removed the rows before this ran.
   deleteMediaForUser(id);
   deleteSetMediaForUser(id);
-  // Coaching conversations go with the pairing (it cascades); their photo
-  // files go here, first, while the rows still say which they are.
-  deletePhotosForUser(id);
   db.prepare('DELETE FROM workout_log WHERE user_id = ?').run(id);
   db.prepare('DELETE FROM body_stats_log WHERE user_id = ?').run(id);
   db.prepare('DELETE FROM program_assignments WHERE assigned_to = ?').run(id);
-  db.prepare('DELETE FROM coach_prescriptions WHERE trainer_id = ? OR member_id = ?').run(id, id);
   db.prepare('DELETE FROM ai_chat_history WHERE user_id = ?').run(id);
   db.prepare('DELETE FROM user_settings WHERE user_id = ?').run(id);
-  db.prepare('UPDATE users SET trainer_id = NULL WHERE trainer_id = ?').run(id);
   // Tables with no FK to users(id) do not cascade — clear this user's rows.
   purgeUserRows(id);
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
@@ -425,50 +391,16 @@ router.put('/users/:id/password', requireAuth, requireAdmin, wrap((req, res) => 
 router.put('/users/:id/role', requireAuth, requireAdmin, wrap((req, res) => {
   const id = parseInt(req.params.id);
   const { role } = req.body;
-  if (!['admin', 'trainer', 'member'].includes(role)) return res.status(400).json({ error: 'Invalid role' });
+  if (!ROLES.includes(role)) return res.status(400).json({ error: 'Invalid role' });
   if (id === req.user.id) return res.status(400).json({ error: 'Cannot change your own role' });
   db.prepare('UPDATE users SET role = ? WHERE id = ?').run(role, id);
-  // Only Members are coached: anyone else leaves their coach (and their
-  // requests end). Someone who can no longer coach (made a Member) stops
-  // coaching. An admin can coach, so a Trainer made an admin keeps clients.
-  const endedAsClient = role !== 'member' ? endAsClient(id, req.user.id) : 0;
-  const endedAsCoach = endCoachingIfNotCoach(id, req.user.id);
-  res.json({ ok: true, coaching_ended: endedAsClient + endedAsCoach });
-}));
-
-// PUT /api/auth/users/:id/trainer: an admin's pairing control. Choosing a
-// trainer sends that trainer's request, which the member accepts or
-// declines (an admin used to pair them outright). No trainer ends the
-// member's coaching and any request waiting for them.
-router.put('/users/:id/trainer', requireAuth, requireAdmin, wrap((req, res) => {
-  const id = parseInt(req.params.id);
-  const { trainer_id } = req.body;
-  const user = db.prepare('SELECT role FROM users WHERE id = ?').get(id);
-  if (!user) return res.status(404).json({ error: 'User not found' });
-  if (user.role !== 'member') return res.status(400).json({ error: 'Only members can be assigned a trainer' });
-  if (trainer_id == null || trainer_id === '') {
-    const open = db.prepare(`SELECT id FROM coach_clients WHERE client_id = ? AND status IN ('pending', 'active')`).all(id);
-    for (const r of open) endPairing(r.id, req.user.id);
-    db.prepare('UPDATE users SET trainer_id = NULL WHERE id = ?').run(id);
-    return res.json({ ok: true, status: null });
-  }
-  const trainerId = parseInt(trainer_id);
-  const trainer = db.prepare('SELECT role FROM users WHERE id = ?').get(trainerId);
-  if (!trainer) return res.status(400).json({ error: 'Trainer not found' });
-  if (trainer.role !== 'trainer' && trainer.role !== 'admin') return res.status(400).json({ error: 'Selected user is not a trainer' });
-  const own = db.prepare(`SELECT status FROM coach_clients WHERE coach_id = ? AND client_id = ? AND status IN ('pending', 'active')`).get(trainerId, id);
-  if (own) return res.json({ ok: true, status: own.status });
-  try { requestClient(trainerId, id); }
-  catch (e) { return res.status(e.status || 500).json({ error: e.message }); }
-  res.json({ ok: true, status: 'pending' });
+  res.json({ ok: true });
 }));
 
 router.delete('/management', requireAuth, requireAdmin, wrap((req, res) => {
   // Hand the sole account's data back to single-user mode before dropping
   // accounts, otherwise it keeps a user id nothing can read again.
   releaseDataBeforeDisable();
-  // Coaching goes with the accounts (it cascades); so do its photos.
-  deleteAllPhotos();
   db.prepare('DELETE FROM users').run();
   // Persist intent: this was an explicit disable, not a fresh install.
   // /status uses this to keep setup_required=false so the client doesn't
@@ -488,8 +420,6 @@ router.post('/recover', rateLimitLogin, wrap((req, res) => {
   if (check === 'unset') return res.status(503).json({ error: 'Recovery not available. Set RECOVERY_TOKEN environment variable.' });
   if (check !== 'ok') return res.status(403).json({ error: 'Invalid recovery token.' });
   releaseDataBeforeDisable();
-  // Coaching goes with the accounts (it cascades); so do its photos.
-  deleteAllPhotos();
   db.prepare('DELETE FROM users').run();
   // Same single_user_mode flag as DELETE /management — recovery is an
   // intentional disable, not a fresh install.
@@ -559,23 +489,13 @@ router.post('/reset-password', wrap((req, res) => {
   res.json({ user: safeUser(user), token: token2 });
 }));
 
-// The coach chosen for a new account: null when none, false when the
-// person chosen can't coach (or the new account won't be a Member).
-function _chosenCoach(raw, role) {
-  if (raw == null || raw === '') return null;
-  const id = parseInt(raw);
-  if (!Number.isInteger(id) || role !== 'member' || !canCoach(roleOf(id))) return false;
-  return id;
-}
-
 router.post('/invite', requireAuth, requireAdmin, wrap(async (req, res) => {
   const { email, role = 'member' } = req.body;
-  const coachId = _chosenCoach(req.body?.coach_id, role);
-  if (coachId === false) return res.status(400).json({ error: 'That person can\'t coach.' });
+  if (!ROLES.includes(role)) return res.status(400).json({ error: 'Invalid role' });
   const token = crypto.randomBytes(32).toString('hex');
   const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-  db.prepare('INSERT INTO invite_tokens (token, email, role, created_by, expires_at, coach_id) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(token, email ? email.trim().toLowerCase() : null, role, req.user.id, expires, coachId);
+  db.prepare('INSERT INTO invite_tokens (token, email, role, created_by, expires_at) VALUES (?, ?, ?, ?, ?)')
+    .run(token, email ? email.trim().toLowerCase() : null, role, req.user.id, expires);
   const baseUrl = linkBase(req);
   if (!baseUrl) return res.status(500).json({ error: 'The app\'s address is unknown. Set PUBLIC_URL, then try again.' });
   const inviteUrl = `${baseUrl}/#/accept-invite?token=${token}`;
@@ -592,7 +512,7 @@ router.post('/invite', requireAuth, requireAdmin, wrap(async (req, res) => {
 // ── Admin: list pending invites (not used, not expired) ───────────────────
 router.get('/invites', requireAuth, requireAdmin, wrap((req, res) => {
   const rows = db.prepare(
-    `SELECT token, email, role, expires_at, created_by, coach_id
+    `SELECT token, email, role, expires_at, created_by
      FROM invite_tokens
      WHERE used = 0 AND expires_at > datetime('now')
      ORDER BY expires_at DESC`
@@ -619,10 +539,6 @@ router.post('/accept-invite', wrap((req, res) => {
     .run(username.trim().toLowerCase(), hash, full_name || null, invite.role, invite.email || null);
   db.prepare('UPDATE invite_tokens SET used = 1 WHERE token = ?').run(token);
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(result.lastInsertRowid);
-  // A member invited by a trainer or admin used to get the inviter as their
-  // trainer. Now only a coach chosen on the invite asks, and their request
-  // waits here; nothing is shared until it's accepted.
-  if (invite.role === 'member' && invite.coach_id) requestFromInvite(invite.coach_id, user.id);
   // The admin requires two-step sign-in: it's set up before the first session.
   const kind = challengeFor(user);
   if (kind) return sendTwoStepChallenge(res, user, kind, { account_created: true });

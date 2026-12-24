@@ -21,6 +21,21 @@ async function web(who, method, path, body) {
   return t ? JSON.parse(t) : null;
 }
 
+// Put another account's program on the phone account, in the server's own
+// database: no route does it (a LiftTrace server's database may hold one).
+const { DatabaseSync } = await import('node:sqlite');
+function assign(programId, { active = true, remove = false } = {}) {
+  const d = new DatabaseSync(process.env.LT_SERVER_DB);
+  const user = Number(process.env.LT_PHONE_USER);
+  try {
+    d.exec('PRAGMA busy_timeout = 5000');
+    if (remove) return void d.prepare('DELETE FROM program_assignments WHERE program_id = ? AND assigned_to = ?').run(programId, user);
+    if (active) d.prepare('UPDATE program_assignments SET active = 0 WHERE assigned_to = ?').run(user);
+    d.prepare(`INSERT INTO program_assignments (program_id, assigned_to, assigned_by, active) VALUES (?, ?, ?, ?)
+      ON CONFLICT(program_id, assigned_to) DO UPDATE SET active = excluded.active`).run(programId, user, Number(process.env.LT_OTHER_USER), active ? 1 : 0);
+  } finally { d.close(); }
+}
+
 // A browser-ish global scope for the app's modules.
 globalThis.__offline = false;
 // The WebView's own fetch reaches the server from the app's origin, under
@@ -814,7 +829,7 @@ const scenarios = {
     await web('phone', 'PUT', '/api/settings', { key: 'weightUnit', value: 'lb' });
     const coach = await web('other', 'POST', '/api/programs', { name: 'Coach Plan' });
     await web('other', 'POST', '/api/templates', { program_id: coach.id, name: 'Coach Day' });
-    await web('other', 'POST', `/api/programs/${coach.id}/assign`, { user_id: Number(process.env.LT_PHONE_USER) });
+    assign(coach.id);
     const priv = await web('other', 'POST', '/api/programs', { name: 'Other Private' });
     await syncNow();
     // An older server sent every account's days to every phone.
@@ -827,7 +842,7 @@ const scenarios = {
     await web('phone', 'DELETE', `/api/exercises/${ex.id}`);
     await web('phone', 'DELETE', '/api/ai/history');
     await web('phone', 'DELETE', '/api/settings');
-    await web('other', 'DELETE', `/api/programs/${coach.id}/assign/${process.env.LT_PHONE_USER}`);
+    assign(coach.id, { remove: true });
     await syncNow();
     return {
       before,
@@ -844,7 +859,7 @@ const scenarios = {
   async refused() {
     const coach = await web('other', 'POST', '/api/programs', { name: 'Coach Plan' });
     const coachDay = await web('other', 'POST', '/api/templates', { program_id: coach.id, name: 'Coach Day' });
-    await web('other', 'POST', `/api/programs/${coach.id}/assign`, { user_id: Number(process.env.LT_PHONE_USER) });
+    assign(coach.id);
     const mine = await web('phone', 'POST', '/api/programs', { name: 'My Plan' });
     await syncNow();
     offline(true);
@@ -875,14 +890,13 @@ const scenarios = {
   async overlap() {
     const x = await web('other', 'POST', '/api/programs', { name: 'Plan X' });
     const y = await web('other', 'POST', '/api/programs', { name: 'Plan Y' });
-    const user = Number(process.env.LT_PHONE_USER);
-    await web('other', 'POST', `/api/programs/${x.id}/assign`, { user_id: user, make_active: false });
-    await web('other', 'POST', `/api/programs/${y.id}/assign`, { user_id: user, make_active: false });
+    assign(x.id, { active: false });
+    assign(y.id, { active: false });
     await syncNow();
     offline(true);
     await api.setActiveProgram(x.id);
     await later(1100);   // the coach's change lands a second later on the server
-    await web('other', 'POST', `/api/programs/${y.id}/assign`, { user_id: user });
+    assign(y.id);
     offline(false);
     const timeline = [];
     let writing = 0;
@@ -1109,16 +1123,15 @@ const scenarios = {
 
   // Rows a pull skips for a queued write are asked for again.
   async skippedRows() {
-    const user = Number(process.env.LT_PHONE_USER);
     const x = await web('other', 'POST', '/api/programs', { name: 'Plan X', duration_weeks: 4 });
-    await web('other', 'POST', `/api/programs/${x.id}/assign`, { user_id: user });
+    assign(x.id);
     await syncNow();
     offline(true);
     await api.setProgramWeekCursor(x.id, 2);
     offline(false);
     globalThis.__httpHook = async (method, o) => (method === 'POST' && o.url.includes('/week-cursor')) ? { status: 503, data: { error: 'busy' } } : null;
     const z = await web('other', 'POST', '/api/programs', { name: 'Plan Z' });
-    await web('other', 'POST', `/api/programs/${z.id}/assign`, { user_id: user, make_active: false });
+    assign(z.id, { active: false });
     await later(2100);   // the next pull's watermark lands past Z's second
     await syncNow();
     globalThis.__httpHook = null;
@@ -1715,21 +1728,6 @@ const scenarios = {
       workouts: (await q(`SELECT COUNT(*) AS n FROM workout_log`))[0].n };
   },
 
-  // A day a coach prescribes from a program the athlete doesn't follow.
-  async prescribed() {
-    const plan = await web('other', 'POST', '/api/programs', { name: 'Rx Plan' });
-    const day = await web('other', 'POST', '/api/templates', { program_id: plan.id, name: 'Rx Day', exercises: [{ name: 'Squat', sets: [{ reps: 5 }] }] });
-    await later(1100);
-    await syncNow();
-    await later(1100);
-    await web('other', 'POST', `/api/trainer/members/${process.env.LT_PHONE_USER}/prescriptions`, { template_id: day.id, date: '2026-10-07' });
-    await syncNow();
-    const open = async () => { try { const t = await api.getTemplate(day.id); return t ? `${t.name}: ${t.exercises.length}` : null; } catch (e) { return 'error ' + e.message; } };
-    const online = await open();
-    offline(true);
-    return { online, offline: await open() };
-  },
-
   // Another account signs in while a pull is still downloading: nothing of
   // the first account lands in the second one's copy, and the second still
   // gets its full pull.
@@ -2004,50 +2002,6 @@ const scenarios = {
     };
   },
 
-  // A coach on the phone prescribes a workout and the answer is lost on the
-  // way back (the server made it): sent online, then queued; and made
-  // offline, then sent by a sync. Each is one prescription on the server,
-  // as the create's key makes the repeat find it (#134).
-  async coachPrescriptionLostAnswer() {
-    const platform = await import('./platform.mjs');
-    platform.setAuthToken(tokens.other);
-    localStorage.setItem('wl:userId', process.env.LT_OTHER_USER);
-    const athlete = Number(process.env.LT_PHONE_USER);
-    await syncNow();
-    const named = async n => (await web('other', 'GET', `/api/trainer/members/${athlete}/prescriptions`)).filter(p => p.name === n).length;
-    const isCreate = (method, u) => method === 'POST' && /\/api\/trainer\/members\/\d+\/prescriptions$/.test(String(u).split('?')[0]);
-    let lose = 1;
-    globalThis.__fetchHook = (u, i) => (lose > 0 && isCreate(i?.method, u))
-      ? (lose--, realFetch(u, i).then(() => { throw new TypeError('Failed to fetch'); })) : null;
-    await api.createPrescription(athlete, { name: 'Phone Rx Online', exercises: [], date: '2026-10-08' });
-    globalThis.__fetchHook = null;
-    const onlineBefore = { lost: lose === 0, server: await named('Phone Rx Online') };
-    await syncNow(); await syncNow();
-    offline(true);
-    await api.createPrescription(athlete, { name: 'Phone Rx Offline', exercises: [], date: '2026-10-09' });
-    offline(false);
-    let lost = 0;
-    globalThis.__httpHook = async (method, o) => {
-      if (!lost && isCreate(method, o.url)) {
-        lost++;
-        await realFetch(o.url, { method, headers: o.headers, body: JSON.stringify(o.data) });
-        throw new TypeError('Failed to fetch');
-      }
-      return null;
-    };
-    for (let i = 0; i < 5 && !lost; i++) await syncRaw();
-    globalThis.__httpHook = null;
-    const offlineBefore = { lost, server: await named('Phone Rx Offline') };
-    await syncNow(); await syncNow();
-    return {
-      onlineBefore, offlineBefore,
-      online: await named('Phone Rx Online'),
-      offline: await named('Phone Rx Offline'),
-      queue: (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n,
-      refused: refused.length,
-    };
-  },
-
   // A create whose answer was lost: the pull brings the server's copy, which
   // is then edited offline. Sent again, it finds that same row: one copy.
   async lostAnswerEdit() {
@@ -2258,7 +2212,7 @@ const scenarios = {
   },
 
   // Disconnect on a big account: how many statements, and every reference
-  // follows (workouts, program workouts, a coach's prescription).
+  // follows (workouts, program workouts).
   async bigDisconnect() {
     const la = await import('../../src/lib/local-account.js');
     const dbn = await import('../../src/lib/db-native.js');
@@ -2278,7 +2232,6 @@ const scenarios = {
       await dbn.dbRun(`INSERT INTO workout_log (id, user_id, date, name, exercises, program_id, template_id, sync_state, created_at) VALUES (?, 1, ?, ?, ?, ?, ?, 'clean', ?)`, [200000 + i, date, 'BW' + i, JSON.stringify(exs), 5001, 50011, date]);
       if (i % 3 === 0) await dbn.dbRun(`INSERT INTO body_stats_log (id, user_id, date, stats, sync_state) VALUES (?, 1, ?, '{"weight":80}', 'clean')`, [300000 + i, date]);
     }
-    await dbn.dbRun(`INSERT INTO coach_prescriptions (id, trainer_id, member_id, date, template_id, name, exercises) VALUES (900, 1, ?, '2026-01-01', 50011, 'Rx', ?)`, [athlete.id, JSON.stringify([{ exercise_id: 100001, name: 'Big Ex 1' }])]);
     await dbn.dbRun(`INSERT INTO user_settings (user_id, key, value) VALUES (1, 'favoriteExercises', '[100001,100002]')`, []);
     globalThis.__dbStats = { calls: 0, statements: 0 };
     const t0 = Date.now();
@@ -2293,7 +2246,6 @@ const scenarios = {
       rows: N, calls: stats.calls, statements: stats.statements, ms,
       own: (await q(`SELECT (SELECT COUNT(*) FROM workout_log WHERE id > 0) + (SELECT COUNT(*) FROM programs WHERE id > 0 AND name LIKE 'Big%') + (SELECT COUNT(*) FROM exercises WHERE id > 0 AND is_global = 0) AS n`))[0].n === 0,
       workoutRefs: w0.program_id === p1 && w0.template_id === d11 && JSON.parse(w0.exercises)[0].exercise_id === ex1,
-      rxRefs: (await q(`SELECT template_id, exercises FROM coach_prescriptions WHERE id = 900`)).map(r => r.template_id === d11 && JSON.parse(r.exercises)[0].exercise_id === ex1)[0],
       favorites: JSON.parse((await q(`SELECT value FROM user_settings WHERE key = 'favoriteExercises'`))[0].value).includes(ex1),
       unchangedSets: JSON.parse(w0.exercises)[0].sets[0].weight === 100,
     };

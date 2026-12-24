@@ -8,7 +8,7 @@
   import { shortcutFromQuery, startWorkoutPlan } from '../lib/app-shortcut.js';
   import { _ } from 'svelte-i18n';
   import { isNative, getServerUrl } from '../lib/platform.js';
-  import { currentDate, todayLog, loadWorkout, loadWorkoutSessions, saveWorkout, saveMadeTheFinish, completedSetsToday, activeProgram, loadActiveProgram, todayPrescription, todaySessions, currentSessionId, switchSession, startNewSession, deleteSession } from '../stores/workout.js';
+  import { currentDate, todayLog, loadWorkout, loadWorkoutSessions, saveWorkout, saveMadeTheFinish, completedSetsToday, activeProgram, loadActiveProgram, todaySessions, currentSessionId, switchSession, startNewSession, deleteSession } from '../stores/workout.js';
   import { weightUnit, screenKeepAwake, pageBanners, bannerStyle, restTimerEnabled, restAutoStart, restDuration, autoFillLastWeights, showCompletionSummary, exerciseReorderMethod, autoCollapseCompleted, autoNameWorkouts, bodyStatsVisible, confirmExerciseRemoval, autoGenerateWarmups, exerciseLoadTypes, exerciseSetTypes, exerciseDistanceUnits, caloriesBurnedEnabled, currentWeightKg, heightCm, ntFederationEnabled, cardioEnabled } from '../stores/settings.js';
   import { screenOn, enableWakeLock, disableWakeLock, toggleWakeLock } from '../stores/wakeLock.js';
   import { timerState, timerMs, pauseTimer, resetTimer, formatTimerMs } from '../stores/workoutTimer.js';
@@ -30,7 +30,6 @@
   import { syncTouched } from '../lib/sync-refresh.js';
   import { confirmDialog } from '../stores/confirmDialog.js';
   import { currentUser } from '../stores/auth.js';
-  import { resolveAssetUrl } from '../lib/platform.js';
   import { dateFormat } from '../stores/settings.js';
   import { fmtWeight, fmtDuration, countCompletedSets, exerciseVolume, setVolume } from '../lib/workout.js';
   import ExerciseCard from '../components/diary/ExerciseCard.svelte';
@@ -53,7 +52,6 @@
   import { cubicOut } from 'svelte/easing';
   import ActionSheet from '../components/ui/ActionSheet.svelte';
   import ExcuseDaySheet from '../components/diary/ExcuseDaySheet.svelte';
-  import { coachingState } from '../stores/coaching.js';
   import { excusedMap, excuseIcon } from '../lib/excused-view.js';
 
   let showPicker = false;
@@ -395,8 +393,8 @@
   $: _edgeTabGutter = _coarse && $wideContent && !_railPinnedShown ? 24 : 0;
   // The pinned Overview rail is on screen: wide-content, room for its
   // column, and the rail pinned. It carries Load Workout, Body Stats, Gym
-  // Tools and Workout Actions inline, so the page header holds only Add and
-  // Coach Feedback. Everywhere else (phones, tablets, phone landscape, an
+  // Tools and Workout Actions inline, so the page header holds only Add.
+  // Everywhere else (phones, tablets, phone landscape, an
   // open foldable, a narrow desktop window, a hidden rail) the top-right
   // strip carries every tool instead.
   $: _railPinnedShown = $wideContent && _railRoom && _railMode === 'pinned';
@@ -477,7 +475,7 @@
     const d = String(day).padStart(2, '0');
     const dateStr = `${calYear}-${m}-${d}`;
     showDatePicker = false;
-    loadWorkout(dateStr).then(() => { notes = $todayLog?.notes || ''; loadCoachFeedback(dateStr); loadSetMedia(dateStr); });
+    loadWorkout(dateStr).then(() => { notes = $todayLog?.notes || ''; loadSetMedia(dateStr); });
   }
   function calPickYear(y)  { calYear = y; showYearPicker = false; }
   function calPickMonth(m) { calMonth = m; showMonthPicker = false; }
@@ -641,30 +639,6 @@
   // shape at every call site.
   const _runWorkoutAction = (value) => handleWorkoutAction({ detail: { value } });
 
-  // Undated "anytime" prescriptions from the user's coach. Surfaced as a
-  // "Suggested by your coach" card so the member can pick one and start it
-  // today — until this lands they were created server-side and rendered
-  // nowhere on the member's diary.
-  let suggestedPrescriptions = [];
-  // Every prescription waiting for an answer, dated ones too (the dot on
-  // Programs counts them, so they are all answerable here, on any day).
-  let askingPrescriptions = [];
-  async function loadSuggestedPrescriptions() {
-    try {
-      const all = await LtApi.getMyUpcomingPrescriptions();
-      // Undated and accepted: dated ones show in the banner on their day.
-      // (The server leaves out declined ones.)
-      suggestedPrescriptions = (all || []).filter(p => !p.date && p.status !== 'declined' && pxStatus(p) === 'accepted');
-      askingPrescriptions = (all || []).filter(p => pxStatus(p) === 'pending');
-    } catch { suggestedPrescriptions = []; askingPrescriptions = []; }
-  }
-  // The one in today's banner asks there.
-  $: askingShown = askingPrescriptions.filter(p => p.id !== $todayPrescription?.id);
-
-  // Coach feedback for the current date. Loaded separately because the
-  // diary's workout GET is served local-first from SQLite which has no
-  // feedback table — without this the workout banner + per-exercise notes
-  // would stay invisible to the member until a cache miss.
   // ── Set videos (issue #57) ─────────────────────────
   // A day's clips are fetched as rows only: enough to mark which sets have
   // footage, with no video downloaded until someone opens one.
@@ -707,204 +681,6 @@
     setMedia = setMedia.filter(m => m.id !== e.detail.id);
   }
 
-  async function loadCoachFeedback(dateStr) {
-    try {
-      const fb = await LtApi.getWorkoutFeedback(dateStr);
-      // Merge into todayLog so the existing render path picks it up.
-      todayLog.update(curr => curr ? { ...curr, feedback: fb || [] } : curr);
-    } catch { /* server old / offline — leave existing feedback alone */ }
-  }
-
-  // Coachee reply state. Keyed by feedback id so each note has its own
-  // open/closed + draft state. Saving an empty reply clears it server-side.
-  let replyDrafts = {};
-  let replyOpenId = null;
-  let replySaving = null;
-
-  function openReply(fb) {
-    replyOpenId = fb.id;
-    if (!(fb.id in replyDrafts)) replyDrafts[fb.id] = fb.member_reply || '';
-    replyDrafts = replyDrafts;
-    // Tapping Reply counts as acknowledging the note — mark seen on the
-    // server (idempotent, no-op if already seen) so the coach gets a
-    // read-receipt without forcing the member through the inbox.
-    if (!fb.seen_by_member_at) {
-      LtApi.markCoachFeedbackSeen(fb.id).catch(() => {});
-      todayLog.update(curr => {
-        if (!curr?.feedback) return curr;
-        return {
-          ...curr,
-          feedback: curr.feedback.map(f =>
-            f.id === fb.id ? { ...f, seen_by_member_at: new Date().toISOString() } : f
-          ),
-        };
-      });
-      loadUnreadFeedback();
-    }
-  }
-
-  let replySavedFlash = null;
-  async function saveReply(fbId) {
-    if (replySaving) return;
-    replySaving = fbId;
-    const text = (replyDrafts[fbId] || '').trim();
-    try {
-      await LtApi.replyToCoachFeedback(fbId, text);
-      // Optimistically patch the local feedback list — saves a round-trip.
-      todayLog.update(curr => {
-        if (!curr?.feedback) return curr;
-        return {
-          ...curr,
-          feedback: curr.feedback.map(f =>
-            f.id === fbId
-              ? { ...f, member_reply: text || null, member_replied_at: text ? new Date().toISOString() : null }
-              : f
-          ),
-        };
-      });
-      // Brief checkmark flash before closing the editor, so the save reads
-      // as a confirmed action visually (not just a toast).
-      replySavedFlash = fbId;
-      setTimeout(() => {
-        if (replySavedFlash === fbId) replySavedFlash = null;
-        if (replyOpenId === fbId) replyOpenId = null;
-      }, 600);
-    } catch(e) { showError(e.message || $_('diary_extra.toast.reply_failed')); }
-    replySaving = null;
-  }
-
-  // Svelte action — focuses the element when it mounts. Used on the
-  // reply textarea so the member can start typing immediately after
-  // tapping Reply (saves a redundant tap on the field itself).
-  function autofocus(node) {
-    setTimeout(() => node.focus(), 0);
-    return {};
-  }
-
-  async function deleteReply(fbId) {
-    if (!await confirmDialog({
-      title: $_('diary.confirm.delete_reply_title'),
-      message: $_('diary.confirm.delete_reply_msg'),
-      confirmText: $_('common.delete'),
-      dangerous: true,
-    })) return;
-    replyDrafts[fbId] = '';
-    await saveReply(fbId);
-  }
-
-  // Inbox state — full list of feedback (lazy loaded when user opens the
-  // inbox) + the set of dates with unread feedback (pulled cheaply on mount
-  // so the badge + calendar dots render without parsing the whole list).
-  let unreadFeedbackDates = new Set();
-  let unreadFeedbackCount = 0;
-  async function loadUnreadFeedback() {
-    try {
-      const dates = await LtApi.getUnreadCoachFeedbackDates();
-      unreadFeedbackDates = new Set(dates || []);
-      unreadFeedbackCount = (dates || []).length;
-    } catch { unreadFeedbackDates = new Set(); unreadFeedbackCount = 0; }
-  }
-
-  let showCoachInbox = false;
-  let inboxRows = [];
-  $: showCoachInboxButton = !!$currentUser?.trainer_id || unreadFeedbackCount > 0 || inboxRows.length > 0;
-  let inboxLoading = false;
-  async function openCoachInbox() {
-    showCoachInbox = true;
-    inboxLoading = true;
-    try { inboxRows = await LtApi.getCoachFeedbackInbox(); }
-    catch { inboxRows = []; }
-    inboxLoading = false;
-  }
-  function relInboxTime(t) {
-    if (!t) return '';
-    const then = new Date(t).getTime();
-    const diff = Date.now() - then;
-    const mins = Math.round(diff / 60000);
-    if (mins < 60) return mins <= 1 ? 'just now' : `${mins}m ago`;
-    const hrs = Math.round(mins / 60);
-    if (hrs < 24) return `${hrs}h ago`;
-    const days = Math.round(hrs / 24);
-    if (days < 7) return `${days}d ago`;
-    return new Date(t).toLocaleDateString();
-  }
-  async function inboxOpenDate(row) {
-    showCoachInbox = false;
-    // Explicit user action — mark this specific row seen on the server,
-    // then refresh the unread tally so the badge / calendar dots update.
-    try { await LtApi.markCoachFeedbackSeen(row.id); } catch {}
-    if (row.workout_date && row.workout_date !== $currentDate) {
-      await loadWorkout(row.workout_date);
-      notes = $todayLog?.notes || '';
-      await loadCoachFeedback(row.workout_date);
-    } else {
-      await loadCoachFeedback(row.workout_date || $currentDate);
-    }
-    loadUnreadFeedback();
-  }
-
-  async function markAllInboxSeen() {
-    try { await LtApi.markCoachFeedbackSeen(); } catch {}
-    inboxRows = inboxRows.map(r => ({ ...r, seen_by_member_at: r.seen_by_member_at || new Date().toISOString() }));
-    loadUnreadFeedback();
-  }
-
-  // A prescription asks first: Accept, then Load as before; Decline and it
-  // goes. A server from before this sends no status: accepted. Answering
-  // works offline (it waits and goes when the connection is back).
-  const pxStatus = (px) => px?.status || 'accepted';
-  async function answerPrescription(px, answer) {
-    const coach = px.trainer_name || $_('diary.prescription.your_coach');
-    if (answer === 'decline' && !await confirmDialog({
-      title: $_('diary.prescription.decline_title'),
-      message: $_('diary.prescription.decline_message', { values: { name: coach } }),
-      confirmText: $_('diary.prescription.decline'),
-      cancelText: $_('common.cancel'),
-    })) return;
-    const show = (status) => {
-      todayPrescription.update(p => (p && p.id === px.id ? (status === 'declined' ? null : { ...p, status }) : p));
-      askingPrescriptions = askingPrescriptions.filter(p => p.id !== px.id);
-      if (status === 'accepted' && !px.date) suggestedPrescriptions = [...suggestedPrescriptions.filter(p => p.id !== px.id), { ...px, status }];
-    };
-    try {
-      const res = await fetch(`/api/prescriptions/${px.id}/answer`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer }) });
-      const r = await res.json().catch(() => ({}));
-      // Answered already (on another device): show that answer.
-      if (res.status === 409 && r?.prescription?.status) { show(r.prescription.status); showError(r.error); return; }
-      if (!res.ok) throw new Error(r?.error || `HTTP ${res.status}`);
-      const status = r?.status || (answer === 'accept' ? 'accepted' : 'declined');
-      show(status);
-      showSuccess(status === 'accepted' ? $_('diary.prescription.accepted') : $_('diary.prescription.declined'));
-      // Answered on the server: read again, so the copies kept for a dead
-      // zone are the answered ones. Kept for later (no connection): what is
-      // shown stays (the phone's own copy has no prescriptions to read).
-      if (!r?.queued) {
-        LtApi.getMyPrescriptionForDate($currentDate).then(p => { if ($currentDate) todayPrescription.set(p || null); }).catch(() => {});
-        loadSuggestedPrescriptions();
-      }
-      import('../stores/coaching.js').then(m => m.refreshCoaching()).catch(() => {});
-    } catch (e) { showError(e.message); }
-  }
-
-  async function startSuggestedPrescription(px) {
-    let exs;
-    if (px.template_id) {
-      try {
-        const tpl = await LtApi.getTemplate(px.template_id);
-        exs = tpl.exercises || [];
-      } catch { showError($_('diary_extra.toast.cant_load_template')); return; }
-    } else if (Array.isArray(px.exercises)) {
-      exs = px.exercises;
-    } else {
-      showError($_('diary_extra.toast.no_exercises')); return;
-    }
-    await loadTemplate({
-      exercises: exs,
-      name: px.template_name || px.name || $_('diary.prescription.coach_pick'),
-      id: px.template_id || null,
-    }, 'diary.confirm.replace_suggested_msg');
-  }
-
   onMount(async () => {
     // {#key $location} re-mounts this route on every nav. Re-fetching
     // when the store already holds the target date causes a visible flash
@@ -925,10 +701,7 @@
     // A shortcut that arrived during the first load.
     if (_pendingShortcut) _runShortcut();
     loadActiveProgram();
-    loadSuggestedPrescriptions();
-    loadCoachFeedback($currentDate);
     loadSetMedia($currentDate);
-    loadUnreadFeedback();
 
     // Deep-link: ExerciseDetail's "Log this today" stashes the exercise
     // payload here before push('/'). Pick it up and add as the next
@@ -1029,7 +802,6 @@
     if ($currentDate !== today) {
       await loadWorkout(today);
       notes = $todayLog?.notes || '';
-      loadCoachFeedback(today);
       loadSetMedia(today);
     }
     await tick();
@@ -1050,14 +822,14 @@
 
   // Pull-to-refresh: track touch deltas while at scrollY 0. Past a
   // threshold the user gets a brief loading indicator + a refresh
-  // (workout + feedback + unread tally + streak/PR caches). Native-feel
+  // (workout + streak/PR caches). Native-feel
   // gesture standard on every fitness app — Capacitor's WebView doesn't
   // ship one, so this is a minimal implementation that gets out of the
   // way when not in use. Disabled in landscape / when not at top of page.
   // Pull-to-refresh removed from this route — App.svelte now owns the
   // gesture globally (native server mode). Diary reloads its data via
   // the lt:sync-complete listener above so pull-to-refresh on this page
-  // still gets today's workout + feedback + unread tally + historical
+  // still gets today's workout + historical
   // dates + PRs + suggestions refreshed, without the two-spinner overlap
   // that used to happen when both handlers fired.
 
@@ -1083,31 +855,21 @@
     // reflected in todayLog. preferFresher makes loadWorkout itself
     // refuse to apply anything older than what's already shown, as a
     // second line of defense.
-    // A sync that brought nothing: only what lives on the server (the
-    // coach's feedback and suggestions) is asked for again; the local reads
-    // below would start another sync each (apiFetch.js) for nothing.
-    if (e?.detail?.changed === false) {
-      if ($currentDate) loadCoachFeedback($currentDate);
-      loadUnreadFeedback();
-      loadSuggestedPrescriptions();
-      return;
-    }
+    // A sync that brought nothing: the reads below would start another sync
+    // each (apiFetch.js) for nothing.
+    if (e?.detail?.changed === false) return;
     // Body stats the sync brought (a weight logged on the web): the summary in
     // the side rail listens for this signal, which is what a save here sends.
     if (syncTouched(e?.detail, ['bodyStats'])) window.dispatchEvent(new CustomEvent('lt:body-stats-saved'));
-    // The program you follow, or its days, changed on the web (or a coach assigned one).
+    // The program you follow, or its days, changed on the web.
     if (syncTouched(e?.detail, ['programs', 'templates', 'assignments'])) loadActiveProgram({ quiet: true });
     const t = e?.detail?.tables;
     const workoutRelevant = t && ((t.workouts || 0) > 0 || (t.workoutTombstones || 0) > 0);
     if ($currentDate && workoutRelevant) {
-      loadWorkout($currentDate, { preferFresher: true }).then(() => loadCoachFeedback($currentDate));
-    } else if ($currentDate) {
-      loadCoachFeedback($currentDate);
+      loadWorkout($currentDate, { preferFresher: true });
     }
-    loadUnreadFeedback();
     loadWorkoutDates();
     loadPrevBests();
-    loadSuggestedPrescriptions();
   }
 
   onDestroy(() => {
@@ -1125,11 +887,6 @@
   function handleVisibility() {
     if (!document.hidden) {
       _maybeRollDay();
-      // Pull fresh coach feedback for the current date (and the unread
-      // tally) so notes that landed while the app was backgrounded show
-      // up immediately without a manual nav.
-      if ($currentDate) loadCoachFeedback($currentDate);
-      loadUnreadFeedback();
     }
   }
 
@@ -1144,7 +901,6 @@
     if (_knownToday && _knownToday !== today && $currentDate === _knownToday) {
       loadWorkout(today).then(() => {
         notes = $todayLog?.notes || '';
-        loadCoachFeedback(today);
       });
     }
     _knownToday = today;
@@ -1168,18 +924,18 @@
     const d = new Date($currentDate + 'T12:00:00');
     d.setDate(d.getDate() - 1);
     const ds = localDateStr(d);
-    loadWorkout(ds).then(() => { notes = $todayLog?.notes || ''; loadCoachFeedback(ds); loadSetMedia(ds); });
+    loadWorkout(ds).then(() => { notes = $todayLog?.notes || ''; loadSetMedia(ds); });
   }
   function nextDay() {
     const d = new Date($currentDate + 'T12:00:00');
     d.setDate(d.getDate() + 1);
     const ds = localDateStr(d);
-    loadWorkout(ds).then(() => { notes = $todayLog?.notes || ''; loadCoachFeedback(ds); loadSetMedia(ds); });
+    loadWorkout(ds).then(() => { notes = $todayLog?.notes || ''; loadSetMedia(ds); });
   }
   function goToday() {
     if (!isToday) {
       const ds = localDateStr();
-      loadWorkout(ds).then(() => { notes = $todayLog?.notes || ''; loadCoachFeedback(ds); loadSetMedia(ds); });
+      loadWorkout(ds).then(() => { notes = $todayLog?.notes || ''; loadSetMedia(ds); });
     }
   }
 
@@ -1188,10 +944,10 @@
   // without actually loading that date's workout — the date label and
   // week-strip selection updated, but the session panel kept showing
   // whatever was previously loaded, since only loadWorkout() fetches
-  // and populates todayLog. Same fetch+notes+feedback sequence prevDay/
+  // and populates todayLog. Same fetch+notes sequence prevDay/
   // nextDay/goToday already use above.
   function goToDiaryDate(ds) {
-    loadWorkout(ds).then(() => { notes = $todayLog?.notes || ''; loadCoachFeedback(ds); loadSetMedia(ds); });
+    loadWorkout(ds).then(() => { notes = $todayLog?.notes || ''; loadSetMedia(ds); });
   }
 
   $: isToday = $currentDate === localDateStr();
@@ -1394,12 +1150,8 @@
     // template gets tombstoned (deleted) by the uuid-diff in
     // stores/workout.js's _mergeAndSave, with no way to undo it. This is
     // the one confirm choke-point every entry path (menu action, template
-    // picker tap, template-info sheet, "load most recent", suggested/
-    // prescribed workout) funnels through, so gating it here covers all
-    // of them instead of each caller individually. Callers with a more
-    // specific message (loadFromSuggested, loadFromPrescription) pass
-    // confirmMsgKey instead of duplicating their own pre-check, which
-    // would otherwise double-prompt now that this guard always runs.
+    // picker tap, template-info sheet) funnels through, so gating it here
+    // covers all of them instead of each caller individually.
     //
     // Issue #76: rather than only "replace or cancel", offer "start a
     // new session" too — today's already-logged workout stays completely
@@ -1464,32 +1216,6 @@
     }
     notes = '';
     showSuccess($_('diary_extra.toast.loaded_named', { values: { name: template.name } }));
-  }
-
-  // ── Load from prescription ─────────────────────────────────────────
-  async function loadFromPrescription() {
-    const px = $todayPrescription;
-    if (!px) return;
-    let exs;
-    if (px.template_exercises) {
-      try { exs = JSON.parse(px.template_exercises); } catch { exs = []; }
-    } else if (Array.isArray(px.exercises)) {
-      exs = px.exercises;
-    } else {
-      showError($_('diary_extra.toast.no_exercises')); return;
-    }
-    // Reuse the template-load code path via a synthetic template object
-    const syntheticProgram = selectedProgram;
-    selectedProgram = { id: px.program_id || null };
-    try {
-      await loadTemplate({
-        exercises: exs,
-        name: px.template_name || px.name || $_('diary.prescription.prescribed_workout'),
-        id: px.template_id || null,
-      }, 'diary.confirm.replace_prescribed_msg');
-    } finally {
-      selectedProgram = syntheticProgram;
-    }
   }
 
   // ── Recent workouts for quick-load ──────────────────────────────────
@@ -2440,8 +2166,8 @@
   <!-- Action icons — fixed at top-right, same level as hamburger (NutriTrace pattern).
        Up wherever the pinned Overview rail is not on screen, so every
        Diary tool is a visible control at every width; where the rail
-       shows, it carries these tools and the page header has Add and
-       Coach Feedback (see _railPinnedShown). -->
+       shows, it carries these tools and the page header has Add
+       (see _railPinnedShown). -->
   {#if !_railPinnedShown}
   <div use:portal class="diary-topbar-actions">
     <!-- Add: the FAB hides at html.wide-content, so from there up to the
@@ -2452,21 +2178,6 @@
       <button class="btn-icon accent tap" on:click={() => showAddMenu = true}
               aria-label={$_('diary_extra.add_menu_title')} title={$_('diary_extra.add_menu_title')}>
         <span class="material-symbols-rounded">add</span>
-      </button>
-    {/if}
-    <!-- Coach Feedback joins this strip wherever the strip is up: in the
-         page header it sat under the strip's buttons. The header copy
-         below takes over where the pinned rail shows. -->
-    {#if showCoachInboxButton}
-      <button class="btn-icon accent tap diary-topbar-coach"
-              on:click={openCoachInbox}
-              aria-label={$_('coaching.sheets.coach_feedback')} title={$_('coaching.sheets.coach_feedback')}>
-        <span class="material-symbols-rounded">
-          {unreadFeedbackCount > 0 ? 'mark_email_unread' : 'forum'}
-        </span>
-        {#if unreadFeedbackCount > 0}
-          <span class="diary-topbar-badge">{unreadFeedbackCount}</span>
-        {/if}
       </button>
     {/if}
     <button class="btn-icon accent tap" on:click={() => showGymTools = true} aria-label={$_('diary.actions.gym_tools')} title={$_('diary.actions.gym_tools_long')}>
@@ -2499,18 +2210,6 @@
               on:click={() => showAddMenu = true}
               title={$_('diary_extra.add_menu_title')} aria-label={$_('diary_extra.add_menu_title')}>
         <span class="material-symbols-rounded">add</span>
-      </button>
-    {/if}
-    {#if _railPinnedShown && showCoachInboxButton}
-      <button class="diary-header-action" class:dim={unreadFeedbackCount === 0}
-              on:click={openCoachInbox}
-              title={$_('coaching.sheets.coach_feedback')} aria-label={$_('coaching.sheets.coach_feedback')}>
-        <span class="material-symbols-rounded">
-          {unreadFeedbackCount > 0 ? 'mark_email_unread' : 'forum'}
-        </span>
-        {#if unreadFeedbackCount > 0}
-          <span class="diary-header-badge">{unreadFeedbackCount}</span>
-        {/if}
       </button>
     {/if}
   </header>
@@ -2753,143 +2452,6 @@
   {/if}
 
 
-  {#if $todayPrescription && ($todayPrescription.id || $todayPrescription.template_id || $todayPrescription.exercises) && pxStatus($todayPrescription) !== 'declined'}
-    {@const px = $todayPrescription}
-    {@const alreadyLoaded = $todayLog?.template_id && $todayLog.template_id === px.template_id && ($todayLog?.exercises?.length > 0)}
-    <div class="coach-banner" class:loaded={alreadyLoaded && pxStatus(px) !== 'pending'} class:asking={pxStatus(px) === 'pending'}>
-      <span class="material-symbols-rounded coach-icon">supervisor_account</span>
-      <div class="coach-body">
-        <div class="coach-title">
-          {$_('diary.prescription.title', { values: { name: px.trainer_name || $_('diary.prescription.your_coach') } })}
-          <strong>{px.template_name || px.name || $_('diary.prescription.a_workout')}</strong>
-        </div>
-        {#if px.notes}
-          <div class="coach-notes">{px.notes}</div>
-        {/if}
-      </div>
-      {#if pxStatus(px) === 'pending'}
-        <div class="coach-answer">
-          <button class="btn btn-secondary coach-btn" on:click={() => answerPrescription(px, 'decline')}>{$_('diary.prescription.decline')}</button>
-          <button class="btn btn-primary coach-btn" on:click={() => answerPrescription(px, 'accept')}>{$_('diary.prescription.accept')}</button>
-        </div>
-      {:else if alreadyLoaded}
-        <span class="coach-loaded-chip">
-          <span class="material-symbols-rounded" style="font-size:14px">check_circle</span>
-          {$_('diary.prescription.loaded')}
-        </span>
-      {:else}
-        <button class="btn btn-primary coach-btn" on:click={loadFromPrescription}>
-          {$_('diary.prescription.load')}
-        </button>
-      {/if}
-    </div>
-  {/if}
-
-  <!-- Coach feedback banner — workout-level note (exercise_idx NULL) left by
-       the trainer for this workout. Includes inline reply UI. -->
-  {#if $todayLog?.feedback && $todayLog.feedback.some(f => f.exercise_idx == null)}
-    {#each $todayLog.feedback.filter(f => f.exercise_idx == null) as f (f.id)}
-      <div class="coach-feedback-banner" in:fade={{ duration: 200 }}>
-        <div class="avatar-chip coach">
-          {#if f.trainer_avatar_url}
-            <img src={resolveAssetUrl(f.trainer_avatar_url)} alt="" />
-          {:else}
-            {(f.trainer_name || 'C')[0].toUpperCase()}
-          {/if}
-        </div>
-        <div class="coach-feedback-body">
-          <div class="coach-feedback-head">
-            <span>Coach {f.trainer_name || 'your trainer'}</span>
-            {#if f.updated_at}<span class="coach-feedback-time">· {relInboxTime(f.updated_at)}</span>{/if}
-          </div>
-          <div class="coach-feedback-note">{f.note}</div>
-
-          {#if replyOpenId === f.id}
-            <div class="reply-edit">
-              <textarea class="reply-input" rows="2"
-                use:autofocus
-                bind:value={replyDrafts[f.id]}
-                placeholder={$_('diary_extra.reply_ph')}></textarea>
-              <div class="reply-actions">
-                {#if f.member_reply}
-                  <button class="reply-link danger" on:click={() => deleteReply(f.id)}>{$_('diary_extra.delete')}</button>
-                {/if}
-                <button class="reply-link" on:click={() => replyOpenId = null}>{$_('diary_extra.cancel')}</button>
-                <button class="reply-save" class:flashed={replySavedFlash === f.id}
-                        on:click={() => saveReply(f.id)}
-                        disabled={replySaving === f.id || !(replyDrafts[f.id] || '').trim()}>
-                  {#if replySavedFlash === f.id}<span class="material-symbols-rounded" style="font-size:14px">check</span>{:else}{replySaving === f.id ? 'Saving…' : 'Reply'}{/if}
-                </button>
-              </div>
-            </div>
-          {:else if f.member_reply}
-            <button class="my-reply" on:click={() => openReply(f)}>
-              <span class="my-reply-label">
-                You{#if f.member_replied_at}{' · '}{relInboxTime(f.member_replied_at)}{/if}
-              </span>
-              <span class="my-reply-text">{f.member_reply}</span>
-              <span class="material-symbols-rounded my-reply-edit-icon">edit</span>
-            </button>
-          {:else}
-            <button class="reply-add" on:click={() => openReply(f)}>
-              <span class="material-symbols-rounded" style="font-size:14px">reply</span>
-              Reply
-            </button>
-          {/if}
-        </div>
-      </div>
-    {/each}
-  {/if}
-
-  {#if askingShown.length > 0}
-    <!-- Waiting for an answer: on any day, so the dot always leads somewhere. -->
-    <div class="suggested-section">
-      <div class="suggested-head">
-        <span class="material-symbols-rounded suggested-icon">assignment</span>
-        {$_('diary.prescription.waiting_head')}
-      </div>
-      {#each askingShown as px (px.id)}
-        <div class="suggested-row asking">
-          <div class="suggested-body">
-            <span class="suggested-title">{px.template_name || px.name || $_('diary.prescription.coach_pick')}</span>
-            <span class="suggested-sub">
-              {#if px.date}{formatDateHeader(px.date)} · {/if}
-              {#if px.program_name}{px.program_name} · {/if}
-              {$_('diary.prescription.from', { values: { name: px.trainer_name || $_('diary.prescription.your_coach') } })}
-              {#if px.notes} · {px.notes}{/if}
-            </span>
-          </div>
-          <div class="coach-answer">
-            <button class="btn btn-secondary coach-btn" on:click={() => answerPrescription(px, 'decline')}>{$_('diary.prescription.decline')}</button>
-            <button class="btn btn-primary coach-btn" on:click={() => answerPrescription(px, 'accept')}>{$_('diary.prescription.accept')}</button>
-          </div>
-        </div>
-      {/each}
-    </div>
-  {/if}
-
-  {#if suggestedPrescriptions.length > 0 && exercises.length === 0 && !isFuture}
-    <div class="suggested-section">
-      <div class="suggested-head">
-        <span class="material-symbols-rounded suggested-icon">recommend</span>
-        {$_('diary.prescription.suggested_head')}
-      </div>
-      {#each suggestedPrescriptions as px (px.id)}
-        <button class="suggested-row" on:click={() => startSuggestedPrescription(px)}>
-          <div class="suggested-body">
-            <span class="suggested-title">{px.template_name || px.name || $_('diary.prescription.coach_pick')}</span>
-            <span class="suggested-sub">
-              {#if px.program_name}{px.program_name} · {/if}
-              {$_('diary.prescription.from', { values: { name: px.trainer_name || $_('diary.prescription.your_coach') } })}
-              {#if px.notes} · {px.notes}{/if}
-            </span>
-          </div>
-          <span class="material-symbols-rounded suggested-chev">chevron_right</span>
-        </button>
-      {/each}
-    </div>
-  {/if}
-
   {#if exercises.length > 0 && !loading}
     <div class="workout-title-row">
       {#if editingName}
@@ -2945,8 +2507,8 @@
           <p>{isFuture ? 'Schedule a workout for this day or add exercises manually.' : 'Pick a quick start, or build from scratch.'}</p>
         {/if}
 
-        <!-- Quick-start cards: active program, coach pick, last workout.
-             Replaces the plain Recent list with three tappable cards so
+        <!-- Quick-start cards: active program, last workout. Replaces the
+             plain Recent list with tappable cards so
              the most likely "what should I do today" answers are one tap
              away. Cards only render when there's data; the buttons below
              still cover the manual path. -->
@@ -2958,14 +2520,6 @@
               <span class="qc-meta">{$_('diary_extra.tap_pick_workout')}</span>
             </button>
           {/if}
-          <!-- Only one the client accepted: a waiting one asks first, above. -->
-          {#each suggestedPrescriptions.filter(p => pxStatus(p) === 'accepted').slice(0, 1) as px (px.id)}
-            <button class="quick-card coach" on:click={() => startSuggestedPrescription(px)}>
-              <span class="qc-tag">{$_('diary_extra.coach_pick')}</span>
-              <span class="qc-title">{px.template_name || px.name || $_('diary.prescription.coach_pick')}</span>
-              <span class="qc-meta">{$_('diary.prescription.from_card', { values: { name: px.trainer_name || $_('diary.prescription.your_coach') } })}</span>
-            </button>
-          {/each}
           {#each recentWorkouts.slice(0, 1) as rw (rw.id)}
             {@const exs = exercisesOf(rw)}
             <button class="quick-card" on:click={() => quickLoad(rw)}>
@@ -3018,17 +2572,7 @@
               date={$currentDate}
               workoutDone={!!$todayLog?.completed}
               autoCollapse={$autoCollapseCompleted}
-              feedback={$todayLog?.feedback || []}
               {prFlagsByIdx}
-              {replyOpenId}
-              {replyDrafts}
-              {replySaving}
-              onOpenReply={openReply}
-              onSaveReply={saveReply}
-              onCancelReply={() => replyOpenId = null}
-              onDeleteReply={deleteReply}
-              relTime={relInboxTime}
-              {replySavedFlash}
               on:update={e => updateExercise(e.detail.idx, e.detail.exercise)}
               on:remove={e => removeExercise(e.detail.idx)}
               on:removeSuperset={e => removeSuperset(e.detail)}
@@ -3059,64 +2603,6 @@
               on:menu={() => openExMenu(group.startIdx)}
               on:info={() => openInfoSheet(group.startIdx)}
             />
-          {/if}
-          <!-- Per-exercise coach feedback for single-exercise groups.
-               Supersets render their feedback INSIDE the SupersetCard
-               next to each member exercise, so they get filtered out
-               here to avoid duplicate display below the whole block. -->
-          {#if group.type !== 'superset'}
-            {#each group.exercises as gEx, gOff}
-              <!-- A note follows its exercise by uuid; the position is only
-                   used for notes written before notes carried one. -->
-              {#each ($todayLog?.feedback || []).filter(f => (f.exercise_uuid ? f.exercise_uuid === gEx.uuid : f.exercise_idx === group.startIdx + gOff)) as f (f.id)}
-                <div class="ex-feedback" in:fade={{ duration: 180 }}>
-                  <div class="avatar-chip coach sm">
-                    {#if f.trainer_avatar_url}
-                      <img src={resolveAssetUrl(f.trainer_avatar_url)} alt="" />
-                    {:else}
-                      {(f.trainer_name || 'C')[0].toUpperCase()}
-                    {/if}
-                  </div>
-                  <div class="ex-feedback-body">
-                    <span class="ex-feedback-text">
-                      <strong>{f.trainer_name || 'Coach'}:</strong> {f.note}
-                    </span>
-                    {#if f.updated_at}
-                      <span class="ex-feedback-time">{relInboxTime(f.updated_at)}</span>
-                    {/if}
-                    {#if replyOpenId === f.id}
-                      <div class="reply-edit">
-                        <textarea class="reply-input" rows="2"
-                          bind:value={replyDrafts[f.id]}
-                          placeholder={$_('diary_extra.reply_ph')}></textarea>
-                        <div class="reply-actions">
-                          {#if f.member_reply}
-                            <button class="reply-link danger" on:click={() => deleteReply(f.id)}>{$_('diary_extra.delete')}</button>
-                          {/if}
-                          <button class="reply-link" on:click={() => replyOpenId = null}>{$_('diary_extra.cancel')}</button>
-                          <button class="reply-save"
-                                  on:click={() => saveReply(f.id)}
-                                  disabled={replySaving === f.id || !(replyDrafts[f.id] || '').trim()}>
-                            {replySaving === f.id ? 'Saving…' : 'Reply'}
-                          </button>
-                        </div>
-                      </div>
-                    {:else if f.member_reply}
-                      <button class="my-reply" on:click={() => openReply(f)}>
-                        <span class="my-reply-label">You replied:</span>
-                        <span class="my-reply-text">{f.member_reply}</span>
-                        <span class="material-symbols-rounded my-reply-edit-icon">edit</span>
-                      </button>
-                    {:else}
-                      <button class="reply-add" on:click={() => openReply(f)}>
-                        <span class="material-symbols-rounded" style="font-size:14px">reply</span>
-                        Reply
-                      </button>
-                    {/if}
-                  </div>
-                </div>
-              {/each}
-            {/each}
           {/if}
         </div>
       {/each}
@@ -3332,20 +2818,6 @@
             {$_('programs.n_week_program', { values: { n: $activeProgram.duration_weeks } })}
           </div>
         {/if}
-      </div>
-    {/if}
-    {#if $todayPrescription}
-      <div class="rail-card">
-        <div class="rail-card-head">
-          <span class="material-symbols-rounded">assignment</span>
-          <span class="rail-card-title">Today's Plan</span>
-        </div>
-        <div class="rail-card-body">
-          <div class="rail-plan-name">{$todayPrescription.template_name || $todayPrescription.name || 'Scheduled workout'}</div>
-          {#if $todayPrescription.day_label}
-            <div class="rail-plan-sub">{$todayPrescription.day_label}</div>
-          {/if}
-        </div>
       </div>
     {/if}
     <!-- (Session stats card removed — .diary-hud-col in the left
@@ -3714,7 +3186,6 @@
             {#each Array(calDaysInMonth) as _, i}
               {@const day = i + 1}
               {@const dateStr = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`}
-              {@const hasUnread = unreadFeedbackDates.has(dateStr)}
               <!-- Each check reads this cell's own dateStr. They used to call
                    helpers that worked the month out inside, which the calendar
                    never re-ran when the arrows changed month: the workout dots
@@ -3724,7 +3195,6 @@
                 class:dp-today={dateStr === localDateStr()}
                 class:dp-sel={dateStr === $currentDate}
                 class:dp-has-workout={activeDateSet.has(dateStr)}
-                class:dp-has-feedback={hasUnread}
                 class:dp-excused={!!excusedDay}
                 title={excusedDay ? excuseLabel(excusedDay.reason) : undefined}
                 on:click={() => calPickDay(day)}
@@ -3732,7 +3202,6 @@
                 {day}
                 {#if activeDateSet.has(dateStr)}<span class="dp-dot"></span>{/if}
                 {#if excusedDay}<span class="dp-dot dp-dot-excused"><span class="sr-only">{excuseLabel(excusedDay.reason)}</span></span>{/if}
-                {#if hasUnread}<span class="dp-dot dp-dot-feedback"></span>{/if}
               </button>
             {/each}
           </div>
@@ -3750,46 +3219,11 @@
 </div>
 
 <ExcuseDaySheet bind:open={showExcuseSheet} date={$currentDate} current={excusedHere}
-  coachSees={!!$coachingState?.as_client}
   dateLabel={_longDate($currentDate)} saving={excuseSaving}
   on:save={saveExcuse} on:remove={(e) => removeExcuse(e.detail.date)} />
 <BodyStats bind:open={showBodyStats} />
 <GymTools bind:open={showGymTools} />
 
-<!-- Coach Feedback Inbox — list every note the member's coach has left.
-     Tapping a row marks that specific row seen and jumps to the workout's
-     date. "Mark All Seen" clears the inbox without navigating. -->
-<Sheet open={showCoachInbox} on:close={() => showCoachInbox = false} title={$_('coaching.sheets.coach_feedback')}>
-  <div class="inbox-sheet">
-    {#if !inboxLoading && inboxRows.some(r => !r.seen_by_member_at)}
-      <div class="inbox-toolbar">
-        <button class="btn-link" on:click={markAllInboxSeen}>{$_('diary_extra.mark_all_seen')}</button>
-      </div>
-    {/if}
-    {#if inboxLoading}
-      <div class="inbox-empty">Loading…</div>
-    {:else if inboxRows.length === 0}
-      <div class="inbox-empty">No feedback yet.</div>
-    {:else}
-      {#each inboxRows as r (r.id)}
-        <button class="inbox-row" class:unread={!r.seen_by_member_at}
-                on:click={() => inboxOpenDate(r)}>
-          <span class="material-symbols-rounded inbox-icon">comment</span>
-          <div class="inbox-body">
-            <span class="inbox-title">
-              {r.trainer_name || 'Coach'} ·
-              {new Date(r.workout_date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}
-              {#if r.exercise_name} · {r.exercise_name}{/if}
-            </span>
-            <span class="inbox-note">{r.note}</span>
-            <span class="inbox-time">{relInboxTime(r.updated_at)}</span>
-          </div>
-          {#if !r.seen_by_member_at}<span class="inbox-dot" aria-hidden="true"></span>{/if}
-        </button>
-      {/each}
-    {/if}
-  </div>
-</Sheet>
 <WorkoutSummary bind:open={showSummary} workout={$todayLog} prCount={prCountToday} streak={streakCount} onDurationChange={handleSummaryDurationChange} />
 <ExerciseInfoSheet bind:open={infoSheetOpen} exerciseId={infoSheetExerciseId} exerciseName={infoSheetExerciseName} on:replace={handleInfoReplace} />
 
@@ -4153,7 +3587,7 @@
     letter-spacing: -0.01em;
   }
 
-  /* Session progress strip — sits under coach-banner / rest-timer, above exercises */
+  /* Session progress strip — sits under the rest timer, above exercises */
   .progress-strip {
     margin: 6px var(--page-px) 0;
     padding: 10px 14px;
@@ -4218,94 +3652,7 @@
     box-shadow: 0 0 10px var(--accent-dim);
   }
 
-  /* Per-exercise coach feedback inline below the card */
-  .ex-feedback {
-    display: flex; align-items: flex-start; gap: 6px;
-    margin: 6px 0 4px;
-    padding: 8px 10px;
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-    border-left: 3px solid var(--accent);
-    border-radius: var(--radius-sm);
-  }
-  .ex-feedback-text { flex: 1; min-width: 0; font-size: 13px; color: var(--text-1); line-height: 1.4; white-space: pre-wrap; }
-  .ex-feedback-text strong { color: var(--accent); font-weight: 700; margin-right: 2px; }
-  .ex-feedback-target { color: var(--text-2); font-weight: 600; }
-  :global(.ex-feedback-body) { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-  :global(.ex-feedback-time) { font-size: 11px; color: var(--text-3); }
-
-  /* Reply controls — marked :global() so SupersetCard inherits them
-     without re-declaring. Shared by per-exercise + workout-level UI. */
-  :global(.reply-edit) { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
-  :global(.reply-input) {
-    width: 100%;
-    background: var(--surface-1); border: 1px solid var(--border);
-    border-radius: var(--radius-sm); padding: 8px 10px;
-    color: var(--text-1); font-size: 13px; font-family: inherit;
-    outline: none; resize: vertical; min-height: 50px;
-  }
-  :global(.reply-input:focus) { border-color: var(--accent); }
-  :global(.reply-actions) { display: flex; justify-content: flex-end; gap: 6px; align-items: center; }
-  :global(.reply-link) {
-    background: none; border: none; cursor: pointer;
-    color: var(--text-2); font-size: 12px; font-weight: 600;
-    padding: 4px 8px; border-radius: var(--radius-sm); font-family: inherit;
-  }
-  :global(.reply-link:hover) { color: var(--text-1); background: var(--surface-2); }
-  :global(.reply-link.danger) { color: var(--danger); }
-  :global(.reply-link.danger:hover) { background: color-mix(in srgb, var(--danger) 12%, transparent); }
-  :global(.reply-save) {
-    background: var(--accent); color: var(--accent-text);
-    border: none; cursor: pointer;
-    font-size: 12px; font-weight: 700;
-    padding: 6px 12px; border-radius: var(--radius-sm); font-family: inherit;
-  }
-  :global(.reply-save:disabled) { opacity: 0.5; cursor: not-allowed; }
-  :global(.reply-save.flashed),
-  :global(.btn.flashed),
-  :global(.wd-feedback-save.flashed) {
-    background: var(--success) !important;
-    color: white !important;
-    transition: background 0.15s ease;
-  }
-  :global(.reply-save.flashed .material-symbols-rounded),
-  :global(.btn.flashed .material-symbols-rounded),
-  :global(.wd-feedback-save.flashed .material-symbols-rounded) {
-    animation: check-pop 0.4s ease-out;
-  }
-  @keyframes check-pop {
-    0% { transform: scale(0); }
-    60% { transform: scale(1.2); }
-    100% { transform: scale(1); }
-  }
-  :global(.reply-add) {
-    display: inline-flex; align-items: center; gap: 4px;
-    background: none; border: 1px dashed var(--border);
-    color: var(--text-2); font-size: 12px; font-weight: 600;
-    padding: 4px 10px; border-radius: var(--radius-sm); cursor: pointer;
-    align-self: flex-start; font-family: inherit;
-  }
-  :global(.reply-add:hover) { color: var(--accent); border-color: var(--accent); }
-  /* Member's reply bubble — right-aligned + accent-tinted so the coach
-     note (left, accent border) + member reply read as a conversation
-     instead of two stacked records. Indent from the left to leave
-     room for the visual offset. */
-  :global(.my-reply) {
-    display: flex; align-items: center; gap: 6px;
-    background: color-mix(in srgb, var(--accent) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-    border-radius: var(--radius-md);
-    border-bottom-right-radius: 4px;
-    padding: 8px 12px;
-    margin-left: 32px;  /* shifts the bubble right so it sits opposite the coach's note */
-    font-size: 12px; color: var(--text-1);
-    cursor: pointer; text-align: left; font-family: inherit;
-  }
-  :global(.my-reply-label) { font-weight: 700; color: var(--accent); flex-shrink: 0; }
-  :global(.my-reply-text) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  :global(.my-reply-edit-icon) { font-size: 14px; color: var(--text-3); flex-shrink: 0; }
-  :global(.my-reply:hover) { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-
-  /* Diary header action — coach feedback inbox button + unread badge */
+  /* Diary header action */
   .diary-header-action {
     margin-left: auto;
     position: relative;
@@ -4317,177 +3664,15 @@
     display: flex; align-items: center; gap: 4px;
   }
   .diary-header-action:hover { color: var(--accent); border-color: var(--accent); }
-  /* Full strength like its neighbors, not dimmed as in the header: a dim
-     icon in this row reads as disabled. The icon and badge carry unread. */
-  .diary-topbar-coach { position: relative; }
-  .diary-topbar-badge {
-    position: absolute; top: -6px; right: -2px;  /* stays inside the 2px gap */
-    min-width: 18px; height: 18px; padding: 0 4px;
-    box-sizing: border-box;
-    border-radius: var(--radius-full);
-    border: 2px solid var(--bg);
-    background: var(--accent); color: white;
-    font-size: 10px; font-weight: 700; line-height: 14px;
-    text-align: center;
-    pointer-events: none;
-  }
   /* Only the first .diary-header-action needs the margin-left:auto to
      push the button group to the right; subsequent siblings sit next
      to it with a small gap. */
   .diary-header-action ~ .diary-header-action { margin-left: 6px; }
   /* Accent variant for the Add-exercise header button so it reads as
-     the primary action in the group; the Coach Feedback button stays
-     in its default surface-2 look next to it. */
+     the primary action. */
   .diary-header-add { color: var(--accent); }
   .diary-header-add:hover { background: var(--accent-dim); }
-  .diary-header-action.dim { opacity: 0.55; }
-  .diary-header-action.dim:hover { opacity: 1; }
-  .diary-header-badge {
-    background: var(--accent); color: white;
-    font-size: 11px; font-weight: 700;
-    padding: 1px 7px; border-radius: var(--radius-full);
-    line-height: 1.4; min-width: 18px; text-align: center;
-  }
-
-  /* Coach feedback inbox sheet */
-  .inbox-sheet { display: flex; flex-direction: column; gap: 4px; padding: 4px 0 12px; }
-  .inbox-empty { padding: 24px; text-align: center; color: var(--text-3); font-size: 13px; }
-  .inbox-toolbar { display: flex; justify-content: flex-end; padding: 0 8px 4px; }
-  .btn-link {
-    background: none; border: none; cursor: pointer;
-    color: var(--accent); font-size: 12px; font-weight: 600;
-    padding: 4px 8px; border-radius: var(--radius-sm);
-  }
-  .btn-link:hover { background: var(--accent-dim); }
-  .inbox-row {
-    display: flex; align-items: flex-start; gap: 10px;
-    width: 100%; padding: 12px 14px;
-    background: none; border: none; cursor: pointer; text-align: left;
-    border-radius: var(--radius-md);
-    transition: background var(--dur-fast);
-  }
-  .inbox-row:hover { background: var(--surface-2); }
-  .inbox-row.unread { background: color-mix(in srgb, var(--accent) 8%, transparent); }
-  .inbox-icon { color: var(--accent); font-size: 20px; flex-shrink: 0; margin-top: 2px; }
-  .inbox-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-  .inbox-title { font-size: 13px; font-weight: 600; color: var(--text-1); }
-  .inbox-note { font-size: 13px; color: var(--text-2); line-height: 1.35; white-space: pre-wrap; }
-  .inbox-time { font-size: 11px; color: var(--text-3); }
-  .inbox-dot {
-    width: 8px; height: 8px; border-radius: 50%;
-    background: var(--accent); flex-shrink: 0; margin-top: 6px;
-  }
-
-  /* Calendar picker — unread coach-feedback dot rendered alongside the
-     existing workout dot, but in the accent color to differentiate. */
   .dp-day { position: relative; }
-  .dp-dot-feedback {
-    background: var(--accent) !important;
-    transform: translateX(8px);  /* sit next to the workout dot, not on top */
-  }
-
-  /* Avatar chip — small circular bubble used next to coach / member
-     notes + replies so the conversation feels human, not system-y.
-     :global() so SupersetCard renders with the same styling. */
-  :global(.avatar-chip) {
-    width: 28px; height: 28px;
-    border-radius: 50%;
-    display: inline-flex; align-items: center; justify-content: center;
-    flex-shrink: 0;
-    font-size: 12px; font-weight: 700;
-    overflow: hidden;
-    background: var(--accent-dim); color: var(--accent);
-  }
-  :global(.avatar-chip.sm) { width: 22px; height: 22px; font-size: 10px; }
-  :global(.avatar-chip.coach) { background: var(--accent-dim); color: var(--accent); }
-  :global(.avatar-chip.member) {
-    background: color-mix(in srgb, var(--text-2) 18%, transparent);
-    color: var(--text-2);
-  }
-  :global(.avatar-chip img) {
-    width: 100%; height: 100%; object-fit: cover; border-radius: 50%;
-  }
-
-  /* Coach feedback banner (workout-level) */
-  .coach-feedback-banner {
-    display: flex; align-items: flex-start; gap: 12px;
-    margin: 10px var(--page-px) 0;
-    padding: 12px 14px;
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
-    border-radius: var(--radius-lg);
-  }
-  .coach-feedback-icon { font-size: 22px; color: var(--accent); flex-shrink: 0; margin-top: 1px; }
-  .coach-feedback-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-  .coach-feedback-head {
-    font-size: 12px; font-weight: 700; letter-spacing: 0.04em;
-    text-transform: uppercase; color: var(--text-3);
-    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
-  }
-  .coach-feedback-time { font-weight: 600; text-transform: none; letter-spacing: 0; }
-  .coach-feedback-note { font-size: 14px; color: var(--text-1); line-height: 1.4; white-space: pre-wrap; }
-
-  /* Suggested-by-coach undated prescriptions */
-  .suggested-section {
-    margin: 10px var(--page-px) 0;
-    background: var(--surface-1);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-  }
-  .suggested-head {
-    display: flex; align-items: center; gap: 8px;
-    padding: 12px 14px;
-    font-size: 12px; font-weight: 700; letter-spacing: 0.05em;
-    text-transform: uppercase; color: var(--text-3);
-    border-bottom: 1px solid var(--border);
-  }
-  .suggested-icon { font-size: 18px; color: var(--accent); }
-  .suggested-row {
-    display: flex; align-items: center; gap: 12px;
-    width: 100%; padding: 12px 14px;
-    background: none; border: none; cursor: pointer;
-    text-align: left;
-    border-bottom: 1px solid var(--border);
-  }
-  .suggested-row:last-child { border-bottom: none; }
-  .suggested-row:hover { background: var(--surface-2); }
-  .suggested-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .suggested-title { font-size: 14px; font-weight: 600; color: var(--text-1); }
-  .suggested-sub { font-size: 12px; color: var(--text-3); }
-  .suggested-chev { color: var(--text-3); flex-shrink: 0; }
-
-  /* Coach prescription banner */
-  .coach-banner {
-    display: flex; align-items: center; gap: 12px;
-    margin: 10px var(--page-px) 0;
-    padding: 12px 14px;
-    background: linear-gradient(135deg, var(--accent-dim), transparent);
-    border: 1px solid var(--accent);
-    border-radius: var(--radius-lg);
-  }
-  .coach-banner.loaded { border-color: var(--success); background: linear-gradient(135deg, color-mix(in srgb, var(--success) 14%, transparent), transparent); }
-  .coach-icon { font-size: 22px; color: var(--accent); flex-shrink: 0; }
-  .coach-banner.loaded .coach-icon { color: var(--success); }
-  .coach-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .coach-title { font-size: 13px; color: var(--text-1); line-height: 1.4; }
-  .coach-title strong { font-weight: 700; }
-  .coach-notes { font-size: 12px; color: var(--text-3); line-height: 1.3; font-style: italic; }
-  .coach-btn { height: 36px; padding: 0 16px; font-size: 13px; flex-shrink: 0; }
-  .coach-answer { display: flex; gap: 8px; flex-shrink: 0; margin-left: auto; }
-  /* Asking: the buttons go under the title when there isn't room beside it. */
-  .coach-banner.asking { flex-wrap: wrap; }
-  .coach-banner.asking .coach-body { min-width: min(180px, 100%); }
-  .suggested-row.asking { cursor: default; flex-wrap: wrap; }
-  .suggested-row.asking:hover { background: none; }
-  .coach-loaded-chip {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 5px 10px; border-radius: var(--radius-full);
-    background: color-mix(in srgb, var(--success) 16%, transparent);
-    color: var(--success); font-size: 11px; font-weight: 700;
-    text-transform: uppercase; letter-spacing: 0.04em; flex-shrink: 0;
-  }
-
   .empty-state {
     text-align: center;
     padding: 48px 24px;
@@ -4501,7 +3686,7 @@
   .empty-actions .material-symbols-rounded { font-size: 20px; }
 
   /* Quick-start cards on the empty state. Three cards stacked
-     (active program / coach pick / last workout), each tappable and
+     (active program / last workout), each tappable and
      visually distinct from the manual Add Exercise / Smart Add buttons. */
   .quick-starts {
     width: 100%;
@@ -4519,7 +3704,6 @@
   }
   .quick-card:hover { background: var(--surface-2); border-color: var(--accent); }
   .quick-card:active { transform: scale(0.98); }
-  .quick-card.coach { border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); background: color-mix(in srgb, var(--accent) 4%, var(--surface-1)); }
   .qc-tag {
     font-size: 10px; font-weight: 700;
     letter-spacing: 0.06em; text-transform: uppercase;
@@ -4892,8 +4076,8 @@
      today's plan + session stats + Load Workout).
 
      Mobile default: .diary-body is a plain block; the right rail is
-     display:none; DOM order is unchanged so summary-bar / coach-
-     banner / workout-title / now-strip / exercise-list stack exactly
+     display:none; DOM order is unchanged so summary-bar /
+     workout-title / now-strip / exercise-list stack exactly
      as before.
 
      The whole desktop grid is opt-out via the existing
@@ -5195,9 +4379,6 @@
       padding-right: 0;
     }
     :global(html.wide-content) .diary-body > .diary-main-col > .workout-title-row,
-    :global(html.wide-content) .diary-body > .diary-main-col > .coach-banner,
-    :global(html.wide-content) .diary-body > .diary-main-col > .coach-feedback-banner,
-    :global(html.wide-content) .diary-body > .diary-main-col > .suggested-section,
     :global(html.wide-content) .diary-body > .diary-main-col > .cardio-slot,
     :global(html.wide-content) .diary-body > .diary-main-col > .excused-banner,
     :global(html.wide-content) .diary-body > .diary-main-col > .planning-badge {

@@ -131,30 +131,16 @@ router.get('/media-urls', wrap((req, res) => {
 // that exercise's detail page rather than a bare 404 (#49). Callers that
 // want to hide soft-deleted rows filter at their own layer.
 //
-// Only one this account may see: the shared library, its own, one that
-// reached it through a coach or its own history (exerciseUsable, the rule
-// logging a set uses), or, for a coach, one an active client made or
-// logged. Another member's private exercise answers 404, as if it didn't
-// exist (an access audit, after cooktrace#110).
-function _clientsExercise(id, coachId) {
-  return !!db.prepare(
-    `SELECT 1 FROM coach_clients cc
-       JOIN users c ON c.id = cc.coach_id AND c.role IN ('trainer', 'admin')
-       JOIN users k ON k.id = cc.client_id AND k.role = 'member'
-      WHERE cc.coach_id = ? AND cc.status = 'active'
-        AND (EXISTS (SELECT 1 FROM exercises e WHERE e.id = ? AND e.created_by = cc.client_id)
-             OR EXISTS (SELECT 1 FROM workout_log w, json_each(CASE WHEN json_valid(w.exercises) AND json_type(w.exercises) = 'array' THEN w.exercises ELSE '[]' END) je
-                         WHERE w.user_id = cc.client_id AND CAST(json_extract(je.value, '$.exercise_id') AS INTEGER) = ?))
-      LIMIT 1`
-  ).get(coachId, id, id);
-}
-
+// Only one this account may see: the shared library, its own, one in a
+// program it follows, or one in its own history (exerciseUsable, the rule
+// logging a set uses). Another member's private exercise answers 404, as if
+// it didn't exist (an access audit, after cooktrace#110).
 router.get('/:id', wrap((req, res) => {
   const id = parseInt(req.params.id);
   const row = db.prepare('SELECT * FROM exercises WHERE id = ?').get(id);
   if (!row) return res.status(404).json({ error: 'Exercise not found' });
   const u = userMgmtActive() ? uid(req) : null;
-  if (u != null && !exerciseUsable(id, u) && !_clientsExercise(id, u)) {
+  if (u != null && !exerciseUsable(id, u)) {
     return res.status(404).json({ error: 'Exercise not found' });
   }
   row.primary_muscles   = JSON.parse(row.primary_muscles || '[]');

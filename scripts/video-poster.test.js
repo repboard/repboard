@@ -31,7 +31,7 @@ test('the review player gets a poster, filmed or picked', () => {
   assert.match(sheet, /probeVideoBlob\(file\)\.then\(\(\{ poster, duration \}\)/);
 });
 
-test('the coach player gets one too, from the bytes it already fetched', () => {
+test('the player gets one too, from the bytes it already fetched', () => {
   assert.match(player, /poster=\{posterUrl \|\| undefined\}/);
   assert.match(player, /posterUrl = await posterFromBlob\(bytes\)/);
 });

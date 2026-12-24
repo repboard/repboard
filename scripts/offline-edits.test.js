@@ -32,8 +32,6 @@ test('a mirrored read is matched on its path, and filed with its query', () => {
   // Not mirrored: these need the server and say so.
   assert.equal(isMirroredGet('/api/ai/chat'), false);
   assert.equal(isMirroredGet('/api/upload/exercise-media'), false);
-  // Coach notes on a day ARE kept, so the diary has no hole in it offline.
-  assert.equal(isMirroredGet('/api/workout/2026-09-20/feedback'), true);
   // The query is part of the key, so ?limit=30 and ?limit=7 don't collide.
   assert.equal(mirrorKey('/api/workout/recent?limit=30'), '/api/workout/recent?limit=30');
   assert.equal(pathOf('http://x/api/workout/recent?limit=30'), '/api/workout/recent');
@@ -296,52 +294,7 @@ test('starting a program offline is one decision, not a pile of them', () => {
   assert.equal(sent[0].path, '/api/programs/7/activate');
 });
 
-// ── Coaching, away from wifi ────────────────────────────────────────
-
-test('a coach note, a reply, read state and prescriptions are queued', () => {
-  assert.equal(writeOp('POST', '/api/trainer/feedback', { workout_id: 8, exercise_uuid: 'u1', note: 'chest up' }).key, 'note:8:u1');
-  assert.equal(writeOp('PUT', '/api/coach-feedback/5/reply', { reply: 'got it' }).key, 'reply:5');
-  assert.equal(writeOp('POST', '/api/coach-feedback/seen', {}).key, 'seen:notes');
-  assert.equal(writeOp('POST', '/api/trainer/activity/seen', {}).key, 'seen:activity');
-  assert.equal(writeOp('POST', '/api/trainer/members/3/prescriptions', {}).kind, 'prescription-create');
-  assert.equal(writeOp('PUT', '/api/trainer/prescriptions/9', {}).kind, 'prescription-update');
-  assert.equal(writeOp('DELETE', '/api/trainer/prescriptions/9').kind, 'prescription-delete');
-  // Who can see whose data is not decided offline.
-  assert.equal(writeOp('POST', '/api/trainer/members/3', {}), null);
-  assert.equal(writeOp('DELETE', '/api/trainer/members/3'), null);
-  assert.equal(writeOp('POST', '/api/programs/4/assign', {}), null);
-});
-
-test('a note rewritten before the connection returns goes up once', () => {
-  const ops = [
-    op(1, 'POST', '/api/trainer/feedback', { workout_id: 8, exercise_uuid: 'u1', note: 'first' }),
-    op(2, 'POST', '/api/trainer/feedback', { workout_id: 8, exercise_uuid: 'u1', note: 'second' }),
-    op(3, 'POST', '/api/trainer/feedback', { workout_id: 8, exercise_uuid: 'u2', note: 'other lift' }),
-  ];
-  const sent = collapseOps(ops);
-  assert.equal(sent.length, 2);
-  assert.equal(sent.find(o => o.key === 'note:8:u1').body.note, 'second');
-});
-
-test('a note written offline shows on the session at once, on its own lift', () => {
-  const detail = { id: 8, date: '2026-09-20', exercises: [{ uuid: 'u1' }, { uuid: 'u2' }], feedback: [] };
-  const ops = [op(1, 'POST', '/api/trainer/feedback', { workout_id: 8, exercise_uuid: 'u2', note: 'slow it down' })];
-  const shown = answerWithOps('/api/trainer/members/3/workout/2026-09-20', detail, ops);
-  assert.equal(shown.feedback.length, 1);
-  assert.equal(shown.feedback[0].exercise_uuid, 'u2');
-  assert.equal(shown.feedback[0]._pending, true);
-});
-
-test('clearing a note offline takes it off the session', () => {
-  const detail = { id: 8, exercises: [{ uuid: 'u1' }], feedback: [{ id: 2, exercise_uuid: 'u1', note: 'old' }] };
-  const ops = [op(1, 'POST', '/api/trainer/feedback', { workout_id: 8, exercise_uuid: 'u1', note: '' })];
-  assert.deepEqual(answerWithOps('/api/trainer/members/3/workout/2026-09-20', detail, ops).feedback, []);
-});
-
-test('a refused coaching change is described in words its author would use', () => {
-  assert.match(describeOp({ kind: 'coach-note' }), /note you left/);
-  assert.match(describeOp({ kind: 'coach-reply' }), /reply to your coach/);
-  assert.match(describeOp({ kind: 'prescription-create' }), /prescribed/);
+test('a refused change is described in words its author would use', () => {
   assert.match(describeOp({ kind: 'cardio-create', body: { activity: 'Run' } }), /Run/);
   assert.match(describeOp({ kind: 'workout', path: '/api/workout/2026-09-20' }), /workout on 2026-09-20/);
 });
@@ -703,7 +656,7 @@ test("a workout's queued saves go up saying everything any of them changed", () 
   assert.equal(two.body.changed_uuids, undefined);
 });
 
-test('creates the server keeps a key for take one: cardio, an exercise, a prescription, a new workout of the day (#134)', () => {
+test('creates the server keeps a key for take one: cardio, an exercise, a new workout of the day (#134)', () => {
   const take = (method, url, body) => takesClientKey(writeOp(method, url, body), body);
   assert.equal(take('POST', '/api/cardio', { date: '2026-04-01', activity: 'Run' }), true);
   assert.equal(take('POST', '/api/exercises', { name: 'Curl' }), true);
@@ -713,9 +666,6 @@ test('creates the server keeps a key for take one: cardio, an exercise, a prescr
   assert.equal(take('PUT', '/api/workout/2026-04-01', { id: 4, new_session: true }), false);
   // Edits, and creates the server keeps no key for.
   assert.equal(take('PUT', '/api/cardio/5', { notes: 'x' }), false);
-  assert.equal(take('POST', '/api/trainer/members/3/prescriptions', { name: 'Legs' }), true);
-  assert.equal(take('PUT', '/api/trainer/prescriptions/5', { notes: 'x' }), false);
-  assert.equal(take('POST', '/api/prescriptions/5/answer', { answer: 'accept' }), false);
   assert.equal(take('PUT', '/api/settings', { key: 'units', value: 'kg' }), false);
   assert.equal(takesClientKey(null, {}), false);
 });
@@ -773,21 +723,9 @@ test('deleted while a create that was tried still waits: the delete goes, by its
   }
   // A create from before keys can't be found by one: as before.
   assert.deepEqual(collapseOps([{ ...create, sent: true, body: { ...create.body, client_key: undefined } }, del]), []);
-  // A coach's prescription goes by its key too (#134), at its own route,
-  // and a change of it once its id is known goes where prescriptions change.
-  const rx = { seq: 1, method: 'POST', path: '/api/trainer/members/3/prescriptions', body: { name: 'x', client_key: 'k-rx-0123456789' }, kind: 'prescription-create', key: 'prescription:-4', tempId: -4, id: -4, sent: true };
-  assert.equal(isKeyedCreate(rx), true);
-  const [rxDel] = collapseOps([rx, { seq: 2, method: 'DELETE', path: '/api/trainer/prescriptions/-4', kind: 'prescription-delete', key: 'prescription:-4', id: -4 }]);
-  assert.equal(rxDel.kind, 'prescription-delete');
-  assert.equal(rxDel.byKey.path, '/api/trainer/members/3/prescriptions');
-  assert.equal(byKeyPath(rxDel), '/api/trainer/prescriptions/by-key/k-rx-0123456789');
-  assert.equal(deletePathWithId(rxDel, 8), '/api/trainer/prescriptions/8');
-  assert.equal(editPathWithId(rx, 8), '/api/trainer/prescriptions/8');
+  assert.equal(isKeyedCreate(create), true);
   assert.equal(editPathWithId(create, 41), '/api/cardio/41');
-  // Never tried, or queued by an earlier version with no key: as before.
-  assert.deepEqual(collapseOps([{ ...rx, sent: undefined }, { seq: 2, method: 'DELETE', path: '/api/trainer/prescriptions/-4', kind: 'prescription-delete', key: 'prescription:-4', id: -4 }]), []);
-  assert.equal(isKeyedCreate({ ...rx, body: { name: 'x' } }), false);
-  assert.deepEqual(collapseOps([{ ...rx, body: { name: 'x' } }, { seq: 2, method: 'DELETE', path: '/api/trainer/prescriptions/-4', kind: 'prescription-delete', key: 'prescription:-4', id: -4 }]), []);
+  assert.equal(isKeyedCreate({ ...create, body: { ...create.body, client_key: undefined } }), false);
 });
 
 test('an exercise or a new workout deleted after its create was tried goes by its key too', () => {

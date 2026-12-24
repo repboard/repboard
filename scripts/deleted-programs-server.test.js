@@ -6,12 +6,11 @@
  * for a person hides it, as the app's own delete does:
  *
  * - GET /api/programs, GET /api/programs/:id and GET /api/templates/:id;
- * - the coach's view of a client (GET /api/trainer/members[/:id]);
  * - MCP and /api/v1 (list_programs, get_active_program, start_program_workout);
  * - the program followed without accounts (the pull's solo_active).
  *
  * And what acts on a program refuses one that is deleted, as not found (its
- * readers say the same): activate, the week cursor and a coach's assign.
+ * readers say the same): activate and the week cursor.
  * Reorder is an edit of its days, met as PUT meets one (lib/deleted-rows.js):
  * made before the delete it is gone (410), made after it the program is back.
  * The pull still carries the deleted row.
@@ -72,7 +71,6 @@ function server() {
     const { user } = await s.ok('admin', 'POST', '/api/auth/register', { username: name, password: PW, role });
     s.ids[name] = user.id;
     s.tok[name] = serverRequire('jsonwebtoken').sign({ id: user.id, username: name, role: user.role }, JWT_SECRET, { expiresIn: '1h' });
-    if (role === 'member') await s.ok('admin', 'PUT', `/api/auth/users/${user.id}/trainer`, { trainer_id: null });
   };
   s.close = async () => {
     const p = s.proc; s.proc = null;
@@ -92,13 +90,10 @@ test('a program deleted elsewhere: hidden from every reader, and nothing acts on
   try {
     await S.ok(null, 'POST', '/api/auth/register', { username: 'admin', password: PW });
     S.tok.admin = (await S.ok(null, 'POST', '/api/auth/login', { username: 'admin', password: PW })).token;
-    await S.user('coach', 'trainer');
     await S.user('client', 'member');
-    const pairing = await S.ok('coach', 'POST', `/api/trainer/members/${S.ids.client}`, {});
-    await S.ok('client', 'POST', `/api/coaching/pairings/${pairing.id}/accept`);
 
     // The client's own: one followed and then deleted elsewhere, one kept
-    // (one of its days deleted elsewhere). The coach's, assigned and deleted.
+    // (one of its days deleted elsewhere), and another one deleted.
     const gonePlan = await S.ok('client', 'POST', '/api/programs', { name: 'Gone Plan', duration_weeks: 4 });
     const goneDayA = await S.ok('client', 'POST', '/api/templates', { program_id: gonePlan.id, name: 'Gone A', exercises: [] });
     const goneDayB = await S.ok('client', 'POST', '/api/templates', { program_id: gonePlan.id, name: 'Gone B', exercises: [] });
@@ -106,17 +101,16 @@ test('a program deleted elsewhere: hidden from every reader, and nothing acts on
     const keep = await S.ok('client', 'POST', '/api/programs', { name: 'Keep Plan' });
     const keepDay = await S.ok('client', 'POST', '/api/templates', { program_id: keep.id, name: 'Keep Day', exercises: [] });
     const lostDay = await S.ok('client', 'POST', '/api/templates', { program_id: keep.id, name: 'Lost Day', exercises: [] });
-    const coachPlan = await S.ok('coach', 'POST', '/api/programs', { name: 'Coach Plan' });
-    const coachDay = await S.ok('coach', 'POST', '/api/templates', { program_id: coachPlan.id, name: 'Coach Day', exercises: [] });
-    await S.ok('coach', 'POST', `/api/programs/${coachPlan.id}/assign`, { user_id: S.ids.client, make_active: false });
+    const otherPlan = await S.ok('client', 'POST', '/api/programs', { name: 'Other Plan' });
+    const otherDay = await S.ok('client', 'POST', '/api/templates', { program_id: otherPlan.id, name: 'Other Day', exercises: [] });
 
     const listed = async () => (await S.ok('client', 'GET', '/api/programs')).map((p) => p.name).sort();
-    assert.deepEqual(await listed(), ['Coach Plan', 'Gone Plan', 'Keep Plan']);
+    assert.deepEqual(await listed(), ['Gone Plan', 'Keep Plan', 'Other Plan']);
 
     const beforeDelete = new Date(Date.now() - 60000).toISOString();
     await pushDelete(S, 'client', 'programs', gonePlan.id);
     await pushDelete(S, 'client', 'workout_templates', lostDay.id);
-    await pushDelete(S, 'coach', 'programs', coachPlan.id);
+    await pushDelete(S, 'client', 'programs', otherPlan.id);
 
     // The web's readers.
     const list = await S.ok('client', 'GET', '/api/programs');
@@ -125,7 +119,7 @@ test('a program deleted elsewhere: hidden from every reader, and nothing acts on
     assert.deepEqual(list[0].template_names, ['Keep Day']);
     assert.equal(list.some((p) => p.is_active), false, 'the program followed is gone: none is followed');
     assert.equal((await S.call('client', 'GET', `/api/programs/${gonePlan.id}`)).status, 404, 'GET /api/programs/:id: not found');
-    assert.equal((await S.call('coach', 'GET', `/api/programs/${coachPlan.id}`)).status, 404, 'not for its maker either');
+    assert.equal((await S.call('client', 'GET', `/api/programs/${otherPlan.id}`)).status, 404, 'nor another');
     const kept = await S.ok('client', 'GET', `/api/programs/${keep.id}`);
     assert.deepEqual(kept.templates.map((t) => t.name), ['Keep Day'], "a kept program's deleted day is not among its days");
     assert.equal((await S.call('client', 'GET', `/api/templates/${goneDayA.id}`)).status, 404, 'a day of a deleted program: not found');
@@ -136,22 +130,13 @@ test('a program deleted elsewhere: hidden from every reader, and nothing acts on
     const notFound = (r) => r.status === 404;
     assert.ok(notFound(await S.call('client', 'POST', `/api/programs/${gonePlan.id}/activate`)), 'activate: not found');
     assert.ok(notFound(await S.call('client', 'POST', `/api/programs/${gonePlan.id}/week-cursor`, { week: 2 })), 'week cursor: not found');
-    assert.ok(notFound(await S.call('coach', 'POST', `/api/programs/${coachPlan.id}/assign`, { user_id: S.ids.client, make_active: true })), 'assign: not found');
     assert.ok(gone(await S.call('client', 'PUT', `/api/programs/${gonePlan.id}/reorder`, { ids: [goneDayB.id, goneDayA.id] }, { 'X-Edited-At': beforeDelete })), 'a reorder made before the delete: gone');
     assert.deepEqual(await listed(), ['Keep Plan'], 'and none of them brought it back');
     const sql = (q) => S.node(`const { default: db } = await import('./db.js'); console.log(JSON.stringify(db.prepare(${JSON.stringify(q)}).all()));`).then(JSON.parse);
     assert.deepEqual(await sql(`SELECT name, order_index FROM workout_templates WHERE program_id = ${gonePlan.id} ORDER BY id`), [{ name: 'Gone A', order_index: 0 }, { name: 'Gone B', order_index: 1 }], 'reorder changed nothing');
-    assert.deepEqual(await sql(`SELECT active, week_cursor FROM program_assignments WHERE program_id = ${coachPlan.id}`), [{ active: 0, week_cursor: null }], 'assign changed nothing');
     assert.deepEqual(await sql(`SELECT week_cursor FROM program_assignments WHERE program_id = ${gonePlan.id}`), [{ week_cursor: null }], 'week cursor changed nothing');
     // Unknown ids still answer as they did.
     assert.equal((await S.call('client', 'POST', '/api/programs/99999/activate')).status, 404);
-
-    // The coach's view of the client.
-    const members = await S.ok('coach', 'GET', '/api/trainer/members');
-    assert.equal(members.find((m) => m.id === S.ids.client).active_program, null, 'the members list names no deleted program');
-    const overview = await S.ok('coach', 'GET', `/api/trainer/members/${S.ids.client}`);
-    assert.equal(overview.active_program, null, "the client's overview: none followed");
-    assert.deepEqual(overview.assigned_programs.map((p) => p.name).sort(), [], 'and none of the deleted ones assigned');
 
     // MCP and /api/v1 (the same cores).
     const core = async (code) => JSON.parse(await S.node(code));
@@ -176,13 +161,13 @@ test('a program deleted elsewhere: hidden from every reader, and nothing acts on
     assert.equal((await S.ok('client', 'GET', `/api/programs/${gonePlan.id}`)).templates.length, 2);
     await S.ok('client', 'POST', `/api/programs/${gonePlan.id}/activate`);
     // A reorder made after a delete brings the program back too, in its order.
-    await pushDelete(S, 'coach', 'programs', coachPlan.id);
-    assert.equal((await S.call('coach', 'GET', `/api/programs/${coachPlan.id}`)).status, 404);
-    const second = await S.ok('coach', 'POST', '/api/templates', { program_id: coachPlan.id, name: 'Coach Day 2', exercises: [] });
-    assert.equal((await S.ok('coach', 'GET', `/api/programs/${coachPlan.id}`)).name, 'Coach Plan', 'a day made after the delete brought it back (as before)');
-    await pushDelete(S, 'coach', 'programs', coachPlan.id);
-    await S.ok('coach', 'PUT', `/api/programs/${coachPlan.id}/reorder`, { ids: [second.id, coachDay.id] });
-    assert.deepEqual((await S.ok('coach', 'GET', `/api/programs/${coachPlan.id}`)).templates.map((t) => t.name), ['Coach Day 2', 'Coach Day'], 'a reorder made now: back, in the new order');
+    await pushDelete(S, 'client', 'programs', otherPlan.id);
+    assert.equal((await S.call('client', 'GET', `/api/programs/${otherPlan.id}`)).status, 404);
+    const second = await S.ok('client', 'POST', '/api/templates', { program_id: otherPlan.id, name: 'Other Day 2', exercises: [] });
+    assert.equal((await S.ok('client', 'GET', `/api/programs/${otherPlan.id}`)).name, 'Other Plan', 'a day made after the delete brought it back (as before)');
+    await pushDelete(S, 'client', 'programs', otherPlan.id);
+    await S.ok('client', 'PUT', `/api/programs/${otherPlan.id}/reorder`, { ids: [second.id, otherDay.id] });
+    assert.deepEqual((await S.ok('client', 'GET', `/api/programs/${otherPlan.id}`)).templates.map((t) => t.name), ['Other Day 2', 'Other Day'], 'a reorder made now: back, in the new order');
   } finally { await S.close(); }
 });
 

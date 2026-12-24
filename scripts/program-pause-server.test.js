@@ -7,8 +7,7 @@
  *   a day before the start or ahead doesn't count, a day trained on gives
  *   its day back, removing an excuse undoes its pause.
  * - Choosing a week: only days from then on count.
- * - A coach-assigned program pauses for the client's excused days, and the
- *   coach's view of the client says so.
+ * - MCP reports the same week and pause as the app.
  * - MCP get_active_program and GET /api/v1/programs/active carry paused_days.
  * - Advanced by sessions: never paused. Without accounts too.
  * - ?tz=: "today" is the athlete's.
@@ -74,7 +73,6 @@ function server() {
     const { user } = await s.ok('admin', 'POST', '/api/auth/register', { username: name, password: PW, full_name, role });
     s.ids[name] = user.id;
     s.tok[name] = serverRequire('jsonwebtoken').sign({ id: user.id, username: name, role: user.role }, JWT_SECRET, { expiresIn: '1h' });
-    if (role === 'member') await s.ok('admin', 'PUT', `/api/auth/users/${user.id}/trainer`, { trainer_id: null });
   };
   s.close = async () => {
     const p = s.proc; s.proc = null;
@@ -101,11 +99,8 @@ test.before(async () => {
   await S.boot();
   await S.ok(null, 'POST', '/api/auth/register', { username: 'admin', password: PW, full_name: 'Ada Admin' });
   S.tok.admin = (await S.ok(null, 'POST', '/api/auth/login', { username: 'admin', password: PW })).token;
-  await S.user('coach', 'trainer', 'Sam Coach');
   await S.user('client', 'member', 'Cleo Client');
   await S.user('solo', 'member', 'Sol Solo');
-  const r = await S.ok('coach', 'POST', `/api/trainer/members/${S.ids.client}`, {});
-  await S.ok('client', 'POST', `/api/coaching/pairings/${r.id}/accept`);
 });
 test.after(async () => { await S?.close(); });
 
@@ -157,23 +152,16 @@ test('advanced by sessions: excused days never pause it', { skip }, async () => 
   assert.deepEqual(week(one), { week: 1, pausedDays: 0 });
 });
 
-test("a coach-assigned program pauses for the client's excused days, and the coach sees it", { skip }, async () => {
-  const p = await S.ok('coach', 'POST', '/api/programs', { name: 'Coach Block', duration_weeks: 4, advance_mode: 'calendar' });
-  await S.ok('coach', 'POST', `/api/programs/${p.id}/assign`, { user_id: S.ids.client, start_date: D.start, make_active: true });
-  const view = async () => (await S.ok('coach', 'GET', `/api/trainer/members/${S.ids.client}${Q}`)).active_program;
-  assert.deepEqual(week(await view()), { week: 3, pausedDays: 0 });
+test("MCP says the same week and pause as the app", { skip }, async () => {
+  const p = await S.ok('client', 'POST', '/api/programs', { name: 'Block', duration_weeks: 4, advance_mode: 'calendar' });
+  await S.ok('client', 'POST', `/api/programs/${p.id}/activate`);
+  { const d = S.db(); try { d.prepare('UPDATE program_assignments SET start_date = ? WHERE program_id = ?').run(D.start, p.id); } finally { d.close(); } }
   await excuseAll(S, 'client');
   const mine = (await S.ok('client', 'GET', `/api/programs${Q}`)).find(x => x.id === p.id);
-  assert.deepEqual(week(mine), D.expect, "the client's own list");
-  const coach = await view();
-  assert.deepEqual(week(coach), D.expect, "the coach's view of the client");
-  assert.equal(coach.duration_weeks, 4);
-  assert.equal(coach.advance_mode, 'calendar');
+  assert.deepEqual(week(mine), D.expect, 'the list');
   // MCP, as the client.
   const mcp = JSON.parse(await S.node(`const m = await import('./lib/mcp/tools/get-active-program.js'); console.log(JSON.stringify(m.getActiveProgramCore(${S.ids.client})));`));
   assert.deepEqual({ week: mcp.current_week, pausedDays: mcp.paused_days, mode: mcp.advance_mode }, { ...D.expect, mode: 'calendar' });
-  await S.ok('client', 'DELETE', `/api/excused-days/${D.excused.counted}`);
-  assert.deepEqual(week(await view()), { week: 2, pausedDays: 1 }, 'the coach sees a removal at once');
 });
 
 test('/api/v1/programs/active carries paused_days', { skip }, async () => {

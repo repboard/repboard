@@ -52,38 +52,15 @@
     savingSettings = false;
   }
 
-  // Assign-to-member sheet (trainer/admin)
-  let showAssign = false;
-  let assignMembers = [];
-  let assigning = false;
-  $: isCoach = $currentUser?.role === 'trainer' || $currentUser?.role === 'admin';
   // On a server without accounts nothing has a maker: your programs are the
   // ones that aren't starters, as the server sees it (lib/program-access.js).
   $: isOwner = !!($currentUser && program && (program.created_by === $currentUser.id
     || (!$userMgmtActive && program.created_by == null && program.visibility !== 'shared')));
-  // Someone else's program (a coach's, assigned to you): its workouts open
+  // Someone else's program (a starter): its workouts open
   // but don't change, as on the server (lib/program-access.js). Only when
   // the maker is known to be another account, so nothing of your own
   // ever loses its controls.
   $: othersProgram = !!($userMgmtActive && $currentUser && program?.created_by != null && program.created_by !== $currentUser.id);
-
-  async function openAssign() {
-    try { assignMembers = await LtApi.getMyMembers(); }
-    catch(e) { showError(e.message); assignMembers = []; }
-    showAssign = true;
-  }
-
-  async function assignTo(memberId) {
-    if (assigning) return;
-    assigning = true;
-    try {
-      await LtApi.assignProgram(params.id, { user_id: memberId });
-      const m = assignMembers.find(x => x.id === memberId);
-      showSuccess($_('program_detail.toast.assigned_to', { values: { name: m?.full_name || m?.username || $_('program_detail.toast.client_fallback') } }));
-      showAssign = false;
-    } catch(e) { showError(e.message); }
-    assigning = false;
-  }
 
   const SCROLL_KEY = `pd_scroll_${params.id}`;
 
@@ -280,7 +257,7 @@
   // ── Overflow menu ────────────────────────────────────────────────────
   // Single ⋮ button in the header opens an ActionSheet with every
   // program-level action, gated by role/ownership. Replaces the earlier
-  // row of individual icon buttons (Assign / Duplicate / Delete) so
+  // row of individual icon buttons (Duplicate / Delete) so
   // adding future actions doesn't keep widening the header.
   let programMenuOpen = false;
   $: programMenuActions = (() => {
@@ -290,7 +267,6 @@
     /* Duplicate is available to anyone viewing the program (matches
        the previous unconditional Duplicate icon behaviour). */
                                 items.push({ label: 'Duplicate',        icon: 'content_copy',   value: 'duplicate' });
-    if (isCoach && isOwner)     items.push({ label: $_('program_detail.assign_to_client'), icon: 'person_add', value: 'assign' });
     if (isOwner)                items.push({ label: 'Delete Program',   icon: 'delete',         value: 'delete',    danger: true });
     return items;
   })();
@@ -299,7 +275,6 @@
     if      (v === 'rename')    startRename();
     else if (v === 'settings')  openSettings();
     else if (v === 'duplicate') duplicateProgram();
-    else if (v === 'assign')    openAssign();
     else if (v === 'delete')    deleteProgram();
   }
 </script>
@@ -493,29 +468,6 @@
   {/if}
 </div>
 
-<!-- Assign to Client Sheet -->
-<Sheet open={showAssign} on:close={() => showAssign = false} title={$_('program_detail.assign_to_client')}>
-  <div class="assign-sheet">
-    {#if assignMembers.length === 0}
-      <div class="empty-inline">
-        <p>{$_('program_detail.no_clients')}</p>
-        <p class="hint">{$_('program_detail.no_clients_hint')}</p>
-      </div>
-    {:else}
-      <p class="hint">{@html $_('program_detail.assign_hint', { values: { name: `<strong>${program?.name ?? ''}</strong>` } })}</p>
-      {#each assignMembers as m (m.id)}
-        <button class="assign-row" on:click={() => assignTo(m.id)} disabled={assigning}>
-          <div class="avatar">{(m.full_name || m.username || '?')[0].toUpperCase()}</div>
-          <div class="info">
-            <span class="name">{m.full_name || m.username}</span>
-            <span class="sub">{m.active_program ? `Current: ${m.active_program}` : 'No active program'}</span>
-          </div>
-          <span class="material-symbols-rounded chev">chevron_right</span>
-        </button>
-      {/each}
-    {/if}
-  </div>
-</Sheet>
 
 <!-- Duration & progression settings (issue #13) -->
 <Sheet open={showSettings} on:close={() => showSettings = false}>
@@ -579,32 +531,6 @@
   .btn-icon { background: none; border: none; cursor: pointer; color: var(--text-3); padding: 6px 10px; display: flex; align-items: center; gap: 6px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 600; font-family: inherit; }
   .btn-icon:hover { background: var(--surface-2); color: var(--text-1); }
   .btn-icon.danger:hover { color: var(--danger); background: rgba(255,92,92,0.1); }
-
-  /* Assign-to-member sheet */
-  .assign-sheet { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
-  .assign-sheet .hint { font-size: 13px; color: var(--text-3); margin: 0 0 8px; }
-  .empty-inline { text-align: center; padding: 16px 8px; color: var(--text-3); font-size: 13px; }
-  .empty-inline .hint { font-size: 12px; margin-top: 6px; }
-  .assign-row {
-    display: flex; align-items: center; gap: 12px;
-    background: var(--surface-2); border: 1px solid var(--border);
-    border-radius: var(--radius-md); padding: 12px;
-    cursor: pointer; text-align: left;
-    transition: background var(--dur-fast);
-  }
-  .assign-row:hover:not(:disabled) { background: var(--surface-3); }
-  .assign-row:disabled { opacity: 0.5; cursor: not-allowed; }
-  .assign-row .avatar {
-    width: 36px; height: 36px; border-radius: 50%;
-    background: var(--accent-dim); color: var(--accent);
-    font-size: 15px; font-weight: 700;
-    display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0;
-  }
-  .assign-row .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-  .assign-row .name { font-size: 14px; font-weight: 600; color: var(--text-1); }
-  .assign-row .sub { font-size: 12px; color: var(--text-3); }
-  .assign-row .chev { color: var(--text-3); }
 
   .content { padding: 16px var(--page-px); }
 

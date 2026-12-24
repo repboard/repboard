@@ -16,8 +16,6 @@
   /** The day shown in words ("Tuesday, October 20"). */
   export let dateLabel = '';
   export let saving = false;
-  /** The person has a coach, who sees the reason and the note. */
-  export let coachSees = false;
 
   const dispatch = createEventDispatcher();
   let reason = null;
@@ -106,7 +104,6 @@
         placeholder={$_('excused.note_placeholder')}
         bind:value={note}
       ></textarea>
-      {#if coachSees}<span class="excuse-coach">{$_('excused.coach_sees')}</span>{/if}
     </label>
 
     <div class="excuse-actions">
@@ -157,7 +154,6 @@
   .excuse-chip.on .material-symbols-rounded { color: var(--excused); }
   .excuse-chip:focus-visible { outline: 2px solid var(--excused); outline-offset: 2px; }
   .excuse-note { min-height: 84px; font-size: 15px; }
-  .excuse-coach { font-size: 12px; color: var(--text-3); }
   .excuse-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-top: 4px; }
   .excuse-spacer { flex: 1; }
   .excuse-remove { padding: 0 12px; color: var(--text-2); }

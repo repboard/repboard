@@ -39,7 +39,6 @@ globalThis.__ltApi = {
     return { workout: w ? structuredClone(w) : null };
   },
   async getWorkoutSessions(date) { sessionReads++; return { sessions: structuredClone(days.get(date) || []) }; },
-  async getMyPrescriptionForDate() { return null; },
 };
 // The store listens on window for a workout made offline getting its server id.
 globalThis.window = new EventTarget();

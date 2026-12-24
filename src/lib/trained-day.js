@@ -8,7 +8,7 @@
  * workouts on one day are still one trained day.
  *
  * Every place that decides it uses this file: the server's statistics,
- * streaks, weekly summary, reminders and coaching view, and the app's Diary,
+ * streaks, weekly summary and reminders, and the app's Diary,
  * Statistics and the phone's own statistics (api-native.js). Before it, the
  * Diary counted cardio and the server didn't, the weekly ring counted
  * finished sessions rather than days, and the weekly summary left warm-ups

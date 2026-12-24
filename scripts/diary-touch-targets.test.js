@@ -40,7 +40,6 @@ test('the Diary\'s small controls carry it', () => {
   };
   has('src/App.svelte', 'class="hamburger tap"');
   for (const a of ['showGymTools', 'showBodyStats', 'showWorkoutActions', 'showAddMenu']) has('src/routes/Diary.svelte', `class="btn-icon accent tap" on:click=\\{\\(\\) => ${a} = true\\}`);
-  has('src/routes/Diary.svelte', 'class="btn-icon accent tap diary-topbar-coach"');
   has('src/routes/Diary.svelte', 'class="btn-icon accent tap" on:click=\\{(prevDay|nextDay)\\}', 2);
   for (const c of ['date-btn', 'wake-toggle', 'workout-title', 'notes-trigger']) has('src/routes/Diary.svelte', `class="${c} tap"`);
   has('src/components/diary/WorkoutTimer.svelte', 'class="timer-btn tap"');

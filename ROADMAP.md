@@ -233,7 +233,7 @@ Ideas only, lower priority. These would be one-off file imports. Ongoing device 
 ### ~~Body stats~~ *(done, v0.9.x)*
 
 ### ~~Progress photos timeline~~ *(done, v1.3.0)*
-Dated photos on their own `/progress` page, reached from Statistics and the Body Stats sheet, with a drag-to-compare before/after view. Photos never expire; they are the long-term record the feature exists for. Coaching clips (#57) are a separate concern with a separate lifetime.
+Dated photos on their own `/progress` page, reached from Statistics and the Body Stats sheet, with a drag-to-compare before/after view. Photos never expire; they are the long-term record the feature exists for.
 
 ### Photo notes
 Not started. A free-text note per photo, not per date. The deciding case is the pose label ("front relaxed", "side flexed"): the table deliberately allows several photos on one date, and a pose is inherently per-photo, while a date-level note ("start of cut") degrades perfectly well into a per-photo one. The implication only runs one way, so the photo is the right owner, and one notes field beats two.
@@ -244,16 +244,6 @@ Bigger than the one nullable column suggests: notes are the first thing that mak
 
 ### Body measurements from NutriTrace
 Open ([#113](https://github.com/TraceApps/lifttrace/issues/113), pull request [#123](https://github.com/TraceApps/lifttrace/pull/123) under review): read body measurements logged in NutriTrace into LiftTrace.
-
----
-
-## Coaching
-
-### ~~Coaching (trainer and client)~~ *(done, v0.8.4-beta)*
-A Trainer role with a Coaching page listing assigned clients, their programs and history.
-
-### ~~Coaching asks first~~ *(done, v1.4.0)*
-Nothing is shared with a coach until the client accepts the request. Coach and client conversation with photos, prescribed workouts that ask before they load, set videos for coach review ([#57](https://github.com/TraceApps/lifttrace/issues/57)), coaching notifications, and an assigned program that opens read-only for the client.
 
 ---
 
@@ -371,7 +361,7 @@ Sign-out moved to sidebar footer, "My Profile" shortcut in User Management secti
 ## Accounts & Sign-In
 
 ### ~~Multi-user with roles~~ *(done, from v0.1.0-alpha)*
-Admin, trainer and member roles (a coached member is called a "client" since v1.4.0), invites, session policy.
+Admin and member roles, invites, session policy.
 
 ### ~~OIDC single sign-on~~ *(done, v0.10.1-beta.5)*
 Any compliant provider; SSO-only mode via `OIDC_ENABLE_EMAIL_PASSWORD_LOGIN=0` since v1.0.1 ([#16](https://github.com/TraceApps/lifttrace/issues/16)).

@@ -38,8 +38,6 @@ const SERVER_SETTINGS = new Set([
   'notifWorkoutReminder', 'notifWorkoutTime', 'notifRestDay',
   'notifStreakAlert', 'notifStreakTime',
   'notifWorkoutComplete', 'notifPRCelebrations', 'notifRestTimer',
-  'notifMemberCompletes', 'notifMemberMissed', 'notifMemberReply', 'notifCoachFeedback',
-  'notifCoachRecommendation', 'notifClientAnswer', 'notifCoachMessage', 'notifCoachMessageEmail',
   'notifWeeklySummary', 'weeklySummaryDay', 'weeklySummaryTime',
   'bodyStatsVisible', 'exerciseLoadTypes', 'exerciseSetTypes', 'exerciseDistanceUnits',
   'updateCheckInterval', // hours between checks: 1, 4, 12, 24, or 0 for manual only
@@ -365,23 +363,6 @@ export const notifPRCelebrations  = createSettingStore('notifPRCelebrations',  t
 // The rest's notifications on this phone: Rest Complete and the countdown on
 // the lock screen (#182). Its sound and buzz are Settings, Workout's.
 export const notifRestTimer       = createSettingStore('notifRestTimer',       true);
-// Coach-side: fire when a member completes a prescribed workout, or when
-// a dated prescription's day passes without completion. Default on so the
-// feature is discoverable; coach can flip off in Settings → Notifications.
-export const notifMemberCompletes = createSettingStore('notifMemberCompletes', true);
-export const notifMemberMissed    = createSettingStore('notifMemberMissed',    true);
-// Trainer-side: ping when a member replies to one of the coach's notes.
-export const notifMemberReply     = createSettingStore('notifMemberReply',     true);
-// Member-side: ping when their coach leaves feedback on a workout.
-export const notifCoachFeedback   = createSettingStore('notifCoachFeedback',   true);
-// Coaching (the same settings NutriTrace has; the server sends these, on
-// unless turned off): a coach asking to coach you or prescribing a workout,
-// and, for a coach, a client's answer to a request (or leaving).
-export const notifCoachRecommendation = createSettingStore('notifCoachRecommendation', true);
-export const notifClientAnswer        = createSettingStore('notifClientAnswer',        true);
-// A new message in the conversation (push on by default; email off).
-export const notifCoachMessage        = createSettingStore('notifCoachMessage',        true);
-export const notifCoachMessageEmail   = createSettingStore('notifCoachMessageEmail',   false);
 export const notifWeeklySummary   = createSettingStore('notifWeeklySummary',   false);
 export const weeklySummaryDay     = createSettingStore('weeklySummaryDay',     0);
 export const weeklySummaryTime    = createSettingStore('weeklySummaryTime',    '09:00');

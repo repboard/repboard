@@ -4,7 +4,6 @@ import { defaultFor } from './instance-defaults.js';
 import { logger } from '../logger.js';
 import { pushNotify } from './push-notify.js';
 import { sendWeeklySummary, isEmailConfigured } from '../email.js';
-import { checkMissedPrescriptions } from './coach-activity.js';
 import { buildWeeklySummary, summaryLine } from './weekly-summary.js';
 import { isBackupDue } from './backup-schedule.js';
 import { trainedDateSet, cardioCounts } from './trained-days.js';
@@ -113,12 +112,6 @@ async function _tick() {
       logger.debug(`[scheduler] invite cleanup error: ${e.message}`);
     }
 
-    // Coach activity — flag dated prescriptions whose date has passed without
-    // a matching completed workout. Idempotent (UNIQUE constraint), so
-    // running every tick is cheap; once a prescription is flagged it stays
-    // flagged. Trainers with notifMemberMissed=true get a push.
-    try { checkMissedPrescriptions(); }
-    catch (e) { logger.debug(`[scheduler] missed-prescription check error: ${e.message}`); }
 
     // Scheduled full backup (admin-global, TraceApps parity with NT + CT).
     try { await _checkBackupSchedule(); }

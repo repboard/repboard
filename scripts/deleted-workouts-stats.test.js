@@ -11,7 +11,7 @@ const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 for (const file of [
   '../server/routes/stats.js', '../server/lib/mcp/tools/get-records.js',
-  '../server/lib/scheduler.js', '../server/routes/trainer.js',
+  '../server/lib/scheduler.js',
   '../server/lib/mcp/tools/get-workouts.js', '../server/lib/mcp/tools/list-recent-workouts.js',
 ]) {
   test(`${file.split('/').pop()} leaves deleted workouts out`, () => {
@@ -30,9 +30,9 @@ test('get_workout returns hold times for timed sets', () => {
 // Multi-line queries: the filter must sit within the same statement.
 for (const file of [
   '../server/routes/programs.js', '../server/lib/mcp/tools/get-active-program.js',
-  '../server/lib/coach-activity.js', '../src/lib/api-native.js',
+  '../src/lib/api-native.js',
 ]) {
-  test(`${file.split('/').pop()} program and prescription counts skip deleted workouts`, () => {
+  test(`${file.split('/').pop()} program counts skip deleted workouts`, () => {
     const src = read(file);
     const idx = [...src.matchAll(/FROM workout_log wl/g)].map(m => m.index);
     assert.ok(idx.length > 0);

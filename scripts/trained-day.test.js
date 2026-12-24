@@ -165,7 +165,6 @@ test('every place that counts trained days asks the rule', () => {
   assert.match(rest, /trainedDateSet\(/, 'rest-day reminder');
   assert.doesNotMatch(rest, /SELECT 1 FROM workout_log/);
   assert.match(code(read('../server/lib/weekly-summary.js')), /trainedDates\(\{[\s\S]*?cardioOn \}\)/, 'weekly summary');
-  assert.match(code(read('../server/routes/trainer.js')), /const streak = currentStreak\(trainedDateSet\(memberId\)/, "the coach's view of the streak");
 
   const page = code(read('../src/routes/Statistics.svelte'));
   assert.match(page, /workoutDates = trainedDates\(\{ workouts: logs, cardio: cardioRows, cardioOn: \$cardioEnabled \}\)/, 'heatmap and sparkline');

@@ -5,7 +5,7 @@
  * can read a clip, where a row is allowed to point, and the lifecycle
  * touchpoints a table owning files on disk has to clear. The behaviour was
  * verified end to end against a running server (upload, attach, read as the
- * owner and as their trainer, refuse for everyone else, note at a timestamp,
+ * owner, refuse for everyone else,
  * delete, cleanup); these keep the wiring from drifting.
  */
 import assert from 'node:assert/strict';
@@ -34,18 +34,10 @@ test('a row may only point inside the clip directory', () => {
   assert.match(route, /if \(!isLocalVideoUrl\(url\)\)/);
 });
 
-test('a clip is readable by its owner and that owner\'s trainer, and nobody else', () => {
+test('a clip is readable by its owner, and nobody else', () => {
   const fn = lib.slice(lib.indexOf('export function canReadMedia'), lib.indexOf('export function resolveVideoFileForViewer'));
-  assert.match(fn, /row\.user_id === viewerId/, 'the owner');
-  assert.match(fn, /SELECT trainer_id FROM users WHERE id = \?/, 'checked against the database');
-  assert.match(fn, /owner\.trainer_id === viewerId/);
+  assert.match(fn, /return row\.user_id === viewerId;/, 'the owner');
   assert.doesNotMatch(fn, /role\s*===\s*'admin'/, 'admins get no special case, same as progress photos');
-});
-
-test('a coach note can only point at a clip on the workout being commented on', () => {
-  const trainer = read('../server/routes/trainer.js');
-  assert.match(trainer, /SELECT id FROM set_media WHERE id = \? AND workout_id = \? AND user_id = \? AND deleted_at IS NULL/);
-  assert.match(trainer, /That clip is not on this workout/);
 });
 
 test('uploads are capped and checked by their bytes, not their name', () => {
@@ -55,11 +47,10 @@ test('uploads are capped and checked by their bytes, not their name', () => {
   assert.match(block, /LIMIT_FILE_SIZE/, 'the size error says what the limit is');
 });
 
-test('deleting a clip removes the file and keeps the coach note', () => {
+test('deleting a clip removes the file', () => {
   const del = route.slice(route.indexOf("router.delete('/:id'"), route.indexOf("router.post('/cleanup'"));
   assert.match(del, /UPDATE set_media SET deleted_at = datetime\('now'\)/, 'soft-delete so the removal syncs');
   assert.match(del, /unlinkMediaFile\(row\.url\)/, 'and the file goes, rather than lingering as an orphan');
-  assert.match(del, /UPDATE coach_feedback SET media_id = NULL, media_time_sec = NULL/);
 });
 
 test('the table clears the same lifecycle touchpoints progress photos do', () => {
@@ -114,14 +105,6 @@ test('the retention story is manual, and says so', () => {
   assert.match(settings, /cleanupSetMedia/);
 });
 
-test('the UI keeps the member and the coach to their own half', () => {
-  const player = read('../src/components/diary/SetVideoPlayer.svelte');
-  assert.match(player, /\{#if note && !coach\}/, 'only the member gets the reply box');
-  assert.match(player, /\{:else if note\?\.member_reply && coach\}/, 'the coach sees the reply, not a reply box');
-  assert.match(player, /media_time_sec: noteAt/, 'the coach note carries the moment it is about');
-  assert.match(player, /videoEl\.currentTime = Math\.max\(0, seconds\)/, 'and tapping a timestamp seeks there');
-});
-
 test('attaching a clip needs a connection, and says so rather than failing quietly', () => {
   const sheet = read('../src/components/diary/SetVideoSheet.svelte');
   assert.match(sheet, /\{#if !online\}/);
@@ -154,37 +137,6 @@ test('a recording is not refused for the way its type is spelled', () => {
 
 test('a refused file answers 4xx, not 500', () => {
   assert.match(upload, /if \(err\.message === 'Videos only'\) return res\.status\(415\)/);
-});
-
-test('the coach sees every clip on an exercise, not the last one written', () => {
-  // clipsByExercise was a Map keyed by exercise_uuid holding one row, so two
-  // filmed sets of the same lift gave the coach a single chip onto the older
-  // clip while the member's diary showed both.
-  const coaching = read('../src/routes/Coaching.svelte');
-  const build = coaching.slice(coaching.indexOf('$: clipsByExercise'), coaching.indexOf('function clipSetNumber'));
-  assert.match(build, /list\.unshift\(c\)/, 'rows accumulate per exercise');
-  assert.doesNotMatch(build, /map\(c => \[c\.exercise_uuid, c\]\)/, 'never one row per exercise again');
-  assert.match(coaching, /\{#each clipsByExercise\.get\(ex\.uuid\) as clip \(clip\.id\)\}/, 'one chip each');
-  assert.match(coaching, /set_video\.watch_set/, 'labelled by set when there is more than one');
-});
-
-test('the chips container exists only when there are chips in it', () => {
-  // .wd-ex-head is justify-content: space-between and the container carries
-  // margin-left: auto, so an empty one still absorbed the free space and
-  // pulled the set count off the right edge on every exercise with no clip.
-  // Measured at 456px off before, 0 after.
-  const coaching = read('../src/routes/Coaching.svelte');
-  const head = coaching.slice(coaching.indexOf('<div class="wd-ex-head">'), coaching.indexOf('<div class="wd-sets">'));
-  assert.match(head, /\{#if \(clipsByExercise\.get\(ex\.uuid\) \|\| \[\]\)\.length\}\s*\n(\s*<!--[\s\S]*?-->\s*\n)?\s*<div class="wd-ex-clips">/);
-});
-
-test('a timestamp written by the server is read as UTC', () => {
-  // datetime('now') has no zone and is UTC. Parsed as local, a reply sent
-  // seconds earlier read "2h ago" east of UTC.
-  const coaching = read('../src/routes/Coaching.svelte');
-  assert.match(coaching, /function serverDate\(s\)/);
-  assert.match(coaching, /new Date\(t\.replace\(' ', 'T'\) \+ 'Z'\)/);
-  assert.doesNotMatch(coaching, /const then = new Date\(occurred\)/, 'the raw parse is gone');
 });
 
 test('a picked clip carries its length, the same as a recorded one', () => {
