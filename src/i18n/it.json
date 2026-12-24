@@ -2228,6 +2228,27 @@
     "kilograms": "Chilogrammi",
     "weight_ph": "Inserisci il peso"
   },
+  "load_workout": {
+    "title": "Carica allenamento",
+    "search_label": "Cerca allenamenti e benchmark",
+    "search_placeholder": "Cerca allenamenti e benchmark",
+    "tab_yours": "I tuoi",
+    "tab_girls": "Girls",
+    "tab_heroes": "Heroes",
+    "tab_hyrox": "Hyrox",
+    "no_results": "Nessun risultato per «{query}».",
+    "yours_empty": "Gli allenamenti che nomini appariranno qui. Tocca il titolo di un allenamento nel diario per dargli un nome.",
+    "load": "Carica",
+    "best": "Migliore: {score} {scaling}",
+    "exercises": "{count, plural, one {# esercizio} other {# esercizi}}",
+    "times_done": "{count, plural, one {Fatto # volta} other {Fatto # volte}}",
+    "last_done": "Ultima volta il {date}",
+    "no_best_yet": "Non ancora fatto",
+    "exercise_list": "Esercizi",
+    "wod_name": "WOD: {name}",
+    "rx": "Rx",
+    "scaled": "Scalato"
+  },
   "trace_turn": {
     "printed_only": "Il modello ha scritto un passaggio con uno strumento invece di eseguirlo, quindi non è stato fatto nulla. Riprova, oppure scegli un modello che supporta gli strumenti in Impostazioni > Assistente AI.",
     "printed_some": "Omesso un passaggio con uno strumento che il modello ha scritto come testo: non ha eseguito nulla.",

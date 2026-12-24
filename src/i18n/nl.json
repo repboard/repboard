@@ -143,6 +143,27 @@
       "not_understood": "Deze regel kon niet worden begrepen. Probeer bijvoorbeeld “Back squat 5x3 @ 75%” of “Deadlift 2@70%, 2@75%, 1@80%”."
     }
   },
+  "load_workout": {
+    "title": "Training laden",
+    "search_label": "Zoek trainingen en benchmarks",
+    "search_placeholder": "Zoek trainingen en benchmarks",
+    "tab_yours": "Jouw",
+    "tab_girls": "Girls",
+    "tab_heroes": "Heroes",
+    "tab_hyrox": "Hyrox",
+    "no_results": "Niets komt overeen met “{query}”.",
+    "yours_empty": "Trainingen die je een naam geeft, verschijnen hier. Tik op de titel van een training in het dagboek om hem een naam te geven.",
+    "load": "Laden",
+    "best": "Beste: {score} {scaling}",
+    "exercises": "{count, plural, one {# oefening} other {# oefeningen}}",
+    "times_done": "{count, plural, one {Al # keer gedaan} other {Al # keer gedaan}}",
+    "last_done": "Laatst gedaan op {date}",
+    "no_best_yet": "Nog niet gedaan",
+    "exercise_list": "Oefeningen",
+    "wod_name": "WOD: {name}",
+    "rx": "Rx",
+    "scaled": "Geschaald"
+  },
   "settings_workout": {
     "logging": {
       "weight_step": "Gewichtstap",

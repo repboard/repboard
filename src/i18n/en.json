@@ -1714,6 +1714,27 @@
     "kilograms":       "Kilograms",
     "weight_ph":       "Enter weight"
   },
+  "load_workout": {
+    "title": "Load Workout",
+    "search_label": "Search workouts and benchmarks",
+    "search_placeholder": "Search workouts and benchmarks",
+    "tab_yours": "Yours",
+    "tab_girls": "Girls",
+    "tab_heroes": "Heroes",
+    "tab_hyrox": "Hyrox",
+    "no_results": "Nothing matches \u201c{query}\u201d.",
+    "yours_empty": "Workouts you name show here. Tap a workout's title on the diary to name it.",
+    "load": "Load",
+    "best": "Best {score} {scaling}",
+    "exercises": "{count, plural, one {# exercise} other {# exercises}}",
+    "times_done": "{count, plural, one {Done # time} other {Done # times}}",
+    "last_done": "Last done {date}",
+    "no_best_yet": "Not done yet",
+    "exercise_list": "Exercises",
+    "wod_name": "WOD: {name}",
+    "rx": "Rx",
+    "scaled": "Scaled"
+  },
   "progress": {
     "add_photo":      "Add Photo",
     "adding":         "Adding…",
