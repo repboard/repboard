@@ -464,25 +464,25 @@ const scenarios = {
     globalThis.dispatchEvent = events.dispatchEvent.bind(events);
     const { get } = await import('svelte/store');
     const st = await import('../../src/stores/settings.js');
-    for (const [key, value] of [['restDuration', 120], ['restAutoStart', false], ['weightUnit', 'kg']]) await web('phone', 'PUT', '/api/settings', { key, value });
+    for (const [key, value] of [['weeklyWorkoutGoal', 120], ['autoFillLastWeights', false], ['weightUnit', 'kg']]) await web('phone', 'PUT', '/api/settings', { key, value });
     await syncNow();
-    const shown = () => ({ restDuration: get(st.restDuration), restAutoStart: get(st.restAutoStart), weightUnit: get(st.weightUnit) });
+    const shown = () => ({ weeklyWorkoutGoal: get(st.weeklyWorkoutGoal), autoFillLastWeights: get(st.autoFillLastWeights), weightUnit: get(st.weightUnit) });
     const before = shown();
     offline(true);
-    st.restDuration.set(150);           // before the reset
+    st.weeklyWorkoutGoal.set(150);           // before the reset
     await st.flushSettingSaves();
     await later(1500);
     await web('phone', 'DELETE', '/api/settings');
     await later(1500);
-    st.restAutoStart.set(false);         // after it (the value it had, chosen again)
-    st.restAutoStart.set(true); st.restAutoStart.set(false);
+    st.autoFillLastWeights.set(false);         // after it (the value it had, chosen again)
+    st.autoFillLastWeights.set(true); st.autoFillLastWeights.set(false);
     await st.flushSettingSaves();
     // Past the few seconds a change on screen is kept from a pull.
     await later(10500);
     offline(false);
     await syncNow(); await syncNow();
     const server = await web('phone', 'GET', '/api/settings');
-    return { before, after: shown(), server: { restDuration: server.restDuration ?? null, restAutoStart: server.restAutoStart ?? null, weightUnit: server.weightUnit ?? null } };
+    return { before, after: shown(), server: { weeklyWorkoutGoal: server.weeklyWorkoutGoal ?? null, autoFillLastWeights: server.autoFillLastWeights ?? null, weightUnit: server.weightUnit ?? null } };
   },
   // A setting deleted on the server (DELETE /api/settings) while the phone,
   // offline, had changed it: the phone pulls while that change is still
@@ -498,11 +498,11 @@ const scenarios = {
     globalThis.dispatchEvent = events.dispatchEvent.bind(events);
     const { get } = await import('svelte/store');
     const st = await import('../../src/stores/settings.js');
-    await web('phone', 'PUT', '/api/settings', { key: 'restDuration', value: 120 });
+    await web('phone', 'PUT', '/api/settings', { key: 'weeklyWorkoutGoal', value: 120 });
     await syncNow();
-    const before = get(st.restDuration);
+    const before = get(st.weeklyWorkoutGoal);
     offline(true);
-    st.restDuration.set(150);
+    st.weeklyWorkoutGoal.set(150);
     await st.flushSettingSaves();
     await later(1500);
     await web('phone', 'DELETE', '/api/settings');
@@ -511,12 +511,12 @@ const scenarios = {
     // The change can't go up yet: the pulls run with it still queued.
     globalThis.__httpHook = async (method, o) => (method === 'PUT' && /\/api\/settings(\?|$)/.test(o.url) ? { status: 503, data: { error: 'busy' } } : null);
     await syncNow(); await syncNow();
-    const whileQueued = { shown: get(st.restDuration) };
+    const whileQueued = { shown: get(st.weeklyWorkoutGoal) };
     globalThis.__httpHook = null;
     for (let i = 0; i < 4; i++) await syncNow();
     const server = await web('phone', 'GET', '/api/settings');
     const queued = (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n;
-    return { before, whileQueued, after: get(st.restDuration), server: server.restDuration ?? null, queued };
+    return { before, whileQueued, after: get(st.weeklyWorkoutGoal), server: server.weeklyWorkoutGoal ?? null, queued };
   },
   // settingsResetWhileQueued, with the phone back more than an hour after
   // the reset: the floor it keeps for the skipped reset is over an hour old
@@ -532,10 +532,10 @@ const scenarios = {
     const { get } = await import('svelte/store');
     const st = await import('../../src/stores/settings.js');
     const db = await import('../../src/lib/db-native.js');
-    await web('phone', 'PUT', '/api/settings', { key: 'restDuration', value: 120 });
+    await web('phone', 'PUT', '/api/settings', { key: 'weeklyWorkoutGoal', value: 120 });
     await syncNow();
     offline(true);
-    st.restDuration.set(150);
+    st.weeklyWorkoutGoal.set(150);
     await st.flushSettingSaves();
     await later(1500);
     await web('phone', 'DELETE', '/api/settings');
@@ -547,7 +547,7 @@ const scenarios = {
     await db.setSyncMeta('since_floor', new Date(Date.parse(String(floor).replace(' ', 'T') + 'Z') - 2 * 3600 * 1000).toISOString());
     globalThis.__httpHook = null;
     for (let i = 0; i < 4; i++) await syncNow();
-    return { after: get(st.restDuration), server: (await web('phone', 'GET', '/api/settings')).restDuration ?? null };
+    return { after: get(st.weeklyWorkoutGoal), server: (await web('phone', 'GET', '/api/settings')).weeklyWorkoutGoal ?? null };
   },
 
   // A body stats day removed on the server while the phone's change of it
@@ -583,13 +583,13 @@ const scenarios = {
     const { get } = await import('svelte/store');
     const st = await import('../../src/stores/settings.js');
     const db = await import('../../src/lib/db-native.js');
-    await web('phone', 'PUT', '/api/settings', { key: 'restDuration', value: 120 });
+    await web('phone', 'PUT', '/api/settings', { key: 'weeklyWorkoutGoal', value: 120 });
     await syncNow();
-    const before = get(st.restDuration);
+    const before = get(st.weeklyWorkoutGoal);
     await web('phone', 'DELETE', '/api/settings');
     await db.setSyncMeta('schema_migration_v76_failed', '1');
     await syncNow();
-    return { before, after: get(st.restDuration) };
+    return { before, after: get(st.weeklyWorkoutGoal) };
   },
   // Rows made offline (two exercises, and a workout using both) while another
   // account takes the server ids the phone would use.
@@ -952,7 +952,7 @@ const scenarios = {
     const st = await import('../../src/stores/settings.js');
     offline(true);
     const ex = await api.createExercise({ name: 'Phone Press' });
-    st.restPerExercise.set({ [ex.id]: 150 });
+    st.exerciseSetTypes.set({ [ex.id]: 150 });
     st.favoriteExercises.set([ex.id]);
     const c = await api.createCardio({ date: '2026-10-05', activity: 'Phone Row', duration_min: 20 });
     await api.updateCardio(c.id, { date: '2026-10-05', activity: 'Phone Row', duration_min: 25 });
@@ -964,10 +964,10 @@ const scenarios = {
     const settings = await until(async () => {
       await syncNow();
       const s2 = await web('phone', 'GET', '/api/settings');
-      return s2.restPerExercise && s2.restPerExercise[serverEx] != null && Array.isArray(s2.favoriteExercises) && s2.favoriteExercises.includes(serverEx) ? s2 : null;
+      return s2.exerciseSetTypes && s2.exerciseSetTypes[serverEx] != null && Array.isArray(s2.favoriteExercises) && s2.favoriteExercises.includes(serverEx) ? s2 : null;
     }, 'the moved settings to reach the server');
     return {
-      rest: settings.restPerExercise, fav: settings.favoriteExercises, serverEx,
+      rest: settings.exerciseSetTypes, fav: settings.favoriteExercises, serverEx,
       cardio: (await web('phone', 'GET', '/api/cardio')).map(r => `${r.activity} ${r.duration_min}`).sort(),
     };
   },
@@ -1871,9 +1871,9 @@ const scenarios = {
     st.gotifyToken.set('athlete-secret');
     st.exerciseDbApiKey.set('athlete-edb');
     st.favoriteExercises.set([101]);
-    st.restPerExercise.set({ 101: 90 });
+    st.exerciseSetTypes.set({ 101: 90 });
     const settings = async (who) => web(who, 'GET', '/api/settings');
-    await until(async () => (await settings('phone')).restPerExercise?.['101'] === 90, 'the athlete\'s settings to save');
+    await until(async () => (await settings('phone')).exerciseSetTypes?.['101'] === 90, 'the athlete\'s settings to save');
     wk.todayLog.set({ name: 'Athlete Workout', exercises: [] });
     // Changed just before the switch: still waiting to be sent. (A setting the
     // server sends back: a token only the server uses comes back as dots,
@@ -1885,11 +1885,11 @@ const scenarios = {
     await la.prepareLocalAccount(coach, { confirm: async () => true });
     const seen = {
       gotify: get(st.gotifyToken), exerciseDb: get(st.exerciseDbApiKey), favorites: get(st.favoriteExercises),
-      rest: get(st.restPerExercise), workout: get(wk.todayLog),
+      rest: get(st.exerciseSetTypes), workout: get(wk.todayLog),
     };
     // What the rest timer does at the end of a rest: its value, plus one.
-    st.restPerExercise.set({ ...get(st.restPerExercise), 202: 60 });
-    await until(async () => (await settings('other')).restPerExercise?.['202'] === 60, 'the coach\'s rest to save');
+    st.exerciseSetTypes.set({ ...get(st.exerciseSetTypes), 202: 60 });
+    await until(async () => (await settings('other')).exerciseSetTypes?.['202'] === 60, 'the coach\'s rest to save');
     await later(1200);
     const coachServer = await settings('other');
     // And signing out (stores/auth.js) clears them as well.
@@ -1898,7 +1898,7 @@ const scenarios = {
     await auth.logout();
     return {
       seen,
-      coachServer: { gotify: coachServer.gotifyToken ?? null, exerciseDb: coachServer.exerciseDbApiKey ?? null, favorites: coachServer.favoriteExercises ?? null, rest: coachServer.restPerExercise },
+      coachServer: { gotify: coachServer.gotifyToken ?? null, exerciseDb: coachServer.exerciseDbApiKey ?? null, favorites: coachServer.favoriteExercises ?? null, rest: coachServer.exerciseSetTypes },
       athleteServer: (await settings('phone')).exerciseDbApiKey,
       afterSignOut: get(st.ntfyToken),
     };

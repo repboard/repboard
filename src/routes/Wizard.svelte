@@ -53,14 +53,10 @@
 
   // Step: library
   const LICENSE_TAGS = {
-    'wger':           { label: 'CC-BY-SA 4.0', note: 'Credit + share-alike' },
-    'free-db':        { label: 'Public Domain', note: 'No restrictions' },
-    'exercisedb':     { label: 'Commercial',    note: 'Needs RapidAPI key' },
-    'exercisedb-oss': { label: 'AGPL-3.0',      note: 'Personal use, community-hosted' },
+    'free-db': { label: 'Public Domain', note: 'No restrictions' },
   };
   let libSources = [];
   let libSelected = new Set();  // source ids the user wants to import
-  let libKeys = {};              // { 'exercisedb': 'rapidapi-key-here' }
   let libImporting = false;
   let libProgress = null;        // { id, idx, total } or null
 
@@ -80,7 +76,7 @@
     let done = 0, failed = 0;
     libProgress = { id: '', idx: 0, total: ids.length };
     // Parallel with concurrency 2 \u2014 enough to speed up, not enough to
-    // overload shared/rate-limited upstreams (oss.exercisedb.dev is CF'd).
+    // overload the upstream.
     const CONCURRENCY = 2;
     let cursor = 0;
     async function worker() {
@@ -89,7 +85,7 @@
         const id = ids[idx];
         libProgress = { id, idx: done + 1, total: ids.length };
         try {
-          await LtApi.importExerciseSource(id, libKeys[id]);
+          await LtApi.importExerciseSource(id);
           done++;
         } catch(e) {
           failed++;
@@ -559,16 +555,6 @@
                 </div>
                 <span class="lib-desc">{src.description}</span>
                 {#if tag.note}<span class="lib-note">{tag.note}</span>{/if}
-                {#if src.requiresKey && libSelected.has(src.id)}
-                  <input
-                    class="wiz-input"
-                    style="margin-top:6px"
-                    type="password"
-                    placeholder="{src.name} API key"
-                    bind:value={libKeys[src.id]}
-                    on:click|stopPropagation
-                  />
-                {/if}
               </div>
             </div>
           {/each}

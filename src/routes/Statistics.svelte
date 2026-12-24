@@ -19,6 +19,7 @@
   import { DB } from '../lib/db.js';
   import { estimateWorkoutCalories, ageFromDob, isRepSet, fmtSetDuration, fmtDistance, fmtCalories, fromMeters, distanceUnitOf } from '../lib/workout.js';
   import { fmtVol, fmtWeekLabel, hasRecord, recordDate } from '../lib/statsFormat.js';
+  import { oneRm } from '../lib/rep-max.js';
   import { localDateStr } from '../lib/db.js';
   import { trainedDates, weeklyGoal, weekStartOf, shiftDate, workoutCounts, exercisesOf, excusedOnly } from '../lib/trained-day.js';
   import { excusedMap } from '../lib/excused-view.js';
@@ -499,6 +500,11 @@
       : (r.maxCalories || 0) > 0 ? [r.maxCaloriesLoad, r.maxCaloriesWeight] : [0, 0];
     return (load || 0) > (w || 0) ? load : 0;
   }
+  // Rep lifts show one number: the 1RM lifted, or an estimate that says so
+  // and what it comes from. The 3, 5 and 10 rep bests are on the exercise.
+  const isRep = (r) => r.maxWeight > 0;
+  const estimate = (r) => { const one = isRep(r) ? oneRm(r) : null; return one?.estimated ? one : null; };
+  const whenSet = (r) => (isRep(r) ? oneRm(r)?.date : recordDate(r)) || '';
   function recordLabel(r) {
     const at = (w) => (w ? ` @ ${w} ${$weightUnit}` : '');
     if (!(r.maxWeight > 0)) {
@@ -509,7 +515,8 @@
       }
       if ((r.maxCalories || 0) > 0) return `${fmtCalories(r.maxCalories)}${at(r.maxCaloriesWeight)}`;
     }
-    return `${r.maxWeight} ${$weightUnit} × ${r.maxReps}`;
+    const one = oneRm(r);
+    return one ? `${one.weight} ${$weightUnit}` : '';
   }
   $: progressStats = (() => {
     if (!chartData.length) return null;
@@ -544,8 +551,8 @@
       if (!byCat[key]) byCat[key] = [];
       byCat[key].push(r);
     }
-    // Sort each group by max weight desc, then return in canonical order
-    for (const k in byCat) byCat[k].sort((a, b) => b.maxWeight - a.maxWeight);
+    // Sort each group by 1RM desc, then return in canonical order
+    for (const k in byCat) byCat[k].sort((a, b) => (oneRm(b)?.weight || 0) - (oneRm(a)?.weight || 0));
     return CATEGORY_ORDER
       .filter(c => byCat[c] && byCat[c].length)
       .map(c => ({ category: c, labelKey: CATEGORY_LABELS[c], records: byCat[c] }));
@@ -553,9 +560,8 @@
 
   // A hold, distance or calorie record's date lives in its own field.
   $: recentPRs = records
-    .map(r => (!r.date && recordDate(r) ? { ...r, date: recordDate(r) } : r))
-    .filter(r => r.date)
-    .sort((a, b) => b.date.localeCompare(a.date))
+    .filter(whenSet)
+    .sort((a, b) => whenSet(b).localeCompare(whenSet(a)))
     .slice(0, 5);
 
   // ── Utilities ────────────────────────────────────────────────────────
@@ -1008,8 +1014,8 @@
                     <button class="record-row linked" on:click={() => push(`/exercise/${r.exerciseId}`)} title={$_('statistics.open_exercise')}>
                       <span class="record-name">{r.name}</span>
                       <div class="record-data">
-                        <span class="record-weight">{recordLabel(r)}</span>
-                        <span class="record-meta">{r.date}</span>
+                        <span class="record-weight">{recordLabel(r)}{#if estimate(r)}<span class="record-est">{$_('statistics.estimate')}</span>{/if}</span>
+                        <span class="record-meta">{whenSet(r)}</span>
                       </div>
                       <span class="material-symbols-rounded record-chev">chevron_right</span>
                     </button>
@@ -1017,8 +1023,8 @@
                     <div class="record-row">
                       <span class="record-name">{r.name}</span>
                       <div class="record-data">
-                        <span class="record-weight">{recordLabel(r)}</span>
-                        <span class="record-meta">{r.date}</span>
+                        <span class="record-weight">{recordLabel(r)}{#if estimate(r)}<span class="record-est">{$_('statistics.estimate')}</span>{/if}</span>
+                        <span class="record-meta">{whenSet(r)}</span>
                       </div>
                     </div>
                   {/if}
@@ -1027,6 +1033,7 @@
             </div>
           {/if}
 
+          <p class="records-note">{$_('statistics.records_note')}</p>
           {#each groupedRecords as group}
             <div class="section">
               <h3 class="section-title">{$_(group.labelKey)}</h3>
@@ -1036,10 +1043,10 @@
                     <button class="record-row linked" on:click={() => push(`/exercise/${r.exerciseId}`)} title={$_('statistics.open_exercise')}>
                       <span class="record-name">{r.name}</span>
                       <div class="record-data">
-                        <span class="record-weight">{recordLabel(r)}</span>
+                        <span class="record-weight">{recordLabel(r)}{#if estimate(r)}<span class="record-est">{$_('statistics.estimate')}</span>{/if}</span>
                         <span class="record-meta">
-                          {recordDate(r)}
-                          {#if r.e1rm > r.maxWeight}{$_('statistics.est_1rm', { values: { v: r.e1rm } })}{/if}
+                          {whenSet(r)}
+                          {#if estimate(r)?.from}{$_('statistics.estimate_from', { values: { v: `${estimate(r).from.weight} ${$weightUnit} × ${estimate(r).from.reps}` } })}{/if}
                           {#if heaviestLoad(r)}{$_('statistics.heaviest_load', { values: { v: `${heaviestLoad(r)} ${$weightUnit}` } })}{/if}
                         </span>
                       </div>
@@ -1049,10 +1056,10 @@
                     <div class="record-row">
                       <span class="record-name">{r.name}</span>
                       <div class="record-data">
-                        <span class="record-weight">{recordLabel(r)}</span>
+                        <span class="record-weight">{recordLabel(r)}{#if estimate(r)}<span class="record-est">{$_('statistics.estimate')}</span>{/if}</span>
                         <span class="record-meta">
-                          {recordDate(r)}
-                          {#if r.e1rm > r.maxWeight}{$_('statistics.est_1rm', { values: { v: r.e1rm } })}{/if}
+                          {whenSet(r)}
+                          {#if estimate(r)?.from}{$_('statistics.estimate_from', { values: { v: `${estimate(r).from.weight} ${$weightUnit} × ${estimate(r).from.reps}` } })}{/if}
                           {#if heaviestLoad(r)}{$_('statistics.heaviest_load', { values: { v: `${heaviestLoad(r)} ${$weightUnit}` } })}{/if}
                         </span>
                       </div>
@@ -1706,6 +1713,11 @@
   .record-chev { color: var(--text-3); font-size: 18px; flex-shrink: 0; }
   .record-name { font-size: 14px; font-weight: 600; color: var(--text-1); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .record-data { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; flex-shrink: 0; }
+  .records-note { margin: 4px 0 12px; font-size: 12px; color: var(--text-3); }
+  .record-est {
+    margin-left: 6px; padding: 1px 6px; border-radius: var(--radius-full);
+    background: var(--surface-3); color: var(--text-3); font-size: 11px; font-weight: 700;
+  }
   .record-weight { font-size: 14px; font-weight: 700; color: var(--accent); }
   .record-meta { font-size: 11px; color: var(--text-3); }
 
@@ -1890,7 +1902,6 @@
         - 150px
         - var(--hamburger-row, 0px)
         - var(--nav-h, 0px)
-        - var(--bottom-overlays, 0px)
         - var(--safe-bottom, 0px));
       overflow-y: auto;
       padding: 10px 8px;
@@ -1991,7 +2002,6 @@
         - 150px
         - var(--hamburger-row, 0px)
         - var(--nav-h, 0px)
-        - var(--bottom-overlays, 0px)
         - var(--safe-bottom, 0px));
       overflow-y: auto;
       scrollbar-width: thin;

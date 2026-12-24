@@ -31,8 +31,6 @@ test('the catalog is in Settings in local mode, on phones and wide screens', () 
 test('what can only fail without a server is left out in local mode', () => {
   assert.match(catalog, /export let localOnly = false;/);
   assert.match(catalog, /\{#if !localOnly\}\s*<div class="card" style="margin-top:12px">/, 'media pre-cache');
-  assert.match(catalog, /\{#if src\.requiresKey && canManageLibrary && !localOnly\}/, 'the RapidAPI key');
-  assert.match(catalog, /\{#if canManageLibrary && !\(localOnly && src\.requiresKey\)\}/, 'and its Import');
 });
 
 test('the template downloads on Android through the share sheet', () => {

@@ -6,7 +6,6 @@
   import { createEventDispatcher } from 'svelte';
   import { _ } from 'svelte-i18n';
   import { trackRpe } from '../../stores/settings.js';
-  import { haptic as _haptic } from '../../lib/haptics.js';
   import { portal } from '../../lib/portal.js';
   import { replaceOnType } from '../../lib/replaceOnType.js';
   import { parseDuration, fmtSetDuration, maskDurationInput, toMeters, fromMeters, rowShape, holdSides, sideHoldSec, sideReps, setReps } from '../../lib/workout.js';
@@ -16,9 +15,6 @@
   export let unit = 'lbs';
   /** When true, set numbering gets a "W" prefix and the row is styled muted. */
   export let showAsWarmup = false;
-  /** The "next up" row — the first incomplete working set. Gets a subtle
-   *  accent-colored left edge + tint so the lifter knows where to focus. */
-  export let isNext = false;
   /** When the current logged values for this set beat the user's previous
    *  best (top weight or top e1RM). Diary computes this; we just render a
    *  small "🔥 PR" badge with a brief sparkle when it lights up. */
@@ -42,9 +38,6 @@
   $: distance = setType === 'distance';
   $: cals = setType === 'calories';
   export let distanceUnit = 'm';
-  /** True while the hold timer is running for this set (issue #89). The
-   *  parent card decides, since only it knows which exercise this row is. */
-  export let holdRunning = false;
 
   $: weightHint = loadType === 'paired' ? `${unit} ea`
                 : loadType === 'unilateral' ? `${unit}`
@@ -172,9 +165,6 @@
   }
   function clearNum() { update('number', null); numOpen = false; }
 
-  let pulseOn = false;
-  let _pulseTimer;
-
   function update(field, value) {
     dispatch('update', { ...set, [field]: value });
   }
@@ -184,19 +174,6 @@
     const next = Math.max(0, Math.round((current + delta) * 100) / 100);
     update('weight', next);
   }
-
-  function toggleComplete() {
-    const nowComplete = !set.completed;
-    // Haptic + green flash on the "done" transition
-    if (nowComplete) {
-      _haptic(12);
-      pulseOn = true;
-      clearTimeout(_pulseTimer);
-      _pulseTimer = setTimeout(() => pulseOn = false, 600);
-    }
-    dispatch('update', { ...set, completed: nowComplete });
-  }
-
 
   // ── Input clobber guard ──────────────────────────────────────────────
   // Each numeric input keeps a local string bound with bind:value. The
@@ -299,7 +276,7 @@
 
 <!-- The grid is chosen by the exercise (rowShape), not by what this row
      happens to hold, so every row of a card and its heading line up. -->
-<div class="set-row" class:done={set.completed} class:pulse={pulseOn} class:warmup={showAsWarmup} class:is-next={isNext} class:pr={isPR}
+<div class="set-row" class:pending={!set.completed} class:warmup={showAsWarmup} class:pr={isPR}
   class:rpe={$trackRpe} class:wide={shape.wide} class:hold={shape.hold} class:uni={shape.uni} class:sides={shape.sides}>
   {#if media}
     <button type="button" class="clip-badge" on:click|stopPropagation={() => dispatch('openMedia', media)}
@@ -428,20 +405,9 @@
         autocomplete="off"
         aria-label={$_('hold_timer.right_time')}
       />
-      {#if !set.completed || holdRunning}
-        <button class="split-btn hold-btn tap" class:active={holdRunning}
-          on:click={() => dispatch(holdRunning ? 'stopHold' : 'startHold')}
-          title={holdRunning ? $_('hold_timer.stop') : $_('hold_timer.start')}
-          aria-label={holdRunning ? $_('hold_timer.stop') : $_('hold_timer.start')}>
-          <span class="material-symbols-rounded">{holdRunning ? 'stop_circle' : 'timer'}</span>
-        </button>
-      {:else}
-        <!-- One button fits beside two times on a 320px phone: the timer
-             while the set is open, the way back to one time once done. -->
-        <button class="split-btn tap active" on:click={toggleTimeSplit} title={$_('hold_timer.merge_sides')} aria-label={$_('hold_timer.merge_sides')}>
-          <span class="material-symbols-rounded">link_off</span>
-        </button>
-      {/if}
+      <button class="split-btn tap active" on:click={toggleTimeSplit} title={$_('hold_timer.merge_sides')} aria-label={$_('hold_timer.merge_sides')}>
+        <span class="material-symbols-rounded">link_off</span>
+      </button>
     </div>
   {:else if timed}
     <div class="set-field">
@@ -461,19 +427,9 @@
         aria-label="Duration"
       />
       <!-- An Alternating exercise can be timed per side by hand too. -->
-      {#if perSide && !holdRunning}
+      {#if perSide}
         <button class="split-btn tap" on:click={toggleTimeSplit} title={$_('hold_timer.split_sides')} aria-label={$_('hold_timer.split_sides')}>
           <span class="material-symbols-rounded">add_link</span>
-        </button>
-      {/if}
-      <!-- Hold timer: sits inside the field like the L/R split button does
-           in the reps field, so the row gets no wider on a narrow phone. -->
-      {#if !set.completed || holdRunning}
-        <button class="split-btn hold-btn tap" class:active={holdRunning}
-          on:click={() => dispatch(holdRunning ? 'stopHold' : 'startHold')}
-          title={holdRunning ? $_('hold_timer.stop') : $_('hold_timer.start')}
-          aria-label={holdRunning ? $_('hold_timer.stop') : $_('hold_timer.start')}>
-          <span class="material-symbols-rounded">{holdRunning ? 'stop_circle' : 'timer'}</span>
         </button>
       {/if}
     </div>
@@ -540,12 +496,6 @@
     </div>
   {/if}
 
-  <button class="check-btn tap" class:checked={set.completed} on:click={toggleComplete} aria-label={set.completed ? 'Mark incomplete' : 'Mark complete'}>
-    <span class="material-symbols-rounded">
-      {set.completed ? 'check_circle' : 'radio_button_unchecked'}
-    </span>
-  </button>
-
   {#if $trackRpe && !showAsWarmup}
     <div class="rpe-wrap">
       <button class="rpe-chip tap" class:set={set.rpe != null}
@@ -594,9 +544,7 @@
   .step-btn { --tap-w: 32px; --tap-dx: -5px; }
   .step-btn + .set-input + .step-btn { --tap-w: 100%; --tap-dx: 0px; }
   .split-btn { --tap-w: 100%; }
-  .check-btn { --tap-w: 44px; --tap-dx: 1px; }
   .remove-btn { --tap-w: 44px; --tap-dx: 5px; }
-  .set-row.rpe .check-btn { --tap-w: calc(100% + 6px); --tap-dx: 0px; }
   .set-row.rpe .remove-btn { --tap-dx: 3px; }
   /* The columns: set number, weight, the second column (reps, a time, a
      distance, calories, or L/R reps), done, RPE when it is tracked, remove.
@@ -610,9 +558,9 @@
      shape the heading row (ExerciseCard.svelte), which carries the same
      classes, so every label sits over its column. */
   .set-row {
-    --c-num: 28px; --c-w: 1.4fr; --c-s: 0.7fr; --c-check: 36px; --c-rpe: 40px; --c-rm: 32px; --row-gap: 6px;
+    --c-num: 28px; --c-w: 1.4fr; --c-s: 0.7fr; --c-rpe: 40px; --c-rm: 32px; --row-gap: 6px;
     display: grid;
-    grid-template-columns: var(--c-num) minmax(0, var(--c-w)) minmax(0, var(--c-s)) var(--c-check) var(--c-rm);
+    grid-template-columns: var(--c-num) minmax(0, var(--c-w)) minmax(0, var(--c-s)) var(--c-rm);
     gap: var(--row-gap);
     align-items: center;
     padding: 6px 0;
@@ -622,7 +570,7 @@
   /* RPE gets a fixed column on every row (a warm-up keeps it empty), so the
      rows and the heading share one grid. */
   .set-row.rpe {
-    grid-template-columns: var(--c-num) minmax(0, var(--c-w)) minmax(0, var(--c-s)) var(--c-check) var(--c-rpe) var(--c-rm);
+    grid-template-columns: var(--c-num) minmax(0, var(--c-w)) minmax(0, var(--c-s)) var(--c-rpe) var(--c-rm);
   }
   .set-row.wide { --c-w: 1fr; --c-s: 1fr; }
   /* A phone (the card's set list under 340px, `sets` in ExerciseCard): at
@@ -632,7 +580,7 @@
      tighten, the second column's padding halves, and a hold or an L/R
      split gets the larger share (its field also holds a button). */
   @container sets (max-width: 340px) {
-    .set-row { --c-num: 24px; --c-check: 30px; --c-rpe: 34px; --c-rm: 26px; --row-gap: 4px; }
+    .set-row { --c-num: 24px; --c-rpe: 34px; --c-rm: 26px; --row-gap: 4px; }
     .set-row.hold, .set-row.uni { --c-w: 0.8fr; --c-s: 1.2fr; }
     .set-row.sides { --c-w: 0.65fr; --c-s: 1.35fr; }
     /* Its single time sits beside two buttons (split and timer). */
@@ -647,7 +595,6 @@
        chip keep to their own column plus 2px. */
     .set-row .remove-btn, .set-row.rpe .remove-btn { --tap-dx: 8px; }
     .set-row .set-num-btn { --tap-dx: -8px; }
-    .set-row .check-btn, .set-row.rpe .check-btn { --tap-w: calc(100% + 4px); --tap-dx: 0px; }
     .set-row .rpe-chip { --tap-w: calc(100% + 4px); }
   }
   /* The narrowest phones (a 320px screen; 360px stays above this): the
@@ -655,18 +602,19 @@
      first), and a hold gets the room for an hour-long time (1:02:05) beside
      its timer button while its weight keeps room for "22.5 ea". */
   @container sets (max-width: 280px) {
-    .set-row { --c-check: 28px; --c-rpe: 30px; --c-rm: 24px; --row-gap: 3px; }
+    .set-row { --c-rpe: 30px; --c-rm: 24px; --row-gap: 3px; }
     .set-row .lr-label { display: none; }
     /* 3px gaps: no tap area reaches more than 1px into one. */
     .set-row .remove-btn, .set-row.rpe .remove-btn { --tap-dx: 9px; }
     .set-row .set-num-btn { --tap-dx: -9px; }
-    .set-row .check-btn, .set-row.rpe .check-btn, .set-row .rpe-chip { --tap-w: calc(100% + 2px); }
+    .set-row .rpe-chip { --tap-w: calc(100% + 2px); }
     .set-row.hold { --c-w: 0.9fr; --c-s: 1.1fr; }
     .set-row.sides { --c-w: 0.65fr; --c-s: 1.35fr; }
     .set-row .duration-input.hours { font-size: 11px; }
     .set-row.hold .set-field:not(.weight-field) { padding: 0 2px; gap: 2px; }
   }
-  .set-row.done { opacity: 0.6; }
+  /* Filled in from last time or planned, and not counted yet. */
+  .set-row.pending { opacity: 0.6; }
   /* A clip on this set. Sits opposite the PR badge so the two never fight
      for the same corner, and stays small: it marks the row, the player is
      where the clip actually lives. */
@@ -681,11 +629,8 @@
   .clip-badge .material-symbols-rounded { font-size: 18px; }
   .clip-badge:active { transform: scale(0.92); }
 
-  /* PR set: keep the row full-opacity (override .done) + accent ring so
-     the celebration doesn't get washed out by the post-completion fade. */
-  .set-row.pr,
-  .set-row.pr.done {
-    opacity: 1;
+  /* PR set: an accent ring. */
+  .set-row.pr {
     position: relative;
     background: color-mix(in srgb, var(--accent) 8%, transparent);
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
@@ -714,27 +659,6 @@
     color: var(--accent);
     font-size: 11px;
   }
-  /* "You are here" — the first incomplete working set gets a subtle
-     left-edge accent bar + tint so the lifter can find where to focus
-     at a glance. Intentionally very soft; doesn't shout. */
-  .set-row.is-next {
-    position: relative;
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-    padding-left: 8px;
-  }
-  .set-row.is-next::before {
-    content: '';
-    position: absolute; left: 0; top: 4px; bottom: 4px;
-    width: 3px; border-radius: 2px;
-    background: var(--accent);
-  }
-  .set-row.is-next .set-num { color: var(--accent); }
-  .set-row.pulse { animation: set-complete-pulse 0.6s ease-out; }
-  @keyframes set-complete-pulse {
-    0%   { background: color-mix(in srgb, var(--success) 45%, transparent); }
-    100% { background: transparent; }
-  }
-
   .set-num {
     text-align: center;
     font-size: 13px; font-weight: 700;
@@ -859,9 +783,6 @@
   /* With RPE on, the distance field is too narrow for "10000" and a unit
      beside it at 360px; the column header names the unit instead. */
   .set-row.rpe .amount-input + .set-unit { display: none; }
-  .hold-btn.active { color: var(--danger, #FF5C5C); animation: hold-blink 1s ease-in-out infinite; }
-  @keyframes hold-blink { 50% { opacity: 0.45; } }
-  @media (prefers-reduced-motion: reduce) { .hold-btn.active { animation: none; } }
 
   /* Unilateral L/R split — two inputs in the reps slot with tiny L/R
      labels. The chain icon at the end toggles split-mode on/off. */
@@ -887,15 +808,6 @@
      whole on a 320px phone with RPE on. */
   .time-split .duration-input.long { font-size: 10px; }
   .split-btn.active { color: var(--accent); }
-
-  .check-btn {
-    display: flex; align-items: center; justify-content: center;
-    background: none; border: none; cursor: pointer;
-    color: var(--text-3); padding: 4px;
-    transition: color var(--dur-fast);
-  }
-  .check-btn.checked { color: var(--success); }
-  .check-btn:active { transform: scale(0.9); }
 
   .remove-btn {
     display: flex; align-items: center; justify-content: center;

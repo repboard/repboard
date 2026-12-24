@@ -1,5 +1,5 @@
 // Which sets are personal records: the PR badge on a set, the "N new PRs"
-// chip in the workout summary and the PR celebration all read this one rule.
+// chip in the workout summary both read this one rule.
 //
 // A set is a PR when it beats what came before it, in any one of these:
 //   a rep set: the top weight, or the top estimated 1-rep max
@@ -166,26 +166,4 @@ export function prFlags({ exercises, history, date, earlier = [] }) {
     if (kinds.length) (out[i] ||= new Set()).add(j);
   });
   return out;
-}
-
-/**
- * What to celebrate for one set just ticked: 'weight', 'e1rm', 'hold',
- * 'distance' or 'calories', or null. The same rule as the badge, and as before only once the exercise has
- * a first session behind it (nothing to beat on the very first one).
- * `history` is that exercise's getWorkoutHistory answer.
- */
-export function celebrationFor({ exercises, exIdx, setIdx, history, date, earlier = [] }) {
-  const ex = exercises?.[exIdx];
-  const set = ex?.sets?.[setIdx];
-  if (!ex?.exercise_id || !set || !Array.isArray(history)) return null;
-  const base = historyBests(history, date);
-  const kind = setKind(ex, set);
-  const amount = AMOUNT[kind];
-  if (base[amount ? amount[3] : 'reps'] === 0) return null;
-  let kinds = [];
-  walk({ exercises, history: { [ex.exercise_id]: history }, date, earlier }, (i, j, k) => {
-    if (i === exIdx && j === setIdx) kinds = k;
-  });
-  if (amount) return kinds.length ? (kind === 'time' ? 'hold' : kind) : null;
-  return kinds.includes('weight') ? 'weight' : kinds.includes('e1rm') ? 'e1rm' : null;
 }

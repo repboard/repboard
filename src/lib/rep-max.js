@@ -44,6 +44,39 @@ export function foldRepMax(repMax, weight, reps, date) {
   }
 }
 
+/**
+ * Fold one lift into the exercise's 1RM, in place: `record.single` is the
+ * heaviest set of exactly one rep, and `record.e1rm` (with `e1rmDate` and
+ * `e1rmFrom`, the set it comes from) the best estimate over every set. On
+ * equal weight the earlier date stands.
+ */
+export function foldOneRm(record, weight, reps, date) {
+  const w = Number(weight);
+  const r = Number(reps);
+  if (!record || !(w > 0)) return;
+  const earlier = (was) => (date ?? '') < (was ?? '');
+  if (r === 1 && (!record.single || w > record.single.weight || (w === record.single.weight && earlier(record.single.date)))) {
+    record.single = { weight: w, date };
+  }
+  const e1rm = r === 1 ? w : Math.round(w * (1 + r / 30));
+  if (e1rm > (record.e1rm || 0) || (e1rm === record.e1rm && earlier(record.e1rmDate))) {
+    record.e1rm = e1rm;
+    record.e1rmDate = date;
+    record.e1rmFrom = { weight: w, reps: r };
+  }
+}
+
+/**
+ * The one 1RM to show for a record: the heaviest single lifted, or the best
+ * estimate, marked `estimated`, when there is no single or a heavier weight
+ * has since been lifted for more reps. Null when there is neither.
+ */
+export function oneRm(record) {
+  if (record?.single && !(record.maxWeight > record.single.weight)) return { ...record.single, estimated: false };
+  if (!(record?.e1rm > 0)) return null;
+  return { weight: record.e1rm, date: record.e1rmDate || record.date || '', from: record.e1rmFrom || null, estimated: true };
+}
+
 // The set-kind and split-reps rules, copied from setKind and setReps in
 // server/lib/volume.js (there are no imports here, so they are repeated
 // rather than shared). An explicit set type wins; without one, a duration
@@ -71,20 +104,29 @@ function _setReps(set) {
   return _sideReps(set.reps_l, set.reps_r) ?? set.reps;
 }
 
-/**
- * Every rep max in an exercise's history, `[{ date, set_type?, sets }]`.
- * Only completed, non-warmup rep sets count.
- */
-export function repMaxesOf(history) {
-  const repMax = {};
-  if (!Array.isArray(history)) return repMax;
-  for (const entry of history) {
-    if (!entry || !Array.isArray(entry.sets)) continue;
-    for (const set of entry.sets) {
-      if (!set?.completed || set.warmup) continue;
-      if (!_isRepSet(entry.set_type, set)) continue;
-      foldRepMax(repMax, set.weight, _setReps(set), entry.date);
+/** Each completed, non-warmup rep set in `[{ date, set_type?, sets }]`. */
+function _eachLift(history, fn) {
+  for (const entry of Array.isArray(history) ? history : []) {
+    for (const set of Array.isArray(entry?.sets) ? entry.sets : []) {
+      if (!set?.completed || set.warmup || !_isRepSet(entry.set_type, set)) continue;
+      fn(set.weight, _setReps(set), entry.date);
     }
   }
+}
+
+/** Every rep max in an exercise's history. */
+export function repMaxesOf(history) {
+  const repMax = {};
+  _eachLift(history, (weight, reps, date) => foldRepMax(repMax, weight, reps, date));
   return repMax;
+}
+
+/** The 1RM to show for an exercise's history (oneRm). */
+export function oneRmOf(history) {
+  const record = { maxWeight: 0 };
+  _eachLift(history, (weight, reps, date) => {
+    foldOneRm(record, weight, reps, date);
+    record.maxWeight = Math.max(record.maxWeight, Number(weight) || 0);
+  });
+  return oneRm(record);
 }

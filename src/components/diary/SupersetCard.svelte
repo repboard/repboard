@@ -29,23 +29,12 @@
   $: completedSets = exercises.reduce((sum, ex) => sum + (ex.sets?.filter(s => s.completed).length || 0), 0);
   $: progress = totalSets === 0 ? 'none' : allDone ? 'done' : completedSets > 0 ? 'partial' : 'none';
 
-  // Auto-collapse when the whole superset round is done. Signature-gated so
-  // re-expanding by tap doesn't snap back closed on the next save tick,
-  // and respects an explicit "expanded" state from storage so leaving and
-  // returning to the page doesn't re-close a card the user deliberately
-  // reopened.
+  // Auto-collapse once the workout is saved, as a card on its own does
+  // (ExerciseCard); a superset the user opened since stays open.
   let expanded = true;
-  let _autoCollapsedSignature = '';
-  $: {
-    if (autoCollapse && !isSingle && allDone && totalSets > 0) {
-      const sig = exercises.map(e => (e.sets || []).map(s => s.completed ? '1' : '0').join('')).join('|');
-      if (_autoCollapsedSignature !== sig) {
-        _autoCollapsedSignature = sig;
-        if (getCollapseState(date, rowKey) !== 'expanded') {
-          _setExpanded(false);
-        }
-      }
-    }
+  $: _collapseSaved(autoCollapse && workoutDone, `${date}|${rowKey}`);
+  function _collapseSaved(on) {
+    if (on && !isSingle && progress === 'done' && getCollapseState(date, rowKey) !== 'expanded') _setExpanded(false);
   }
 
   // Persisted collapse (survives page navigation). Three-state:
@@ -86,7 +75,7 @@
         <span class="ss-count">{exercises.length} exercises</span>
       </div>
       <div class="ss-meta">
-        <span class="ss-progress">{completedSets}/{totalSets} sets</span>
+        <span class="ss-progress">{$_('exercise_card.n_sets', { values: { count: totalSets } })}</span>
         <button class="ss-remove-btn tap" on:click|stopPropagation={() => dispatch('removeSuperset', supersetId)} title="Remove entire superset">
           <span class="material-symbols-rounded">close</span>
         </button>

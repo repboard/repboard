@@ -263,14 +263,14 @@ export const TOOLS = [
   {
     name: 'get_exercises',
     description:
-      "Search the exercise catalog (wger, free-exercise-db, exercisedb variants, custom). Returns compact rows with id, name, muscles, equipment, and source. Use to look up an exercise by name or filter by muscle/equipment before calling get_exercise for full detail.",
+      "Search the exercise catalog (Free Exercise DB, custom). Returns compact rows with id, name, muscles, equipment, and source. Use to look up an exercise by name or filter by muscle/equipment before calling get_exercise for full detail.",
     parameters: {
       type: 'object',
       properties: {
         query:     { type: 'string', description: 'Case-insensitive name substring.' },
         muscle:    { type: 'string', description: 'Primary-muscle filter (e.g. "chest", "quads").' },
         equipment: { type: 'string', description: 'Equipment filter (e.g. "barbell", "dumbbell").' },
-        source:    { type: 'string', description: "One of 'wger' | 'free-exercise-db' | 'exercisedb' | 'exercisedb-oss' | 'custom'." },
+        source:    { type: 'string', description: "One of 'free-db' | 'custom'." },
         limit:     { type: 'integer', description: 'Max rows to return. Default 20, cap 100.' },
       },
     },

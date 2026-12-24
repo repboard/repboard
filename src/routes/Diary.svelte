@@ -8,20 +8,17 @@
   import { _ } from 'svelte-i18n';
   import { isNative, getServerUrl } from '../lib/platform.js';
   import { currentDate, todayLog, loadWorkout, loadWorkoutSessions, saveWorkout, saveMadeTheFinish, completedSetsToday, todaySessions, currentSessionId, switchSession, startNewSession, deleteSession } from '../stores/workout.js';
-  import { weightUnit, screenKeepAwake, pageBanners, bannerStyle, restTimerEnabled, restAutoStart, restDuration, autoFillLastWeights, showCompletionSummary, exerciseReorderMethod, autoCollapseCompleted, autoNameWorkouts, bodyStatsVisible, confirmExerciseRemoval, autoGenerateWarmups, exerciseLoadTypes, exerciseSetTypes, exerciseDistanceUnits, caloriesBurnedEnabled, currentWeightKg, heightCm, ntFederationEnabled, cardioEnabled } from '../stores/settings.js';
-  import { screenOn, enableWakeLock, disableWakeLock, toggleWakeLock } from '../stores/wakeLock.js';
-  import { timerState, timerMs, pauseTimer, resetTimer, formatTimerMs } from '../stores/workoutTimer.js';
+  import { weightUnit, pageBanners, bannerStyle, autoFillLastWeights, showCompletionSummary, exerciseReorderMethod, autoCollapseCompleted, autoNameWorkouts, bodyStatsVisible, confirmExerciseRemoval, autoGenerateWarmups, exerciseLoadTypes, exerciseSetTypes, exerciseDistanceUnits, caloriesBurnedEnabled, currentWeightKg, heightCm, ntFederationEnabled, cardioEnabled } from '../stores/settings.js';
   import WorkoutSummary from '../components/diary/WorkoutSummary.svelte';
-  import { celebrateWorkoutComplete, celebratePR, celebrateHoldPR, celebrateAmountPR, requestPermission } from '../lib/notifications.js';
-  import { prFlags, celebrationFor, earlierWorkouts } from '../lib/pr-sets.js';
-  import { estimateWorkoutCalories, ageFromDob, setKind, startSetType, distanceUnitOf, fmtSetAmount, lastCompletedSession, setReps } from '../lib/workout.js';
+  import { celebrateWorkoutComplete, requestPermission } from '../lib/notifications.js';
+  import { prFlags, earlierWorkouts } from '../lib/pr-sets.js';
+  import { estimateWorkoutCalories, ageFromDob, setKind, startSetType, distanceUnitOf, lastCompletedSession, setReps } from '../lib/workout.js';
   import Spinner from '../components/ui/Spinner.svelte';
-  import { startRest as startRestTimer, stopRest } from '../stores/restTimer.js';
-  import { nextUp } from '../lib/rest-next.js';
   import BodyStats from '../components/diary/BodyStats.svelte';
   import GymTools from '../components/diary/GymTools.svelte';
   import LoadWorkout from '../components/diary/LoadWorkout.svelte';
   import { plannedCopy } from '../lib/load-list.js';
+  import { enterSets, saveAll, hasUnsaved, hasEntries } from '../lib/log-entry.js';
   import { showSuccess, showError, showToast } from '../stores/toast.js';
   import { localDateStr } from '../lib/db.js';
   import { trainedDates, excusedOnly, workoutCounts } from '../lib/trained-day.js';
@@ -32,12 +29,10 @@
   import { dateFormat } from '../stores/settings.js';
   import { fmtWeight, fmtDuration, countCompletedSets, exerciseVolume, setVolume } from '../lib/workout.js';
   import ExerciseCard from '../components/diary/ExerciseCard.svelte';
-  import HoldTimer from '../components/diary/HoldTimer.svelte';
   import SetVideoSheet from '../components/diary/SetVideoSheet.svelte';
   import SetVideoPlayer from '../components/diary/SetVideoPlayer.svelte';
   import { offlineState } from '../lib/offline-api.js';
   import SupersetCard from '../components/diary/SupersetCard.svelte';
-  import WorkoutTimer from '../components/diary/WorkoutTimer.svelte';
   import CardioCard from '../components/diary/CardioCard.svelte';
   import WodCard from '../components/diary/WodCard.svelte';
   import BodyStatsWidget from '../components/diary/BodyStatsWidget.svelte';
@@ -149,7 +144,6 @@
   let editingName = false;
   let editNameValue = '';
 
-  // ── Rest timer ────────────────────────────────────────────────────────
   let showBodyStats = false;
   let showGymTools = false;
   let showSummary = false;
@@ -489,52 +483,15 @@
   $: exercises = $todayLog?.exercises || [];
   $: workoutName = $todayLog?.name || '';
   $: stats = countCompletedSets(exercises);
-  $: durationMin = $todayLog?.duration_min || 0;
   // Progress-strip stats (session-level): total volume moved on completed
   // sets. Uses the load-type-aware helper so per-side / alternating
   // exercises contribute the correct multiplier.
   $: totalVolume = exercises.reduce((sum, ex) => sum + exerciseVolume(ex), 0);
-  $: showProgressStrip = exercises.length > 0 && (stats.completed > 0 || $timerState === 'running' || $timerState === 'paused');
 
-  // "Now doing" — the first exercise with any incomplete working set. Tapping
-  // the floating pill scrolls directly to its card. For supersets we report
-  // the superset group as a single "Superset: A / B" label.
-  $: currentStatus = (() => {
-    for (let i = 0; i < exercises.length; i++) {
-      const ex = exercises[i];
-      const working = (ex.sets || []).filter(s => !s.warmup);
-      if (working.length === 0) continue;
-      const done = working.filter(s => s.completed).length;
-      if (done >= working.length) continue;
-      // Found it. Figure out if it's in a superset.
-      const ssId = ex.superset_id;
-      if (ssId != null && ex.superset_size > 1) {
-        const group = exercises.filter(e => e.superset_id === ssId);
-        const firstIdx = exercises.findIndex(e => e.superset_id === ssId);
-        const names = group.map(g => g.exercise_name).filter(Boolean).slice(0, 2);
-        return {
-          label: `Superset: ${names.join(' / ')}`,
-          setInfo: `Set ${done + 1} of ${working.length}`,
-          anchorIdx: firstIdx,
-          isSuperset: true,
-        };
-      }
-      return {
-        label: ex.exercise_name || `Exercise ${i + 1}`,
-        setInfo: `Set ${done + 1} of ${working.length}`,
-        anchorIdx: i,
-        isSuperset: false,
-      };
-    }
-    return null;
-  })();
-
-  function scrollToCurrent() {
-    if (!currentStatus) return;
-    const el = document.querySelector(`[data-ex-idx="${currentStatus.anchorIdx}"]`);
-    if (!el) return;
-    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  // What Save would do: `unsaved` while something on screen doesn't count yet.
+  $: planned = exercises.some(e => e.planned);
+  $: unsaved = !$todayLog?.completed || planned || hasUnsaved(exercises);
+  $: canSave = !isFuture && hasEntries(exercises);
   $: showDragReorder = $exerciseReorderMethod === 'drag' || $exerciseReorderMethod === 'both';
   $: showReorderButtons = $exerciseReorderMethod === 'buttons' || $exerciseReorderMethod === 'both';
 
@@ -561,7 +518,7 @@
     return groups;
   })();
 
-  // Workout action sheet items (dynamic — includes timer reset when active)
+  // Workout action sheet items
   $: workoutActions = [
     { label: 'Replace Workout', icon: 'swap_horiz', value: 'replace' },
     { label: 'Copy From Yesterday', icon: 'content_copy', value: 'copy_yesterday' },
@@ -569,7 +526,6 @@
     // counts as trained, so it isn't offered there.
     ...(excusedHere ? [{ label: $_('excused.action_edit'), icon: 'edit_calendar', value: 'excuse' }]
       : !trainedHere ? [{ label: $_('excused.action'), icon: 'event_busy', value: 'excuse' }] : []),
-    ...($timerState ? [{ label: 'Reset Timer', icon: 'timer_off', value: 'reset_timer' }] : []),
     { label: 'Clear Workout', icon: 'delete_sweep', value: 'clear', danger: true },
     // Issue #76: distinct from "Clear" (empties this session's content but
     // keeps the row) — this removes the row entirely. Previously there was
@@ -661,11 +617,6 @@
     loadWorkoutDates();
     // Cache per-exercise previous bests for inline PR detection.
     loadPrevBests();
-
-    // Auto-enable wake lock if setting is on
-    if ($screenKeepAwake) {
-      enableWakeLock();
-    }
 
     document.addEventListener('visibilitychange', handleVisibility);
     _startDayTick();
@@ -889,18 +840,6 @@
       await copyFromYesterday();
     } else if (action === 'excuse') {
       openExcuseSheet();
-    } else if (action === 'reset_timer') {
-      // Zeroing the length is not undoable and sits one row from the rest of
-      // this menu, so it asks first.
-      if (!await confirmDialog({
-        title: $_('diary.confirm.reset_timer_title'),
-        message: $_('diary.confirm.reset_timer_msg'),
-        confirmText: $_('diary.confirm.reset_timer_confirm'),
-        dangerous: true,
-      })) return;
-      resetTimer();
-      await saveWorkout($currentDate, { ...($todayLog || {}), duration_min: 0 });
-      showSuccess($_('diary.toast.timer_reset'));
     } else if (action === 'delete') {
       if (!await confirmDialog({
         title: $_('diary.confirm.delete_workout_title'),
@@ -928,7 +867,8 @@
       await loadWorkout(yesterdayStr);
       const yesterdayExercises = ($todayLog?.exercises || []).map(ex => ({
         ...ex,
-        sets: (ex.sets || []).map(s => ({ ...s, completed: false, reps: 0, weight: s.weight || 0 })),
+        planned: true,
+        sets: (ex.sets || []).map(({ rpe, ...s }) => ({ ...s, completed: false })),
       }));
       const yesterdayName = $todayLog?.name || '';
       // Reload current date
@@ -1082,7 +1022,8 @@
       // An explicit choice, reps included, stands; without one the sets say.
       const kind = ['reps', 'time', 'distance', 'calories'].includes(ex.set_type) ? ex.set_type
         : (ex.sets || []).map(s => setKind({}, s)).find(k => k !== 'reps');
-      return kind && kind !== 'reps' ? { ...ex, set_type: kind, sets } : { ...ex, sets };
+      // Planned until it is saved: loading a workout doesn't say it was done.
+      return { ...ex, planned: true, ...(kind && kind !== 'reps' ? { set_type: kind } : {}), sets };
     }));
     const payload = {
       ...(mode === 'new_session' ? {} : ($todayLog || {})),
@@ -1234,6 +1175,7 @@
       target_weight: targetWeight,
       notes: '',
       sets,
+      ...(isFuture ? { planned: true } : {}),
       ...(savedLoadType && savedLoadType !== 'bilateral' ? { load_type: savedLoadType } : {}),
       ...(startTimed ? { set_type: startType } : {}),
       ...(distanceUnit ? { distance_unit: distanceUnit } : {}),
@@ -1260,215 +1202,49 @@
     showPicker = true;
   }
 
-  // Rest-timer gating: fire when the just-completed set closes a "round".
-  // - Standalone exercise: always fires.
-  // - Superset: only when every exercise in the group now has the SAME number
-  //   of completed sets (i.e., the round is closed). Partial rounds stay quiet.
-  function _shouldStartRest(idx, newEx) {
-    const ssId = newEx.superset_id;
-    if (ssId == null || !(newEx.superset_size > 1)) return true;
-    const group = exercises.map((e, i) => i === idx ? newEx : e)
-                           .filter(e => e.superset_id === ssId);
-    if (group.length < 2) return true;
-
-    // Number-aware round gate (asymmetric supersets — addon sets, drop sets,
-    // partial pairings). Each set carries an optional `number` override; if
-    // unset, the number defaults to its index+1 (working-set position only,
-    // warm-ups ignored). Round N is "done" when every exercise that has a
-    // working set numbered N has it marked complete.
-    //
-    // What round did we just finish? The numbered position of the set the
-    // user just toggled — the highest completed working set in newEx.
-    const newSetsNumbered = _numberedWorkingSets(newEx);
-    if (!newSetsNumbered.length) return false;
-    const justCompleted = [...newSetsNumbered].reverse().find(s => s.completed);
-    if (!justCompleted) return false;
-    const round = justCompleted.number;
-
-    // Round N is done when every exercise in the group that HAS a set
-    // numbered N has that set completed. Exercises without a set numbered N
-    // (the addon pattern — they only participate in some rounds) are skipped.
-    return group.every(e => {
-      const inRound = _numberedWorkingSets(e).filter(s => s.number === round);
-      return inRound.length === 0 || inRound.every(s => s.completed);
-    });
-  }
-
-  function _numberedWorkingSets(ex) {
-    let auto = 0;
-    return (ex.sets || []).filter(s => !s.warmup).map(s => {
-      auto += 1;
-      return { ...s, number: s.number != null ? s.number : auto };
-    });
-  }
-
+  // A set counts as it is entered (lib/log-entry.js); nothing is ticked.
   async function updateExercise(idx, ex) {
-    const old = exercises[idx];
-    let setJustCompleted = false;
-    let prCheck = null;
-
-    if (old && ex.sets && old.sets) {
-      // Only WORKING sets trigger post-set logic (rest timer, PR check,
-      // celebration). Warm-ups completing is noise — no rest, no PR.
-      const oldCompleted = old.sets.filter(s => s.completed && !s.warmup).length;
-      const newCompleted = ex.sets.filter(s => s.completed && !s.warmup).length;
-      if (newCompleted > oldCompleted) {
-        setJustCompleted = true;
-
-        // Rest timer — supersets only rest after the whole round finishes
-        // (i.e., every exercise in the group has one more completed set).
-        // Between A1 → A2 in the same round, we stay silent.
-        if ($restTimerEnabled && $restAutoStart && _shouldStartRest(idx, ex)) {
-          // "Next up" after rest:
-          //   - Standalone exercise: same exercise (next set of it)
-          //   - Superset: the FIRST exercise in the group (start of round N+1)
-          //     not the last one completed. "Finished A2, next up is A1 again."
-          const updatedExercises = exercises.map((e, i) => i === idx ? ex : e);
-          let nextEx = ex;
-          if (ex.superset_id != null && ex.superset_size > 1) {
-            const firstInGroup = updatedExercises.find(e => e.superset_id === ex.superset_id);
-            if (firstInGroup) nextEx = firstInGroup;
-          }
-          // For the rest bar: the same lift's next set, the next round of a superset, or, once this
-          // one is done, the next lift in the session (rest-next.js).
-          const next = nextUp(updatedExercises, idx);
-          startRestTimer({
-            exerciseId:   nextEx.exercise_id || null,
-            // Nothing left to lift: no name, rather than the lift just
-            // finished.
-            exerciseName: next ? next.name || '' : '',
-            // A plan's per-exercise rest (issue #13) overrides the global
-            // default when present; otherwise fall back to the user's setting.
-            durationSec:  Number(nextEx.rest_sec) > 0 ? Number(nextEx.rest_sec) : $restDuration,
-          });
-        }
-
-        // PR check, once the set is saved: it awaits the history, and a
-        // save built after that from the exercise as it was before put back
-        // whatever arrived meanwhile (another device ticking another set of it).
-        prCheck = async () => {
-          // The same rule as the badge (src/lib/pr-sets.js): a record against
-          // the history and the sets before it today. Skipped when planning
-          // ahead (future date).
-          const setIdx = ex.sets.findIndex((s, i) => s.completed && (!old.sets[i] || !old.sets[i].completed));
-          const justCompletedSet = setIdx >= 0 ? ex.sets[setIdx] : null;
-          if (isFuture || !justCompletedSet || !ex.exercise_id) return;
-          const kind = setKind(ex, justCompletedSet);
-          const amountField = { time: 'duration_sec', distance: 'distance_m', calories: 'calories' }[kind];
-          if (amountField ? !(!justCompletedSet.warmup && Number(justCompletedSet[amountField]) > 0)
-                          : !(justCompletedSet.weight > 0)) return;
-          try {
-            const history = await LtApi.getWorkoutHistory(ex.exercise_id);
-            const inWorkout = [...exercises];
-            inWorkout[idx] = ex;
-            const win = celebrationFor({
-              exercises: inWorkout, exIdx: idx, setIdx, history, date: $currentDate,
-              earlier: earlierToday,
-            });
-            if (win === 'hold') {
-              celebrateHoldPR(ex.exercise_name, Number(justCompletedSet.duration_sec), justCompletedSet.weight || 0, $weightUnit);
-            } else if (win === 'distance' || win === 'calories') {
-              const label = fmtSetAmount(win, justCompletedSet, distanceUnitOf(ex, $weightUnit === 'lbs', $exerciseDistanceUnits));
-              celebrateAmountPR(ex.exercise_name, win, Number(justCompletedSet[amountField]), label, justCompletedSet.weight || 0, $weightUnit);
-            } else if (win) {
-              celebratePR(ex.exercise_name, justCompletedSet.weight, $weightUnit, setReps(justCompletedSet), win);
-            }
-          } catch {}
-        };
-      }
-    }
-
+    ex = enterSets(exercises[idx], ex, { future: isFuture });
     const updated = [...exercises];
     updated[idx] = ex;
-    const saving = saveWorkout($currentDate, { ...($todayLog || {}), exercises: updated });
-    if (prCheck) await prCheck();
-    await saving;
-
-    // Workout completion check — skip when planning ahead
-    if (setJustCompleted && !isFuture) {
-      const allDone = updated.every(e =>
-        (e.sets || []).length > 0 && (e.sets || []).every(s => s.completed)
-      );
-      if (allDone && updated.length > 0) {
-        await finishWorkout({ auto: true });
-      }
-    }
+    await saveWorkout($currentDate, { ...($todayLog || {}), exercises: updated });
   }
 
-  /** Explicit end-of-session: pause timer, record duration, mark completed,
-   *  celebrate, show summary. Also used by the auto-complete path. */
-  async function finishWorkout({ auto = false } = {}) {
-    if (isFuture) return;
-    // Re-opening an already-completed workout (manual tap on "View
-    // workout summary", or an auto-fire after toggling a set off+on on
-    // a prior session) must NOT re-run the celebrate / save / timer
-    // reset path. The daily dedup in celebrateWorkoutComplete resets
-    // at midnight, so without this guard, viewing yesterday's summary
-    // today would fire a fresh local + push notification. resetTimer()
-    // would also nuke today's running timer if viewing a past day.
-    const wasAlreadyCompleted = !!$todayLog?.completed;
-    if (wasAlreadyCompleted) {
-      if (!auto) showSummary = true;
-      return;
-    }
-    // Pause timer + persist elapsed
-    let finalDuration = $todayLog?.duration_min || 0;
-    const finishedDate = $currentDate;
-    if ($timerState && $timerState.date === finishedDate) {
-      if (!$timerState.paused) pauseTimer();
-      finalDuration = Math.round($timerMs / 60000 * 10) / 10;
-    }
-    const saved = await saveWorkout(finishedDate, {
+  /** Save workout: everything filled in counts, and the summary shows.
+   *  Saved already with nothing new, it only opens the summary. */
+  async function saveSession() {
+    if (!canSave) return;
+    if (!unsaved) { showSummary = true; return; }
+    // Saving a change to a workout saved before (yesterday's, say) says
+    // nothing again: no notification, no calories sent twice.
+    const wasSaved = !!$todayLog?.completed;
+    const saved = await saveWorkout($currentDate, {
       ...($todayLog || {}),
-      duration_min: finalDuration,
+      exercises: saveAll(exercises),
       completed: 1,
     });
-    // This workout's timer goes, so its pill doesn't offer a misleading
-    // "Resume"; one running for another day stays (#175).
-    if ($timerState?.date === finishedDate) resetTimer();
-    // Kill any rest still counting down.
-    stopRest(false);
     // Not when the server says it was finished already: another device
     // finished it while this Diary showed an older copy, and has said so and
     // sent the calories.
-    const finishedHere = saveMadeTheFinish(saved) !== false;
+    const finishedHere = !wasSaved && saveMadeTheFinish(saved) !== false;
     if (finishedHere) celebrateWorkoutComplete(workoutName);
-    // Push the completed workout's estimated calories to NutriTrace if the
-    // user has federation set up + calorie estimation on. Fire-and-forget
-    // — failures show a soft toast but don't block the summary. The
-    // external_id is the natural per-user-per-date key (LT has UNIQUE
-    // (user_id, date) on workout_log, so one workout per day), which lets
-    // NT idempotently update when the user amends a workout afterwards.
+    // Push the workout's estimated calories to NutriTrace if the user has
+    // federation set up + calorie estimation on. Fire-and-forget: failures
+    // show a soft toast but don't block the summary.
     if (finishedHere && $ntFederationEnabled && $caloriesBurnedEnabled) {
-      _pushWorkoutToNutriTrace({ finalDuration }).catch(() => {});
+      _pushWorkoutToNutriTrace().catch(() => {});
     }
-    if (auto) {
-      if ($showCompletionSummary) showSummary = true;
-    } else {
-      // Manual finish always shows the summary so the user gets closure
-      showSummary = true;
-    }
+    loadWorkoutDates();
+    if ($showCompletionSummary) showSummary = true;
+    else showSuccess($_('diary_extra.toast.workout_saved'));
   }
 
-  // User edited the duration on the WorkoutSummary card after-the-fact.
-  // Persist the new value, and if federation is enabled, re-push to
-  // NutriTrace — the external_id is deterministic per (user, date) so
-  // the previous row gets updated in place rather than duplicated.
-  async function handleSummaryDurationChange(newMin) {
-    if (!$todayLog || !Number.isFinite(newMin) || newMin <= 0) return;
-    const updated = { ...$todayLog, duration_min: newMin };
-    await saveWorkout($currentDate, updated);
-    if ($ntFederationEnabled && $caloriesBurnedEnabled) {
-      _pushWorkoutToNutriTrace({ finalDuration: newMin }).catch(() => {});
-    }
-  }
-
-  async function _pushWorkoutToNutriTrace({ finalDuration }) {
+  async function _pushWorkoutToNutriTrace() {
     const dob = $currentUser?.birthday || null;
     const sex = $currentUser?.gender || null;
     const age = ageFromDob(dob);
     const kcal = estimateWorkoutCalories(
-      { ...($todayLog || {}), exercises, duration_min: finalDuration },
+      { ...($todayLog || {}), exercises },
       { weight_kg: $currentWeightKg, height_cm: $heightCm, age, sex },
     );
     if (!Number.isFinite(kcal) || kcal <= 0) return;
@@ -1480,7 +1256,7 @@
         body: JSON.stringify({
           date: $currentDate,
           name: workoutName,
-          duration_min: finalDuration,
+          duration_min: $todayLog?.duration_min || null,
           calories_burned: kcal,
           external_id: `lt:workout:${$currentDate}`,
         }),
@@ -1543,7 +1319,7 @@
 
   // ── Draggable + FAB ───────────────────────────────────────────────────────
   // Users can drag it anywhere on screen so it doesn't collide with other
-  // floating elements (Trace FAB, rest timer, workout-mode pill, etc.).
+  // floating elements (Trace's button, for one).
   // Position persists to localStorage, re-clamped to viewport on resize.
   let addFabPos = (() => {
     try {
@@ -1923,10 +1699,6 @@
     if (!typed) { notes = $todayLog?.notes || ''; return; }
     await saveWorkout($currentDate, { ...($todayLog || {}), notes });
   }
-
-  async function updateDuration(mins) {
-    await saveWorkout($currentDate, { ...($todayLog || {}), duration_min: mins });
-  }
 </script>
 
 <div class="page">
@@ -2015,7 +1787,7 @@
   <!-- Diary body — wraps every in-flow content block (excluding the
        sticky top-bar, FAB, and modal sheets). At >=1280px on non-forced-
        mobile viewports this becomes a three-column grid: left column
-       hoists the .summary-bar and .now-strip (session HUD), center is
+       hoists the .summary-bar (session HUD), center is
        the exercise list + banners + notes + cardio, right column is a
        widget rail (This Week, Recent, the tools).
        On mobile the wrapper is a plain block — DOM order stays intact,
@@ -2025,7 +1797,7 @@
   <div class="diary-body" class:edge-tab-room={$wideContent && !_railPinnedShown} class:rail-hidden={_railMode === 'hidden'} class:rail-room={_railRoom} class:center-room={_centerRoom} bind:this={_diaryBodyEl}>
 
   <!-- Left column wrapper (desktop only via grid; mobile just stacks).
-       Groups the session HUD (summary-bar + now-strip) into one grid
+       Groups the session HUD into one grid
        cell so column heights are independent — otherwise grid shares
        row heights across all columns and the tall stacked summary-bar
        inflates row 1 in the center column, leaving a big gap between
@@ -2042,11 +1814,10 @@
          (desktop left column). Sets / exercises / volume / timer /
          wake-lock. -->
     {#if exercises.length > 0}
-      <div class="summary-bar" class:done={stats.total > 0 && stats.completed === stats.total}>
-        <div class="sb-fill" style:width={`${stats.total > 0 ? Math.round(stats.completed / stats.total * 100) : 0}%`}></div>
+      <div class="summary-bar" class:done={!unsaved}>
         <div class="stat">
-          <span class="material-symbols-rounded stat-icon">check_circle</span>
-          <span class="stat-val">{stats.completed}/{stats.total}</span>
+          <span class="material-symbols-rounded stat-icon">format_list_numbered</span>
+          <span class="stat-val">{stats.total}</span>
           <span class="stat-label">{$_('diary_extra.sets')}</span>
         </div>
         <div class="stat">
@@ -2061,30 +1832,7 @@
             <span class="stat-label">{$weightUnit}</span>
           </div>
         {/if}
-        {#if !$todayLog?.completed}
-          <WorkoutTimer bind:minutes={durationMin} on:update={e => updateDuration(e.detail)} />
-        {/if}
-        <button class="wake-toggle tap" class:active={$screenOn} on:click={toggleWakeLock} title={$screenOn ? 'Screen lock on' : 'Screen lock off'}>
-          <span class="material-symbols-rounded">
-            {$screenOn ? 'stay_current_portrait' : 'screen_lock_portrait'}
-          </span>
-        </button>
       </div>
-    {/if}
-    <!-- "Now doing" pill — moved up from between workout-title-row and
-         exercise-list so it stays adjacent to summary-bar in the left
-         HUD column at wide widths (and appears right below session
-         progress on mobile too, which reads at least as well). -->
-    {#if currentStatus}
-      <button class="now-strip" on:click={scrollToCurrent} title="Jump to this exercise">
-        <span class="material-symbols-rounded now-icon">play_arrow</span>
-        <div class="now-info">
-          <span class="now-label">Now</span>
-          <span class="now-exercise">{currentStatus.label}</span>
-        </div>
-        <span class="now-set">{currentStatus.setInfo}</span>
-        <span class="material-symbols-rounded now-chev">chevron_right</span>
-      </button>
     {/if}
     <!-- Desktop-only empty-state card. Renders when there's no
          active session so the left column reads intentional instead
@@ -2100,25 +1848,14 @@
         </button>
       </div>
     {/if}
-    <!-- Desktop-only Finish button. Duplicate of the .finish-btn
-         that lives at the end of .exercise-list on mobile — sticky
-         at the top of the HUD column so you don't have to scroll
-         to the bottom of an 8-exercise session to end it. Uses the
-         same finishWorkout({auto:false}) handler. Original hidden
-         on desktop via CSS. Guard mirrors the original. -->
-    {#if stats.completed > 0 && !isFuture}
-      <button class="hud-finish-btn"
-              class:reopen={$todayLog?.completed}
-              on:click={() => finishWorkout({ auto: false })}>
-        <span class="material-symbols-rounded">
-          {$todayLog?.completed ? 'task_alt' : 'flag'}
-        </span>
-        <span class="hud-finish-text">
-          {$todayLog?.completed ? 'View summary' : 'Finish workout'}
-        </span>
-        {#if !$todayLog?.completed}
-          <span class="hud-finish-sub">{stats.completed}/{stats.total} sets</span>
-        {/if}
+    <!-- Desktop-only Save button. Duplicate of the .finish-btn that
+         lives at the end of .exercise-list on mobile, at the top of the
+         HUD column so you don't have to scroll past an 8-exercise
+         session to reach it. Original hidden on desktop via CSS. -->
+    {#if canSave}
+      <button class="hud-finish-btn" class:reopen={!unsaved} on:click={saveSession}>
+        <span class="material-symbols-rounded">{unsaved ? 'save' : 'task_alt'}</span>
+        <span class="hud-finish-text">{unsaved ? $_('diary_extra.save_workout') : $_('diary_extra.view_summary')}</span>
       </button>
     {/if}
     <!-- Desktop-only session notes card. Duplicate of the
@@ -2193,6 +1930,14 @@
     </div>
   {/if}
 
+  <!-- Loaded or planned, and not saved yet: none of it counts so far. -->
+  {#if planned && !isFuture}
+    <div class="planning-badge">
+      <span class="material-symbols-rounded">event_note</span>
+      {$_('diary_extra.planned_hint')}
+    </div>
+  {/if}
+
   <!-- An excused day (issue #121): the reason, the note, and Edit / Remove.
        Trained anyway, it says the day counts as trained. -->
   {#if excusedHere}
@@ -2245,10 +1990,6 @@
        duplicate the fill + sets count, doubling visual weight at the top
        of the diary on every page load.) -->
 
-  <!-- (now-strip lives in .diary-hud-col above — moved so it sits
-       next to summary-bar in the desktop left column, and appears
-       right below session progress on mobile.) -->
-
   <!-- Exercise list -->
   <div class="exercise-list">
     {#if loading}
@@ -2261,8 +2002,8 @@
           <p>{$_('excused.empty_desc')}</p>
         {:else}
           <span class="material-symbols-rounded empty-icon">{isFuture ? 'event_note' : 'fitness_center'}</span>
-          <h3>{isFuture ? 'Plan ahead' : 'Ready to train?'}</h3>
-          <p>{isFuture ? 'Schedule a workout for this day or add exercises manually.' : 'Pick a quick start, or build from scratch.'}</p>
+          <h3>{isFuture ? 'Plan ahead' : $_('diary_extra.empty_title')}</h3>
+          <p>{isFuture ? 'Schedule a workout for this day or add exercises manually.' : $_('diary_extra.empty_desc')}</p>
         {/if}
 
         <!-- Quick-start card: the last workout. Replaces the
@@ -2377,21 +2118,6 @@
         </button>
       {/if}
 
-      <!-- Finish workout — explicit end-of-session. Visible once at least one
-           set is logged; re-opens the summary if already completed. -->
-      {#if stats.completed > 0 && !isFuture}
-        <button class="finish-btn" class:reopen={$todayLog?.completed} on:click={() => finishWorkout({ auto: false })}>
-          <span class="material-symbols-rounded">
-            {$todayLog?.completed ? 'task_alt' : 'flag'}
-          </span>
-          <span class="finish-text">
-            {$todayLog?.completed ? 'View workout summary' : 'Finish workout'}
-          </span>
-          {#if !$todayLog?.completed}
-            <span class="finish-sub">{stats.completed}/{stats.total} sets · {formatTimerMs($timerMs, { centi: false })}</span>
-          {/if}
-        </button>
-      {/if}
     {/if}
   </div>
 
@@ -2408,6 +2134,15 @@
            for the next visit to the Diary. -->
       <CardioCard on:change={loadWorkoutDates} />
     </div>
+  {/if}
+
+  <!-- Save workout: everything filled in counts from then on. Saved
+       with nothing new, it opens the summary again. -->
+  {#if exercises.length && canSave}
+    <div class="cardio-slot"><button class="finish-btn" class:reopen={!unsaved} on:click={saveSession}>
+      <span class="material-symbols-rounded">{unsaved ? 'save' : 'task_alt'}</span>
+      <span class="finish-text">{unsaved ? $_('diary_extra.save_workout') : $_('diary_extra.view_summary')}</span>
+    </button></div>
   {/if}
 
   </div><!-- /.diary-main-col -->
@@ -2662,10 +2397,6 @@
        Add Exercise (today's existing single action) or Add Workout
        (opens Load Workout, surfacing "start a new session" somewhere
        more discoverable than only the ⋮ overflow menu). -->
-  <!-- Hold timer for timed sets (issue #89). Lives here rather than in
-       App.svelte because its result is applied by this page's exercise
-       cards; the store keeps it running if you navigate away. -->
-  <HoldTimer on:goToDate={(e) => goToDiaryDate(e.detail)} />
 
 <SetVideoSheet
   bind:open={videoSheetOpen}
@@ -2821,7 +2552,7 @@
 <BodyStats bind:open={showBodyStats} />
 <GymTools bind:open={showGymTools} />
 
-<WorkoutSummary bind:open={showSummary} workout={$todayLog} prCount={prCountToday} streak={streakCount} onDurationChange={handleSummaryDurationChange} />
+<WorkoutSummary bind:open={showSummary} workout={$todayLog} prCount={prCountToday} streak={streakCount} />
 <ExerciseInfoSheet bind:open={infoSheetOpen} exerciseId={infoSheetExerciseId} exerciseName={infoSheetExerciseName} on:replace={handleInfoReplace} />
 
 <style>
@@ -3065,89 +2796,16 @@
   }
   /* Accent-colored horizontal fill behind the stats that grows with set
      completion — turns the stat row into a subtle "progress bar". */
-  .sb-fill {
-    position: absolute; top: 0; left: 0; bottom: 0;
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--accent) 14%, transparent),
-      color-mix(in srgb, var(--accent) 22%, transparent)
-    );
-    border-right: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-    transition: width 0.3s ease;
-    pointer-events: none;
-    z-index: 0;
-  }
-  .summary-bar.done .sb-fill {
-    background: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--success, #2FD66F) 16%, transparent),
-      color-mix(in srgb, var(--success, #2FD66F) 24%, transparent)
-    );
-    border-right-color: color-mix(in srgb, var(--success, #2FD66F) 50%, transparent);
-  }
   .summary-bar > .stat,
-  .summary-bar > :not(.sb-fill) { position: relative; z-index: 1; }
+  .summary-bar > * { position: relative; z-index: 1; }
   .stat { display: flex; align-items: center; gap: 6px; }
 
   /* "Now doing" pill */
-  .now-strip {
-    display: flex; align-items: center; gap: 10px;
-    width: calc(100% - var(--page-px) * 2);
-    margin: 10px var(--page-px) 0;
-    padding: 10px 14px;
-    background: color-mix(in srgb, var(--accent) 14%, var(--surface-1));
-    border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
-    border-radius: var(--radius-md);
-    color: var(--text-1);
-    font-family: inherit; text-align: left;
-    cursor: pointer;
-    transition: transform var(--dur-fast), background var(--dur-fast);
-  }
-  .now-strip:hover  { background: color-mix(in srgb, var(--accent) 20%, var(--surface-1)); }
-  .now-strip:active { transform: scale(0.99); }
-  .now-icon {
-    font-size: 22px; color: var(--accent); flex-shrink: 0;
-    background: var(--surface-1); border-radius: 50%;
-    padding: 2px;
-  }
-  .now-info { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-  .now-label {
-    font-size: 9px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase;
-    color: var(--accent);
-  }
-  .now-exercise {
-    font-size: 14px; font-weight: 700; color: var(--text-1);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .now-set {
-    font-size: 12px; font-weight: 700; color: var(--accent);
-    padding: 3px 10px; border-radius: var(--radius-full);
-    background: color-mix(in srgb, var(--accent) 18%, transparent);
-    flex-shrink: 0;
-    font-variant-numeric: tabular-nums;
-  }
-  .now-chev { color: var(--accent); opacity: 0.6; flex-shrink: 0; }
   .stat-icon { font-size: 18px; color: var(--accent); }
   .stat-val  { font-size: 15px; font-weight: 700; color: var(--text-1); }
   .stat-label { font-size: 12px; color: var(--text-3); }
 
   /* Wake lock toggle */
-  .wake-toggle {
-    width: 36px; height: 36px;
-    border-radius: var(--radius-md);
-    background: var(--surface-2); border: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: center;
-    cursor: pointer; color: var(--text-3);
-    transition: all var(--dur-fast);
-    flex-shrink: 0;
-  }
-  .wake-toggle .material-symbols-rounded { font-size: 20px; }
-  .wake-toggle.active {
-    background: var(--accent-dim);
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-  .wake-toggle:active { transform: scale(0.92); }
 
   .exercise-list { padding: 12px var(--page-px); display: flex; flex-direction: column; gap: 12px; }
 
@@ -3176,32 +2834,8 @@
     letter-spacing: -0.01em;
   }
 
-  /* Session progress strip — sits under the rest timer, above exercises */
-  .progress-strip {
-    margin: 6px var(--page-px) 0;
-    padding: 10px 14px;
-    background: var(--surface-1);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    display: flex; flex-direction: column; gap: 10px;
-  }
-  .progress-strip.done { border-color: var(--success); background: linear-gradient(135deg, color-mix(in srgb, var(--success) 10%, transparent), var(--surface-1)); }
-  .ps-bar { height: 4px; background: var(--surface-2); border-radius: var(--radius-full); overflow: hidden; }
-  .ps-fill {
-    height: 100%;
-    background: linear-gradient(90deg, var(--accent), var(--accent-2));
-    border-radius: var(--radius-full);
-    transition: width var(--dur-base) var(--ease-out);
-    box-shadow: 0 0 10px var(--accent-dim);
-  }
-  .progress-strip.done .ps-fill { background: var(--success); box-shadow: 0 0 10px color-mix(in srgb, var(--success) 40%, transparent); }
-  .ps-stats { display: flex; align-items: center; gap: 10px; }
-  .ps-stat { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
-  .ps-val { font-size: 15px; font-weight: 700; color: var(--text-1); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .ps-label { font-size: 10px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.06em; }
-  .ps-sep { width: 1px; height: 24px; background: var(--border); flex-shrink: 0; }
 
-  /* Finish workout button — prominent end-of-list CTA */
+  /* Save workout button — prominent end-of-list CTA */
   .finish-btn {
     display: flex; align-items: center; justify-content: center; gap: 8px;
     width: 100%; padding: 16px;
@@ -3223,7 +2857,6 @@
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--success) 18%, transparent);
   }
   .finish-text { flex: 1; text-align: left; }
-  .finish-sub { font-size: 11px; font-weight: 500; opacity: 0.8; white-space: nowrap; }
 
   /* Drag-to-reorder wrapper (desktop — mobile uses the up/down arrows) */
   .drag-group { transition: opacity var(--dur-fast), transform var(--dur-fast); }
@@ -3515,13 +3148,13 @@
      Diary large-screen layout (>=1280px, non-forced-mobile).
 
      Phase 1 shell: three-column grid — session HUD (left, summary +
-     now-strip), main content (center, exercise list + banners +
+     notes), main content (center, exercise list + banners +
      notes + cardio), widgets (right, This Week, Recent,
      Load Workout and the tools).
 
      Mobile default: .diary-body is a plain block; the right rail is
      display:none; DOM order is unchanged so summary-bar /
-     workout-title / now-strip / exercise-list stack exactly
+     workout-title / exercise-list stack exactly
      as before.
 
      The whole desktop grid is opt-out via the existing
@@ -3732,8 +3365,7 @@
       top: calc(var(--page-top, var(--safe-top)) + 130px + var(--hamburger-row, 0px));
       align-self: start;
     }
-    :global(html.wide-content) .diary-body > .diary-hud-col > .summary-bar,
-    :global(html.wide-content) .diary-body > .diary-hud-col > .now-strip {
+    :global(html.wide-content) .diary-body > .diary-hud-col > .summary-bar {
       margin: 0;
       width: 100%;
     }
@@ -3768,11 +3400,6 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
     }
-    :global(html.wide-content) .diary-body > .diary-hud-col > .summary-bar > .sb-fill {
-      /* Hide the horizontal fill sliver in the vertical HUD layout —
-         the sets stat below already communicates progress. */
-      display: none;
-    }
     :global(html.wide-content) .diary-body > .diary-hud-col > .summary-bar > .stat {
       display: flex;
       flex-direction: column;
@@ -3797,15 +3424,6 @@
       display: inline;
     }
     /* Timer + wake-lock as a footer row spanning both columns. */
-    :global(html.wide-content) .diary-body > .diary-hud-col > .summary-bar > :global(.workout-timer) {
-      grid-column: 1 / -1;
-      justify-self: start;
-    }
-    :global(html.wide-content) .diary-body > .diary-hud-col > .summary-bar > .wake-toggle {
-      grid-column: 1 / -1;
-      justify-self: end;
-      margin-top: -32px;
-    }
     /* Center column — the actual training content. Plain flex stack. */
     :global(html.wide-content) .diary-body > .diary-main-col {
       grid-column: 2;
@@ -3859,7 +3477,6 @@
         - 10px
         - var(--hamburger-row, 0px)
         - var(--nav-h, 0px)
-        - var(--bottom-overlays, 0px)
         - var(--safe-bottom, 0px));
       overflow-y: auto;
       scrollbar-width: thin;
@@ -3885,8 +3502,7 @@
     :global(html.wide-content) .diary-right-rail-overlay {
       top: calc(var(--page-top, var(--safe-top)) + 60px + var(--hamburger-row, 0px));
       right: 12px;
-      /* As tall as its cards, and never into the bottom nav or the rest
-         and hold timers (the pinned rail's max-height leaves the same room). */
+      /* As tall as its cards, and never into the bottom nav (the pinned rail's max-height leaves the same room). */
       bottom: auto;
       left: auto;
       width: 380px;
@@ -3899,7 +3515,7 @@
       padding: 12px;
       overflow-y: auto;
       max-height: calc(100dvh - var(--page-top, var(--safe-top)) - 60px - var(--hamburger-row, 0px)
-        - 12px - var(--nav-bar-h, 0px) - var(--safe-bottom, 0px) - var(--bottom-overlays, 0px));
+        - 12px - var(--nav-bar-h, 0px) - var(--safe-bottom, 0px));
       align-self: auto;
       animation: rail-slide-in 200ms ease-out;
     }
@@ -4038,7 +3654,7 @@
        scrolling past the last exercise. */
     :global(html.wide-content) .diary-body .exercise-list :global(.notes-card),
     :global(html.wide-content) .diary-body .exercise-list :global(.notes-trigger),
-    :global(html.wide-content) .diary-body .exercise-list :global(.finish-btn) {
+    :global(html.wide-content) .diary-body .finish-btn {
       display: none;
     }
     /* HUD finish button — accent-tinted CTA that mirrors the mobile
@@ -4072,14 +3688,6 @@
     }
     :global(html.wide-content) .diary-body > .diary-hud-col > .hud-finish-btn .material-symbols-rounded {
       font-size: 20px;
-    }
-    :global(html.wide-content) .diary-body > .diary-hud-col > .hud-finish-btn > .hud-finish-sub {
-      flex-basis: 100%;
-      text-align: center;
-      font-size: 11px;
-      font-weight: 500;
-      opacity: 0.85;
-      margin-top: -2px;
     }
 
     /* Hide the bottom-right FAB stack on wide viewports — the Add

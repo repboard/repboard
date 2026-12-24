@@ -34,7 +34,6 @@ export const LtApi = {
   updateExercise: (id, data) => fetch(`/api/exercises/${id}`, { ...jsonOpts, method: 'PUT', body: JSON.stringify(data) }).then(_json),
   deleteExercise: (id) => fetch(`/api/exercises/${id}`, { ...opts, method: 'DELETE' }).then(_json),
   deleteAllCustomExercises: () => fetch('/api/exercises/custom/all', { ...opts, method: 'DELETE' }).then(_json),
-  syncWger: () => fetch('/api/exercises/sync-wger', { ...opts, method: 'POST' }).then(_json),
   listExerciseMediaUrls: () => fetch('/api/exercises/media-urls', opts).then(_json),
   uploadExerciseMedia: (file) => {
     const fd = new FormData();
@@ -42,8 +41,8 @@ export const LtApi = {
     return fetch('/api/upload/exercise-media', { ...opts, method: 'POST', body: fd }).then(_json);
   },
   listExerciseSources:   ()         => fetch('/api/exercises/sources/list', opts).then(_json),
-  importExerciseSource:  (source, apiKey) =>
-    fetch('/api/exercises/sources/import', { ...jsonOpts, method: 'POST', body: JSON.stringify({ source, apiKey }) }).then(_json),
+  importExerciseSource:  (source) =>
+    fetch('/api/exercises/sources/import', { ...jsonOpts, method: 'POST', body: JSON.stringify({ source }) }).then(_json),
   clearExerciseSource:   (source)   =>
     fetch('/api/exercises/sources/clear',  { ...jsonOpts, method: 'POST', body: JSON.stringify({ source }) }).then(_json),
 
@@ -161,6 +160,4 @@ export const LtApi = {
     return fetch('/api/upload', { ...opts, method: 'POST', body: fd }).then(_json);
   },
 
-  // ── CORS proxy ─────────────────────────────────────────────────────────
-  proxy: (url) => fetch(`/api/proxy?url=${encodeURIComponent(url)}`, opts).then(_json),
 };

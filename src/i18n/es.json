@@ -167,7 +167,6 @@
     },
     "toast": {
       "workout_cleared": "Entrenamiento vaciado",
-      "timer_reset": "Temporizador reiniciado",
       "copied_yesterday": "Entrenamiento de ayer copiado",
       "superset_created": "Superserie creada",
       "superset_removed": "Superserie eliminada",
@@ -530,7 +529,6 @@
     "disclaimer_heading": "Descargo de responsabilidad.",
     "feature_privacy": "Sin rastreo, sin anuncios, sin analíticas de terceros",
     "feature_pwa": "PWA: instalable en cualquier dispositivo",
-    "disclaimer_ai": "Las respuestas de Trace AI pueden ser incorrectas o incompletas; trátalas como un punto de partida, no como sustituto del juicio humano o del consejo profesional. Los datos de la biblioteca de ejercicios proceden de bases de datos públicas (wger, Free Exercise DB y, opcionalmente, ExerciseDB vía RapidAPI) y pueden contener imprecisiones. Úsala bajo tu propia responsabilidad.",
     "description": "Registra cada repetición: tu registro personal de entrenamiento con pesas. RepBoard es una aplicación de registro de entrenamientos autoalojada y pensada para la privacidad. Tus datos viven en tu servidor, no en la nube. Incluye diario de entrenamiento, entrenamientos de referencia, biblioteca de ejercicios multifuente, coaching con IA, estadísticas y más.",
     "feature_self_hosted": "Autoalojado: tus datos, tu servidor"
   },
@@ -591,7 +589,6 @@
   "workout_summary": {
     "sets": "Series",
     "exercises": "Ejercicios",
-    "duration": "Duración",
     "custom": "Personalizado",
     "done": "Hecho"
   },
@@ -663,7 +660,6 @@
   },
   "settings_catalog": {
     "deleted": "Eliminado",
-    "rapidapi_key_ph": "Clave de RapidAPI",
     "offline_library": "Biblioteca de ejercicios sin conexión",
     "my_exercises": "Mis ejercicios",
     "custom_catalog": "Catálogo personalizado",
@@ -866,7 +862,6 @@
     "avg_rpe_legend": "RPE medio (5–10)",
     "n_sets": "{n} series",
     "recent_prs": "PR recientes",
-    "est_1rm": " · 1RM est. {v}",
     "total": "Total",
     "muscle_balance_desc": "Sombreado según las series efectivas, en relación con el músculo más trabajado de este rango.",
     "effective_sets_one": "{n} serie efectiva en {m} músculo.",
@@ -1240,15 +1235,12 @@
     "sections": {
       "goals": "Objetivos y progreso",
       "logging": "Comportamiento del registro",
-      "rest_timer": "Temporizador de descanso",
       "body_measurements": "Medidas corporales"
     },
     "goals": {
       "weekly": "Objetivo semanal",
       "weekly_desc": "Número de días de entrenamiento que quieres a la semana",
       "weekly_option": "{n} entrenamientos/semana",
-      "keep_awake": "Mantener la pantalla encendida",
-      "keep_awake_desc": "Deja la pantalla encendida durante los entrenamientos",
       "calorie_est": "Mostrar la estimación de calorías",
       "calorie_est_desc": "kcal aproximadas por entrenamiento (TMB de Mifflin-St Jeor + MET). Necesita que tengas puestos la altura, el peso, la fecha de nacimiento y el sexo en el perfil. Las estimaciones de entrenamiento de fuerza tienen un margen amplio, de ±25%, y se muestran como una etiqueta \"~est\" en la interfaz, no como un número exacto.",
       "track_cardio_desc": "Registra sesiones de cardio (bici, carrera, remo, etc.) desde el Diario y ve los minutos semanales en Estadísticas. Desactivado por defecto para no estorbar a quien solo levanta. Entrada manual únicamente; la sincronización con dispositivos se queda en NutriTrace.",
@@ -1258,9 +1250,6 @@
       "autofill": "Rellenar con los últimos pesos",
       "autofill_desc": "Rellena de antemano el peso y las reps de tu última sesión",
       "summary": "Resumen al terminar",
-      "summary_desc": "Muestra un repaso de las cifras cuando terminas todas las series",
-      "auto_collapse": "Plegar los ejercicios completados",
-      "auto_collapse_desc": "Pliega la tarjeta en cuanto marcas todas las series; toca para desplegarla otra vez",
       "auto_name": "Poner nombre a los entrenamientos",
       "auto_name_desc": "Nombra los entrenamientos vacíos a partir de las categorías de ejercicio (Día de empuje, Día de tirón, etc.)",
       "reorder": "Método para reordenar",
@@ -1277,36 +1266,6 @@
       "weight_step": "Paso de peso",
       "weight_step_desc": "El cambio más pequeño del peso total que puedes cargar; los pesos sugeridos se redondean a ese paso.",
       "weight_step_default": "Predeterminado ({step} {unit})"
-    },
-    "rest": {
-      "enabled": "Temporizador de descanso",
-      "enabled_desc": "Cuenta atrás entre series",
-      "duration": "Duración del descanso",
-      "duration_desc": "Valor por defecto; se recuerda por ejercicio después del primer uso",
-      "duration_seconds": "{s}s",
-      "auto_start": "Iniciar al marcar una serie",
-      "auto_start_desc": "Arranca el temporizador de descanso cuando marcas una serie",
-      "alert": "Avisar al terminar",
-      "alert_desc": "Recibe un aviso cuando el temporizador llega al final",
-      "vibrate": "Vibrar",
-      "vibrate_desc": "Patrón de vibración corto al terminar",
-      "tone": "Reproducir un tono",
-      "tone_desc": "Un pitido breve cuando el temporizador llega a cero",
-      "tone_style": "Tipo de tono",
-      "tone_style_desc": "Toca una fila para elegirla; toca ▶ para escuchar una muestra",
-      "preview": "Escuchar",
-      "tones": {
-        "beeper": "Bíper",
-        "classic_desc": "Pitidos de 880 Hz, con un trino más agudo al llegar a 0",
-        "minimal": "Mínimo",
-        "beeper_desc": "Pitidos cortos y secos de onda cuadrada",
-        "bells": "Campanas",
-        "classic": "Clásico",
-        "bells_desc": "Campanilla musical suave, con final en tercera mayor",
-        "minimal_desc": "Un solo clic suave únicamente al llegar a 0",
-        "gym": "Gimnasio",
-        "gym_desc": "Cuenta atrás de golpes graves, con bocina ascendente al llegar a 0"
-      }
     },
     "body_stats": {
       "toggle_desc": "Elige qué medidas aparecen en la hoja de medidas corporales del diario",
@@ -1376,10 +1335,7 @@
       "alert_time": "Hora del aviso"
     },
     "alerts": {
-      "complete": "Entrenamiento completado",
-      "complete_desc": "Celebra cuando terminas todas las series",
-      "prs": "Récords personales",
-      "prs_desc": "Celebra cuando marcas un PR nuevo"
+      "complete": "Entrenamiento completado"
     },
     "summaries": {
       "weekly": "Resumen semanal",

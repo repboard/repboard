@@ -52,9 +52,8 @@ test('one condition says whether the pinned rail is on screen, from the room the
   assert.match(src, /\{#if _railOverlay && \$wideContent && !_railPinnedShown\}\s*<aside use:portal class="diary-right-rail diary-right-rail-overlay"/);
   assert.match(src, /function railToggleOverlay\(\) \{\s*if \(_railPinnedShown\) return;/);
   assert.match(src, /\$: if \(\(_railPinnedShown \|\| !\$wideContent\) && _railOverlay\) _railOverlay = false;/);
-  // It is as tall as its cards and ends above the bottom nav and the rest
-  // and hold timers.
-  assert.match(src, /bottom: auto;[\s\S]{0,400}max-height: calc\(100dvh - var\(--page-top, var\(--safe-top\)\) - 60px - var\(--hamburger-row, 0px\)\s*- 12px - var\(--nav-bar-h, 0px\) - var\(--safe-bottom, 0px\) - var\(--bottom-overlays, 0px\)\);/);
+  // It is as tall as its cards and ends above the bottom nav.
+  assert.match(src, /bottom: auto;[\s\S]{0,400}max-height: calc\(100dvh - var\(--page-top, var\(--safe-top\)\) - 60px - var\(--hamburger-row, 0px\)\s*- 12px - var\(--nav-bar-h, 0px\) - var\(--safe-bottom, 0px\)\);/);
   assert.match(src, /<div class="rail-title-actions">\s*\{#if _railPinnedShown\}/);
   assert.match(src, /\{#if _railRoom\}\s*<button[^>]*on:click=\{railPin\}/);
 });

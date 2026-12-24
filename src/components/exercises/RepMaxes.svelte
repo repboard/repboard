@@ -3,6 +3,8 @@
   import { REP_MAXES } from '../../lib/rep-max.js';
 
   export let repMax = {};
+  /** The 1RM tile (oneRmOf): a real single, else an estimate marked as one. */
+  export let one = null;
   export let unit = '';
 </script>
 
@@ -10,13 +12,13 @@
   <h3 class="rep-max-title">{$_('exercise_detail.rep_maxes')}</h3>
   <div class="rep-max-row">
     {#each REP_MAXES as n}
-      {@const entry = repMax?.[n]}
+      {@const entry = n === 1 ? one : repMax?.[n]}
       <div class="rep-max-tile">
         <span class="rep-max-label">{n}RM</span>
         {#if entry}
           <span class="rep-max-weight">{unit ? `${entry.weight} ${unit}` : entry.weight}</span>
           <span class="rep-max-date">{entry.date}</span>
-          {#if entry.reps > n}<span class="rep-max-date">× {entry.reps}</span>{/if}
+          {#if entry.estimated}<span class="rep-max-date">{$_('statistics.estimate')}</span>{:else if entry.reps > n}<span class="rep-max-date">× {entry.reps}</span>{/if}
         {:else}
           <span class="rep-max-weight">–</span>
           <span class="rep-max-date"></span>

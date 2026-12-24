@@ -17,7 +17,7 @@
   import ExerciseInfo from '../components/exercises/ExerciseInfo.svelte';
   import { readSharedExerciseFile, fetchSharedExerciseUrl, importSharedExercise } from '../lib/exerciseShare.js';
   import { portal } from '../lib/portal.js';
-  import { foldText } from '../lib/search-text.js';
+  import { nameMatches } from '../lib/exercise-aliases.js';
 
 
   let showEditor = false;
@@ -286,7 +286,7 @@
   $: categoryCounts = (() => {
     const counts = {};
     for (const ex of exercises) {
-      if (search && !foldText(ex.name).includes(foldText(search))) continue;
+      if (search && !nameMatches(ex.name, search)) continue;
       if (!_eqMatch(ex, selectedEquipment)) continue;
       const cat = ex.category || 'other';
       counts[cat] = (counts[cat] || 0) + 1;
@@ -306,7 +306,7 @@
   $: isFav = (id) => ($favoriteExercises || []).includes(id);
 
   $: filtered = exercises.filter(ex => {
-    const matchSearch = !search || foldText(ex.name).includes(foldText(search));
+    const matchSearch = !search || nameMatches(ex.name, search);
     const matchCat = !selectedCategory || ex.category === selectedCategory;
     return matchSearch && matchCat && _eqMatch(ex, selectedEquipment);
   });
@@ -321,7 +321,7 @@
   // up alongside the built-in buckets when at least one exercise uses it.
   $: availableEquipment = (() => {
     const catFiltered = exercises.filter(ex => {
-      const matchSearch = !search || foldText(ex.name).includes(foldText(search));
+      const matchSearch = !search || nameMatches(ex.name, search);
       const matchCat = !selectedCategory || ex.category === selectedCategory;
       return matchSearch && matchCat;
     });
@@ -386,15 +386,6 @@
     return g;
   })();
 
-  async function syncWger() {
-    loading = true;
-    try {
-      const result = await LtApi.syncWger();
-      showSuccess(`Synced ${result.count} exercises from wger`);
-      exercises = await LtApi.getExercises();
-    } catch(e) { showError(e.message); }
-    loading = false;
-  }
 </script>
 
 <div class="page">
@@ -1021,7 +1012,6 @@
         - 20px
         - var(--hamburger-row, 0px)
         - var(--nav-h, 0px)
-        - var(--bottom-overlays, 0px)
         - var(--safe-bottom, 0px));
       overflow-y: auto;
     }

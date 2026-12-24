@@ -10,6 +10,7 @@
   import ExerciseInfoSheet from './ExerciseInfoSheet.svelte';
   import ExerciseInfo from './ExerciseInfo.svelte';
   import ExerciseEditor from './ExerciseEditor.svelte';
+  import { nameMatches } from '../../lib/exercise-aliases.js';
   import { foldText } from '../../lib/search-text.js';
 
 
@@ -131,7 +132,7 @@
   // makes 300 rows one plausible screen of scrolling.
   $: _rowLimit = _wideMode ? 300 : 100;
   $: filtered = exercises.filter(ex => {
-    const matchSearch = !search || foldText(ex.name).includes(foldText(search));
+    const matchSearch = !search || nameMatches(ex.name, search);
     const matchCat = !selectedCategory || ex.category === selectedCategory;
     const matchEq = !selectedEquipment
       || (ex.equipment || []).some(e => normalizeEquipment(e) === selectedEquipment);
@@ -141,7 +142,7 @@
   // Equipment sub-filter options for the current category + search
   $: availableEquipment = (() => {
     const catFiltered = exercises.filter(ex => {
-      const matchSearch = !search || foldText(ex.name).includes(foldText(search));
+      const matchSearch = !search || nameMatches(ex.name, search);
       const matchCat = !selectedCategory || ex.category === selectedCategory;
       return matchSearch && matchCat;
     });
@@ -264,7 +265,7 @@
               <div class="ex-info">
                 <span class="ex-name">{ex.name}</span>
                 <span class="ex-meta">
-                  {ex.category || 'Uncategorized'}
+                  {CATEGORIES.find(c => c.id === ex.category)?.label || ex.category || 'Uncategorized'}
                   {#if ex.equipment?.length} · {ex.equipment.join(', ')}{/if}
                 </span>
               </div>

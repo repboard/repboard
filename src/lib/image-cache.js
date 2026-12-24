@@ -1,8 +1,8 @@
 /**
  * image-cache.js — Download exercise media for offline playback.
  *
- * Exercise GIFs / images live on external CDNs (wger, Free Exercise DB,
- * ExerciseDB) so the app needs network to render them. On native we mirror
+ * Exercise GIFs / images live on external CDNs (Free Exercise DB) so the
+ * app needs network to render them. On native we mirror
  * them to local storage and remember the mapping in sync_meta so
  * `resolveAssetUrl()` can swap in the local file:// URI synchronously.
  *

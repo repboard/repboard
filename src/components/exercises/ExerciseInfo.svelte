@@ -2,7 +2,7 @@
   import { resolveAssetUrl } from '../../lib/platform.js';
   import { failedMedia, mediaFailed } from '../../lib/media-fallback.js';
   import { _ } from 'svelte-i18n';
-  import { setKind, fmtSetLabel, distanceUnitOf } from '../../lib/workout.js';
+  import { setKind, fmtSetLabel, distanceUnitOf, CATEGORIES } from '../../lib/workout.js';
   import { weightUnit, exerciseDistanceUnits } from '../../stores/settings.js';
   /**
    * Shared exercise detail content — reused by the full ExerciseDetail
@@ -69,7 +69,7 @@
   <!-- Category & Equipment -->
   <div class="info-row">
     {#if exercise.category}
-      <span class="tag cat">{exercise.category}</span>
+      <span class="tag cat">{CATEGORIES.find(c => c.id === exercise.category)?.label || exercise.category}</span>
     {/if}
     {#each exercise.equipment || [] as eq}
       <span class="tag">{eq}</span>

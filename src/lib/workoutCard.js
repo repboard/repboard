@@ -27,13 +27,6 @@ function _fmtVolume(v) {
   return String(v);
 }
 
-function _fmtDuration(min) {
-  if (!min) return '—';
-  const h = Math.floor(min / 60);
-  const m = Math.round(min % 60);
-  return h > 0 ? `${h}h ${m}m` : `${m}m`;
-}
-
 function _fmtDate(dateStr) {
   if (!dateStr) return '';
   const d = new Date(dateStr + 'T12:00:00');
@@ -74,7 +67,7 @@ function _computeStats(workout) {
 }
 
 /**
- * @param {object} workout  { name, date, duration_min, exercises: [...] }
+ * @param {object} workout  { name, date, exercises: [...] }
  * @param {string} unit     weight unit label ('lbs' or 'kg')
  * @returns {Promise<Blob>} PNG blob
  */
@@ -128,18 +121,17 @@ export async function renderWorkoutCard(workout, unit = 'lbs') {
   ctx.fillStyle = text2;
   ctx.fillText(_fmtDate(workout.date), 64, 268);
 
-  // ── Stats grid (4 tiles) ────────────────────────────────────────────
+  // ── Stats grid (3 tiles) ────────────────────────────────────────────
   const stats = _computeStats(workout);
   const tiles = [
     { label: 'Volume (' + unit + ')', value: _fmtVolume(stats.volume) },
     { label: 'Sets',      value: String(stats.sets) },
     { label: 'Exercises', value: String(stats.exercises) },
-    { label: 'Duration',  value: _fmtDuration(workout.duration_min) },
   ];
   const tileY = 320;
   const tileH = 140;
   const tileGap = 16;
-  const tileW = (W - 64 * 2 - tileGap * 3) / 4;
+  const tileW = (W - 64 * 2 - tileGap * 2) / 3;
 
   tiles.forEach((t, i) => {
     const x = 64 + i * (tileW + tileGap);

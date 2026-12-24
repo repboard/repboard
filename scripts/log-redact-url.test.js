@@ -43,7 +43,7 @@ test('redactUrl never changes the address it is given', () => {
 
 // Every single-line logger call in these files, run with a secret-carrying
 // address for every value named like one (url, img_url, base, ...).
-const FILES = ['../server/routes/proxy.js', '../server/routes/cooktrace.js', '../server/lib/image-localizer.js', '../server/lib/off-local.js']
+const FILES = ['../server/routes/cooktrace.js', '../server/lib/image-localizer.js', '../server/lib/off-local.js']
   .filter(f => existsSync(new URL(f, import.meta.url)));
 
 function loggedText(args) {
@@ -76,12 +76,6 @@ test('no log line in the proxies prints a secret from an address', () => {
     }
   }
   assert.ok(lines > 0);
-});
-
-test('the proxy still requests the address as given, key and all', () => {
-  const src = read('../server/routes/proxy.js');
-  assert.match(src, /await fetchChecked\(url, \{/);
-  assert.match(src, /logger\.warn\(`\[proxy\] upstream \$\{response\.status\} for \$\{redactUrl\(url\)\}`\);/);
 });
 
 test('the forward proxy address in the startup log hides its password', () => {

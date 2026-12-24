@@ -106,6 +106,7 @@ test('the server search queries all go through fold()', () => {
   assert.match(read('../server/db.js'), /db\.function\('fold'/);
 });
 
+// nameMatches (exercise-aliases.js) folds both sides itself.
 test('no search box compares raw lowercase text any more', () => {
   const swept = [
     '../src/routes/Exercises.svelte',
@@ -118,6 +119,6 @@ test('no search box compares raw lowercase text any more', () => {
   for (const p of swept) {
     const src = read(p);
     assert.doesNotMatch(src, /\.toLowerCase\(\)\.includes\(/, `${p} still compares unfolded text`);
-    assert.match(src, /foldText\(/, `${p} should use the shared fold`);
+    assert.match(src, /foldText\(|nameMatches\(/, `${p} should use the shared fold`);
   }
 });

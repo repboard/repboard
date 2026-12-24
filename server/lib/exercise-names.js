@@ -28,8 +28,8 @@ export function visibleExercisesSql(userId) {
     const sourceIds = new Set(SOURCES.map(s => s.id));
     const disabledSources = disabledRows.map(r => {
       const name = r.key.replace('catalog_disabled_', '');
-      // Online sources use their id directly (wger, free-db, exercisedb,
-      // exercisedb-oss); anything else is a custom XLSX import using
+      // Online sources use their id directly (free-db); anything else is
+      // a custom XLSX import using
       // 'import:<name>' for the source column.
       return sourceIds.has(name) ? name : 'import:' + name;
     });

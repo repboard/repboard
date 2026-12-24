@@ -184,7 +184,7 @@ test('distance and calorie sets move their own records and never the rep ones', 
   assert.deepEqual([b.maxCalories, b.caloriesDate, b.maxWeight], [22, '2026-11-02', 0]);
 });
 
-test('PR badge and celebration: longest distance, most calories, heaviest load', () => {
+test('PR badge: longest distance, most calories, heaviest load', () => {
   const hist = [{ date: '2026-11-01', set_type: 'distance', sets: [{ completed: true, distance_m: 500, weight: 0 }] }];
   const today = (sets) => [{ exercise_id: 4, set_type: 'distance', sets }];
   const flags = prSets.prFlags({
@@ -192,16 +192,6 @@ test('PR badge and celebration: longest distance, most calories, heaviest load',
     history: { 4: hist }, date: '2026-11-05',
   });
   assert.deepEqual([...(flags[0] || [])], [1], 'the longer row is a PR, a repeat of it is not');
-  assert.equal(prSets.celebrationFor({
-    exercises: today([{ completed: true, distance_m: 600 }]), exIdx: 0, setIdx: 0, history: hist, date: '2026-11-05',
-  }), 'distance');
-  const bikeHist = [{ date: '2026-11-01', sets: [{ completed: true, calories: 20 }] }];
-  assert.equal(prSets.celebrationFor({
-    exercises: [{ exercise_id: 5, sets: [{ completed: true, calories: 25 }] }], exIdx: 0, setIdx: 0, history: bikeHist, date: '2026-11-05',
-  }), 'calories');
-  assert.equal(prSets.celebrationFor({
-    exercises: [{ exercise_id: 5, sets: [{ completed: true, calories: 25 }] }], exIdx: 0, setIdx: 0, history: [], date: '2026-11-05',
-  }), null, 'nothing to beat on a first session');
   // A row set never counts against a rep lift's bests, nor the other way.
   const b = prSets.newBests();
   prSets.absorbSet(b, { set_type: 'distance' }, { completed: true, distance_m: 500, weight: 50 });
@@ -471,7 +461,7 @@ test('a records row with no record in it is left out, and every kind keeps its d
   assert.equal(recordDate({ date: '2026-11-01', durationDate: '' }), '2026-11-01');
   const stats = read('../src/routes/Statistics.svelte');
   assert.match(stats, /records = \(r \|\| \[\]\)\.filter\(hasRecord\);/);
-  assert.match(stats, /\.map\(r => \(!r\.date && recordDate\(r\) \?/, 'recent PRs date every kind');
+  assert.match(stats, /const whenSet = \(r\) => \(isRep\(r\) \? oneRm\(r\)\?\.date : recordDate\(r\)\)/, 'recent PRs date every kind');
 });
 
 test('the Diary column header says Distance and the unit sits in the field, so it fits on a phone', () => {

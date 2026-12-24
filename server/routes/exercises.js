@@ -322,7 +322,7 @@ router.get('/sources/list', wrap(async (req, res) => {
 // POST /api/exercises/sources/toggle — enable/disable a source
 // Importing a source into the shared library, or clearing one out of it,
 // changes the catalog for every user at once, so it is the admin's to do.
-// Any signed-in member could, including wiping all of wger for everyone.
+// Any signed-in member could, including wiping the library for everyone.
 // With user management off there is one person, and they are the admin.
 // Turning a source on or off stays per user, below, and anyone may import
 // a catalog of their own through /exercise-import.
@@ -347,13 +347,13 @@ router.post('/sources/toggle', wrap((req, res) => {
 }));
 
 // POST /api/exercises/sources/import — import a single source
-// body: { source: 'wger' | 'free-db' | 'exercisedb', apiKey?: string }
+// body: { source: 'free-db' }
 router.post('/sources/import', requireLibraryAdmin, wrap(async (req, res) => {
   const { importSource } = await import('../exercise-sources/index.js');
-  const { source, apiKey } = req.body || {};
+  const { source } = req.body || {};
   if (!source) return res.status(400).json({ error: 'source required' });
   try {
-    const count = await importSource(source, { apiKey });
+    const count = await importSource(source);
     res.json({ ok: true, count });
   } catch(e) {
     res.status(400).json({ error: e.message });
@@ -361,7 +361,7 @@ router.post('/sources/import', requireLibraryAdmin, wrap(async (req, res) => {
 }));
 
 // POST /api/exercises/sources/clear — remove every globally-seeded row from a source
-// body: { source: 'wger' }
+// body: { source: 'free-db' }
 router.post('/sources/clear', requireLibraryAdmin, wrap(async (req, res) => {
   const { clearSource } = await import('../exercise-sources/index.js');
   const { source } = req.body || {};
@@ -370,11 +370,5 @@ router.post('/sources/clear', requireLibraryAdmin, wrap(async (req, res) => {
   res.json({ ok: true, removed });
 }));
 
-// Legacy endpoint kept for back-compat with the existing Settings sync button
-router.post('/sync-wger', requireLibraryAdmin, wrap(async (req, res) => {
-  const { importSource } = await import('../exercise-sources/index.js');
-  const count = await importSource('wger');
-  res.json({ ok: true, count });
-}));
 
 export default router;

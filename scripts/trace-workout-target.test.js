@@ -474,12 +474,11 @@ test('a refresh waits while a change made here is still waiting to save', async 
   await new Promise(r => setTimeout(r, 450));
 });
 
-test('the Diary saves notes only when typed, and a set before checking it for a record', async () => {
+test('the Diary saves notes only when typed', async () => {
   const { readFileSync } = await import('node:fs');
   const diary = readFileSync(new URL('../src/routes/Diary.svelte', import.meta.url), 'utf8');
   assert.equal((diary.match(/on:focus=\{notesFocused\}\s*\n\s*on:blur=\{saveNotes\}/g) || []).length, 2);
   assert.match(diary, /const typed = _notesAtFocus == null \|\| notes !== _notesAtFocus;/);
-  assert.match(diary, /const saving = saveWorkout\(\$currentDate, \{ \.\.\.\(\$todayLog \|\| \{\}\), exercises: updated \}\);\s*\n\s*if \(prCheck\) await prCheck\(\);/);
 });
 
 test('a save the server refused does not shut out the refreshes after it', async () => {

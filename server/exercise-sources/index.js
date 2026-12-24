@@ -1,9 +1,7 @@
 import db from '../db.js';
 import { logger } from '../logger.js';
-import { seedFromWger }       from './wger.js';
-import { seedFromFreeDb }     from './free-db.js';
-import { seedFromExerciseDb } from './exercisedb.js';
-import { seedFromExerciseDbOss } from './exercisedb-oss.js';
+import { seedFromFreeDb, addMissingMovements } from './free-db.js';
+import { OLD_SOURCES, referencedExerciseIds } from '../../src/lib/exercise-sources/old-libraries.js';
 
 /**
  * Catalog source registry. Each source is identified by `id` (also stored in
@@ -12,32 +10,10 @@ import { seedFromExerciseDbOss } from './exercisedb-oss.js';
  */
 export const SOURCES = [
   {
-    id: 'wger',
-    name: 'wger',
-    description: 'Free open-source exercise database (~600 exercises, sparse images, no GIFs)',
-    requiresKey: false,
-    seed: seedFromWger,
-  },
-  {
     id: 'free-db',
     name: 'Free Exercise DB',
     description: 'Public-domain catalog (~870 exercises) with start/end position images for every entry',
-    requiresKey: false,
     seed: seedFromFreeDb,
-  },
-  {
-    id: 'exercisedb',
-    name: 'ExerciseDB (RapidAPI)',
-    description: '~1,300 exercises with animated GIFs. Requires a RapidAPI key (paid). Note: media URLs rotate weekly \u2014 re-import every Monday to refresh cached links.',
-    requiresKey: true,
-    seed: seedFromExerciseDb,
-  },
-  {
-    id: 'exercisedb-oss',
-    name: 'ExerciseDB (open-source)',
-    description: '~1,300 exercises with animated GIFs. AGPL-3.0. Free, no key; uses oss.exercisedb.dev (community-hosted, no SLA).',
-    requiresKey: false,
-    seed: seedFromExerciseDbOss,
   },
 ];
 
@@ -57,18 +33,17 @@ export function listSourceStatus() {
     id: s.id,
     name: s.name,
     description: s.description,
-    requiresKey: s.requiresKey,
     count: map[s.id] || 0,
   }));
 }
 
-/** Run a single source's seeder. opts can carry { apiKey } */
-export async function importSource(id, opts = {}) {
+/** Run a single source's seeder. */
+export async function importSource(id) {
   const src = getSource(id);
   if (!src) throw new Error(`Unknown source: ${id}`);
-  if (src.requiresKey && !opts.apiKey) throw new Error(`Source "${id}" requires an API key`);
   logger.info(`[exercise-sources] Importing from ${id}…`);
-  const count = await src.seed(opts);
+  const count = await src.seed();
+  clearOldLibraries();
   logger.info(`[exercise-sources] ${id}: imported ${count}`);
   return count;
 }
@@ -90,12 +65,40 @@ export function clearSource(id) {
   return result.changes;
 }
 
+/** One library: exercises an earlier version imported from another one go,
+ *  unless a workout or a setting (a favorite, say) uses them or someone
+ *  wrote tips on them, so nobody's history loses its exercise. Soft-deleted, as clearSource does. */
+export function clearOldLibraries() {
+  const marks = OLD_SOURCES.map(() => '?').join(',');
+  const old = db.prepare(`SELECT id FROM exercises WHERE is_global = 1 AND deleted_at IS NULL AND COALESCE(tips, '') = '' AND load_type IS NULL AND source IN (${marks})`).all(...OLD_SOURCES);
+  if (!old.length) return 0;
+  const used = referencedExerciseIds({
+    exerciseBlobs: db.prepare('SELECT exercises FROM workout_log').all().map(r => r.exercises),
+    settingValues: db.prepare('SELECT value FROM user_settings').all().map(r => r.value),
+  });
+  const clear = db.prepare(`UPDATE exercises SET deleted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?`);
+  const gone = old.filter(r => !used.has(r.id));
+  db.transaction(() => { for (const { id } of gone) clear.run(id); })();
+  if (gone.length) logger.info(`[exercise-sources] cleared ${gone.length} unused exercises of libraries no longer included, kept ${old.length - gone.length} in use`);
+  return gone.length;
+}
+
+/** At startup: an install with the library in place gets the movements it
+ *  lacks and loses the other libraries. Without it, nothing changes: the
+ *  exercises it has are all there is to pick from. */
+export function tidyLibrary() {
+  if (!db.prepare(`SELECT 1 FROM exercises WHERE source = 'free-db' AND is_global = 1 AND deleted_at IS NULL LIMIT 1`).get()) return;
+  const added = addMissingMovements();
+  if (added) logger.info(`[exercise-sources] added ${added} CrossFit and Hyrox movements`);
+  clearOldLibraries();
+}
+
 /** Auto-seed on first boot. Reads EXERCISE_SOURCES env var.
  *
  *  Default is empty ('') — new installs land with an empty library and
  *  the first-run wizard prompts the user to pick what to import (with
  *  license terms surfaced). Self-hosters can still force auto-seed via
- *  EXERCISE_SOURCES='wger,free-db' in their compose file. */
+ *  EXERCISE_SOURCES='free-db' in their compose file. */
 export async function autoSeed() {
   // Live rows only — a fresh install that has soft-deleted rows from a
   // previous clear should still see a bootstrap seed happen (#49).

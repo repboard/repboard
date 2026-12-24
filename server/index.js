@@ -15,7 +15,6 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 
-import proxyRoutes       from './routes/proxy.js';
 import authRoutes        from './routes/auth.js';
 import twoStepRoutes from './routes/two-step.js';
 import exercisesRoutes   from './routes/exercises.js';
@@ -50,7 +49,7 @@ import { seedSmtpFromEnv } from './email.js';
 import { seedAiFromEnv }   from './ai.js';
 import { initUpdateCheckSetting } from './lib/update-check.js';
 import { seedOidcFromEnv } from './lib/oidc-env.js';
-import { autoSeed }        from './exercise-sources/index.js';
+import { autoSeed, tidyLibrary }        from './exercise-sources/index.js';
 import { startScheduler }  from './lib/scheduler.js';
 import { createMetrics, metricsMiddleware, startMetricsServer, metricsEnabled, metricsPort } from './lib/metrics.js';
 
@@ -64,7 +63,9 @@ seedAiFromEnv();
 seedOidcFromEnv();
 
 
-// Auto-seed exercises from wger (non-blocking)
+try { tidyLibrary(); } catch (e) { logger.warn(`[exercise-sources] tidy failed: ${e.message}`); }
+
+// Auto-seed exercises (non-blocking)
 autoSeed().catch(e => logger.warn('[seed] Auto-seed failed:', e.message));
 
 // Secrets people saved in their settings before TraceApps/cooktrace#92 are stored encrypted.
@@ -227,7 +228,6 @@ router.use('/api/admin/oidc',   oidcAdminRoutes);
 // Two-step sign-in (nutritrace#222): before authRoutes, under /api/auth like sign-in.
 router.use('/api/auth/two-step', twoStepRoutes);
 router.use('/api/auth',         authRoutes);
-router.use('/api/proxy',        proxyRoutes);
 router.use('/api/exercises',    exercisesRoutes);
 router.use('/api/workout',      workoutRoutes);
 router.use('/api/stats',        statsRoutes);

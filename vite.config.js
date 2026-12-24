@@ -75,43 +75,16 @@ export default defineConfig({
             urlPattern: ({ request }) => request.mode === 'navigate',
             handler: 'NetworkOnly',
           },
-          {
-            urlPattern: /^https:\/\/wger\.de\/.*/i,
-            handler: 'NetworkFirst',
-            options: { cacheName: 'wger-api-cache', expiration: { maxEntries: 200, maxAgeSeconds: 86400 } }
-          },
-
-          // ── Exercise media: STABLE sources (content-addressable URLs) ──
-          // OSS exercisedb serves `/media/{exerciseId}.gif` (derivable from
-          // the ID), Free Exercise DB is in a git repo, wger hosts its own.
-          // None of these rotate. 30-day cache is safe.
+          // ── Exercise media: Free Exercise DB (content-addressable URLs) ──
+          // Free Exercise DB is in a git repo, so these never rotate.
+          // 30-day cache is safe.
           {
             urlPattern: ({ url }) =>
-              /^https:\/\/static\.exercisedb\.dev\/media\//i.test(url.href) ||
-              /^https:\/\/raw\.githubusercontent\.com\/yuhonas\/free-exercise-db\//i.test(url.href) ||
-              /^https:\/\/wger\.de\/media\//i.test(url.href),
+              /^https:\/\/raw\.githubusercontent\.com\/yuhonas\/free-exercise-db\//i.test(url.href),
             handler: 'CacheFirst',
             options: {
               cacheName: 'exercise-media-stable',
               expiration: { maxEntries: 3000, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              cacheableResponse: { statuses: [0, 200] },
-              matchOptions: { ignoreVary: true },
-            },
-          },
-
-          // ── Exercise media: ROTATING sources (AscendAPI docs say media
-          // URLs rotate every Monday 00:00 UTC on the commercial endpoints).
-          // Keep the cache TTL below one week so a stale URL can't survive
-          // a rotation and return 404s. Re-import refreshes the stored URL.
-          {
-            urlPattern: ({ url }) =>
-              /^https:\/\/cdn\.exercisedb\.dev\//i.test(url.href) ||
-              /^https:\/\/v2\.exercisedb\.io\//i.test(url.href) ||
-              /^https:\/\/exercisedb\.p\.rapidapi\.com\//i.test(url.href),
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'exercise-media-rotating',
-              expiration: { maxEntries: 2000, maxAgeSeconds: 60 * 60 * 24 * 6 },
               cacheableResponse: { statuses: [0, 200] },
               matchOptions: { ignoreVary: true },
             },

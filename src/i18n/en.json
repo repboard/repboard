@@ -239,7 +239,6 @@
     "toast": {
       "workout_cleared":       "Workout cleared",
       "workout_deleted":       "Workout deleted",
-      "timer_reset":           "Timer reset",
       "copied_yesterday":      "Copied workout from yesterday",
       "superset_created":      "Superset created",
       "superset_removed":      "Superset removed",
@@ -287,9 +286,6 @@
       "replace_confirm":         "Replace",
       "start_new_session":       "Start a New Session",
       "load_over_msg": "This will overwrite what's in the workout you have open.",
-      "reset_timer_title":       "Throw this time away?",
-      "reset_timer_msg":         "The timer stops and this session goes back to having no length recorded.",
-      "reset_timer_confirm":     "Discard",
       "delete_workout_title":    "Delete this workout?",
       "delete_workout_msg":      "This permanently deletes the entire session, every exercise and set. This cannot be undone.",
       "delete_workout_confirm":  "Delete",
@@ -641,7 +637,7 @@
     "disclaimer_heading":    "Disclaimer.",
     "disclaimer_medical":    "RepBoard is not medical, health, or fitness-professional software. It does not provide medical advice, diagnosis, treatment, or personalized training prescriptions. Exercise library content, Trace AI coaching, suggested weights, rest-timer guidance, and any analytical output (volume, PRs, frequency, body-weight trends) are for informational and self-tracking purposes only.",
     "disclaimer_risk":       "Resistance training carries inherent risk of injury. Exercise selection, load, technique, and progression can interact with medical conditions (heart and cardiovascular conditions, high blood pressure, prior surgery, hernias, joint or spinal issues, osteoporosis, pregnancy, connective-tissue disorders, recent injury or rehabilitation status) in ways this app cannot assess. Consult a qualified healthcare professional, certified strength coach, or licensed physical therapist before starting a new training program, returning from injury, or making significant changes to your routine.",
-    "disclaimer_ai":         "Trace AI answers can be incorrect or incomplete; treat them as a starting point, not a substitute for human judgment or professional advice. Exercise library data is sourced from public databases (wger, Free Exercise DB, optionally ExerciseDB via RapidAPI) and may contain inaccuracies. Use at your own risk."
+    "disclaimer_ai":         "Trace AI answers can be incorrect or incomplete; treat them as a starting point, not a substitute for human judgment or professional advice. Exercise library data is sourced from Free Exercise DB and may contain inaccuracies. Use at your own risk."
   },
   "settings_support": {
     "lead":                  "RepBoard is free and always will be. It is built on LiftTrace, and these links support TraceApps, who made it. Support is optional and never unlocks anything.",
@@ -654,6 +650,8 @@
     "report_bug_desc":       "A clear report fixes it for everyone who hits the same thing."
   },
   "exercise_card": {
+    "n_sets": "{count, plural, one {# set} other {# sets}}",
+    "planned": "Planned",
     "load_type":             "Load Type",
     "remember_for_exercise": "Remember for this exercise",
     "weight":                "Weight",
@@ -697,38 +695,10 @@
     "film_set":          "Film a set"
   },
   "hold_timer": {
-    "label":          "HOLD",
-    "start":          "Start hold timer",
-    "stop":           "Stop",
-    "cancel":         "Cancel",
-    "get_ready":      "Get into position · tap to start now",
-    "skip_lead_in":   "Start the hold now",
-    "target":         "Target {time}",
-    "target_reached": "Target {time} reached · keep going",
-    "open_date":      "Open {date} to stop",
-    "set_not_found":  "Couldn't find that set. You held {time}.",
-    "side_left":      "LEFT",
-    "side_right":     "RIGHT",
-    "switch_sides":   "Switch Sides",
-    "switch_ready":   "Left held {time} · switch sides, tap to start now",
-    "skip_switch":    "Start the right side now",
-    "left_held":      "Left {time}",
-    "sides_held":     "left {left}, right {right}",
-    "left_only_held": "left {left}",
     "left_time":      "Left Side Time",
     "right_time":     "Right Side Time",
     "split_sides":    "Split L/R Times",
     "merge_sides":    "Merge L/R Times"
-  },
-  "rest_bar": {
-    "label":          "REST",
-    "paused_label":   "PAUSED",
-    "next":           "Next: {name}",
-    "add":            "+{s}s",
-    "add_title":      "Add {s} seconds",
-    "skip":           "Skip Rest",
-    "pause":          "Pause",
-    "resume":         "Resume"
   },
   "trace_ai": {
     "unreachable": "Couldn't get an answer from {host}. Check the Base URL in Settings → AI Assistant. If it's right, that server has to allow requests from {origin} on every answer, errors included (with nginx, add_header … always), or Trace can be set up on the RepBoard server instead.",
@@ -791,9 +761,9 @@
     "recent_history":        "Recent History"
   },
   "workout_summary": {
+    "title":                 "Workout saved",
     "sets":                  "Sets",
     "exercises":             "Exercises",
-    "duration":              "Duration",
     "custom":                "Custom",
     "done":                  "Done"
   },
@@ -1097,7 +1067,6 @@
   "settings_catalog": {
     "library_admin_only": "Your admin manages the shared exercise library. You can still turn sources on or off for yourself, and import a catalog of your own below.",
     "deleted":               "Deleted",
-    "rapidapi_key_ph":       "RapidAPI key",
     "offline_library":       "Offline Exercise Library",
     "my_exercises":          "My Exercises",
     "custom_catalog":        "Custom Catalog",
@@ -1121,7 +1090,6 @@
       "save_template": "Save Template"
     },
     "toast": {
-      "requires_key": "{name} requires an API key",
       "source_imported": "{name}: imported {count}",
       "import_still_running": "{name}: your server is still importing. Check here again in a few minutes.",
       "media_cached": "{count, plural, one {Cached # exercise media file for offline use} other {Cached # exercise media files for offline use}}",
@@ -1141,7 +1109,6 @@
       "import_failed_status": "Import failed ({status})",
       "import_failed": "Import failed"
     },
-    "byok_note": "Bring your own RapidAPI key. By enabling this source you confirm you have an active subscription (free tier available) and accept RapidAPI's and the API provider's terms. RepBoard is not affiliated with RapidAPI or ExerciseDB and has no relationship with either; you are the API consumer.",
     "import": "Import",
     "importing": "Importing…",
     "reimport": "Re-Import",
@@ -1233,7 +1200,13 @@
     "set_type_unset":         "Unset"
   },
   "diary_extra": {
+    "save_workout": "Save workout",
+    "view_summary": "View summary",
+    "planned_hint": "Planned, so it doesn't count yet. Change anything you did differently, then save it.",
+    "empty_title": "What did you do?",
+    "empty_desc": "Add your lifts, or load a workout and change what was different.",
     "toast": {
+      "workout_saved": "Workout saved",
       "loaded_named":          "Loaded \"{name}\"",
       "loaded_workout":        "Loaded \"{name}\"",
       "workout_fallback":      "workout",
@@ -1432,7 +1405,9 @@
     "avg_rpe_legend":       "Avg RPE (5–10)",
     "n_sets":               "{n} sets",
     "recent_prs":           "Recent PRs",
-    "est_1rm":              " · Est. 1RM {v}",
+    "estimate":             "est.",
+    "estimate_from":        " · from {v}",
+    "records_note":         "Your best single for each lift, or an estimate from your best set, marked est., if you have no single or have since lifted heavier for reps. Tap a lift for its 3, 5 and 10 rep bests.",
     "heaviest_load":        " · Heaviest {v}",
     "total":                "Total",
     "muscle_balance_desc":  "Shaded by effective sets, relative to the hardest-worked muscle in this range.",
@@ -1978,7 +1953,6 @@
     "sections": {
       "goals":            "Goals & Progress",
       "logging":          "Logging Behavior",
-      "rest_timer":       "Rest Timer",
         "clips":              "Set Videos",
       "body_measurements": "Body Measurements"
     },
@@ -1986,8 +1960,6 @@
       "weekly":           "Weekly Goal",
       "weekly_desc":      "Target number of training days per week",
       "weekly_option":    "{n} workouts/week",
-      "keep_awake":       "Screen Keep-Awake",
-      "keep_awake_desc":  "Keep the screen on during workouts",
       "calorie_est":      "Show Calorie Estimate",
       "calorie_est_desc": "Approximate kcal per workout (Mifflin-St Jeor BMR + MET). Needs height, weight, date of birth, and sex set in Profile. Resistance-training estimates are loose by ±25%, treated as an \"~est\" badge in the UI, not a hard number.",
       "track_cardio":      "Track Cardio",
@@ -1999,9 +1971,9 @@
       "autofill":              "Auto-Fill Last Weights",
       "autofill_desc":         "Pre-fill weight and reps from your last session",
       "summary":               "Completion Summary",
-      "summary_desc":          "Show stats recap when all sets are done",
-      "auto_collapse":         "Auto-Collapse Completed Exercises",
-      "auto_collapse_desc":    "Collapse a card once every set is ticked, tap to re-expand",
+      "summary_desc":          "Show a recap when you save a workout",
+      "auto_collapse":         "Collapse Saved Exercises",
+      "auto_collapse_desc":    "Close each card once the workout is saved; tap one to open it again",
       "auto_name":             "Auto-Name Workouts",
       "auto_name_desc":        "Name empty workouts from exercise categories (Push Day, Pull Day, etc.)",
       "reorder":               "Reorder Method",
@@ -2018,36 +1990,6 @@
       "weight_step":           "Weight Step",
       "weight_step_desc":      "The smallest change in total weight you can load; suggested weights round to it.",
       "weight_step_default":   "Default ({step} {unit})"
-    },
-    "rest": {
-      "enabled":           "Rest Timer",
-      "enabled_desc":      "Countdown between sets",
-      "duration":          "Rest Duration",
-      "duration_desc":     "Default, remembered per-exercise after first use",
-      "duration_seconds":  "{s}s",
-      "auto_start":        "Auto-Start on Set",
-      "auto_start_desc":   "Start rest timer when you check off a set",
-      "alert":             "Alert When Done",
-      "alert_desc":        "Get notified when the timer finishes",
-      "vibrate":           "Vibrate",
-      "vibrate_desc":      "Short vibration pattern on finish",
-      "tone":              "Play Tone",
-      "tone_desc":         "Brief chime when the timer hits zero",
-      "tone_style":        "Tone Style",
-      "tone_style_desc":   "Tap a row to select, tap ▶ to preview",
-      "preview":           "Preview",
-      "tones": {
-        "classic":         "Classic",
-        "classic_desc":    "880 Hz beeps, higher chirp at 0",
-        "bells":           "Bells",
-        "bells_desc":      "Soft musical chime, major-third finale",
-        "beeper":          "Beeper",
-        "beeper_desc":     "Sharp short square-wave beeps",
-        "gym":             "Gym",
-        "gym_desc":        "Low thud countdown, rising horn at 0",
-        "minimal":         "Minimal",
-        "minimal_desc":    "Single soft click on the 0 mark only"
-      }
     },
     "body_stats": {
       "toggle_desc":       "Toggle which stats appear in the diary body stats sheet",
@@ -2130,11 +2072,7 @@
     },
     "alerts": {
       "complete":           "Workout Complete",
-      "complete_desc":      "Celebrate when all sets are done",
-      "prs":                "Personal Records",
-      "prs_desc":           "Celebrate when you hit a new PR",
-      "rest_timer":         "Rest Timer",
-      "rest_timer_desc":    "The Rest complete notification and the countdown on the lock screen. The rest's sound and buzz are in Settings > Workout."
+      "complete_desc":      "Celebrate when you save a workout"
     },
     "summaries": {
       "weekly":            "Weekly Summary",

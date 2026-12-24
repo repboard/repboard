@@ -63,7 +63,7 @@ test('an entry with no date never passes as before the day; no day keeps the old
   assert.equal(lastCompletedSession(history, {}).date, TODAY);
 });
 
-test('the card, auto-fill, PR badges and celebrations use the same day rule', () => {
+test('the card, auto-fill, and PR badges use the same day rule', () => {
   const card = read('../src/components/diary/ExerciseCard.svelte');
   assert.match(card, /lastCompletedSession\(await LtApi\.getWorkoutHistory\(exerciseId\), \{ before: day \}\)/);
   // Looked up again for a new day, and a late answer for an old one is dropped.
@@ -85,9 +85,8 @@ test('the card, auto-fill, PR badges and celebrations use the same day rule', ()
   const inSuperset = tags(read('../src/components/diary/SupersetCard.svelte'), 'ExerciseCard');
   assert.equal(inSuperset.length, 2);
   for (const tag of inSuperset) assert.match(tag, /\{date\}/);
-  // PR badges and the PR celebrations leave the day out, and every later
+  // PR badges leave the day out, and every later
   // day too: only the days before count (src/lib/pr-sets.js).
   assert.match(read('../src/lib/pr-sets.js'), /if \(!h \|\| !\(String\(h\.date\) < String\(date\)\)\) continue;/);
   assert.match(diary, /prFlags\(\{ exercises, history: historyByExId, date: \$currentDate,/);
-  assert.match(diary, /history, date: \$currentDate,/);
 });

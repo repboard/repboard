@@ -297,7 +297,7 @@ test('exercise push: an exercise that was never deleted is written as before; a 
   assert.equal(times('exercises', e.id).deleted_at, undefined);
   const db = rawDb();
   let lib;
-  try { lib = db.prepare(`INSERT INTO exercises (name, source, is_global, deleted_at) VALUES ('Library Lift', 'wger', 1, datetime('now', '-1 day'))`).run().lastInsertRowid; } finally { db.close(); }
+  try { lib = db.prepare(`INSERT INTO exercises (name, source, is_global, deleted_at) VALUES ('Library Lift', 'free-db', 1, datetime('now', '-1 day'))`).run().lastInsertRowid; } finally { db.close(); }
   await push({ exercises: [{ client_id: 8, server_id: lib, name: 'Hijack', updated_at: iso(Date.now()) }] });
   const row = raw('SELECT name, deleted_at FROM exercises WHERE id = ?', lib);
   assert.equal(row.name, 'Library Lift');

@@ -2,7 +2,8 @@
  * The Diary's set rows on a phone (issue #119 follow-up): every value shows
  * in full at 320 to 390px wide, with Track RPE on or off.
  *
- * At 320px with RPE on, the fixed columns (set number, done, RPE, remove)
+ * At 320px with RPE on, the fixed columns (set number, RPE, remove, and once
+ * a tick)
  * and their gaps left 86px for weight and the second column together, so
  * reps, an L/R split, a 2000 m distance and a 1:30 hold all showed cut or
  * empty. Measured in Chromium and in an Android WebView (Chrome 124) for
@@ -41,7 +42,7 @@ const holdPad280 = Number(narrowest.match(/\.set-row\.hold \.set-field:not\(\.we
 // The sets list's content width at each phone width (measured): the page
 // gutters, the card's border and the list's own 14px padding.
 const LIST = { 320: 258, 360: 298, 390: 328 };
-const BUTTON = 20; // the hold timer / L/R split button inside the field
+const BUTTON = 20; // the L/R split button inside the field
 const NEED = { side13: 27, reps3: 27, hold: 31, hours11px: 41, distance: 40, cal: 25, splitEach: 17, weight: 40, weight22: 33 };
 // Weight field chrome: 2px border, 4px padding each side; the unit ("lbs",
 // about 18px with its gap) unless the content is 72px or less; "ea" (about
@@ -63,8 +64,8 @@ function columns(width, rpe, shape) {
   if (narrow && (shape.hold || shape.uni)) { w = holdShare['c-w']; s = holdShare['c-s']; }
   if (width <= 280 && shape.hold) { w = holdShare280['c-w']; s = holdShare280['c-s']; }
   if (narrow && shape.sides) { const sh = width <= 280 ? sidesShare280 : sidesShare; w = sh['c-w']; s = sh['c-s']; }
-  const fixed = v['c-num'] + v['c-check'] + v['c-rm'] + (rpe ? v['c-rpe'] : 0);
-  const gaps = (rpe ? 5 : 4) * v['row-gap'];
+  const fixed = v['c-num'] + v['c-rm'] + (rpe ? v['c-rpe'] : 0);
+  const gaps = (rpe ? 4 : 3) * v['row-gap'];
   const fr = width - fixed - gaps;
   return { weight: fr * w / (w + s), second: fr * s / (w + s), pad: narrow ? fieldPad : 8 };
 }
@@ -137,6 +138,4 @@ test('the phone tap areas come after the base ones, so they win (the selectors w
   const phoneAt = row.indexOf('.set-row .remove-btn, .set-row.rpe .remove-btn { --tap-dx: 8px; }');
   const narrowAt = row.indexOf('.set-row .remove-btn, .set-row.rpe .remove-btn { --tap-dx: 9px; }');
   assert.ok(baseAt > 0 && phoneAt > baseAt && narrowAt > phoneAt, 'a 2px slip off the RPE chip deleted the set');
-  const baseCheck = row.indexOf('.set-row.rpe .check-btn { --tap-w: calc(100% + 6px)');
-  assert.ok(baseCheck > 0 && baseCheck < phoneAt);
 });
