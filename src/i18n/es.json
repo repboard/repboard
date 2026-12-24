@@ -268,9 +268,7 @@
       "hint": "Con esto funciona la estimación de calorías quemadas (desactivada por defecto; se activa en Ajustes → Entrenamiento). Puedes editarlo todo más tarde en Ajustes → Mi perfil."
     },
     "users": {
-      "create_admin_title": "Crear la cuenta de administrador",
       "multi_user_title": "Varios usuarios (opcional)",
-      "create_admin_desc": "Tu instancia de RepBoard necesita una cuenta de administrador. Es el primer usuario y tendrá control total sobre la aplicación.",
       "multi_user_desc": "RepBoard puede funcionar en modo de un solo usuario (lo predeterminado) o con varios usuarios, con inicios de sesión separados y restablecimiento de contraseña. Siempre puedes activarlo más tarde en Ajustes.",
       "enable_toggle": "Activar las cuentas de usuario",
       "username_placeholder": "Usuario (obligatorio)",
@@ -407,7 +405,6 @@
       "subtitle_empty": "Toca para añadir tu nombre y tu foto"
     },
     "users": {
-      "section": "Usuarios",
       "users_heading": "Usuarios",
       "add_user": "Añadir usuario directamente",
       "username": "Usuario",

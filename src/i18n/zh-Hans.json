@@ -309,9 +309,7 @@
       "hint": "这些数据用于计算消耗的卡路里（默认关闭——可在设置 → 训练中开启）。你稍后可以在设置 → 我的资料中编辑任何内容。"
     },
     "users": {
-      "create_admin_title": "创建管理员账户",
       "multi_user_title": "多用户支持（可选）",
-      "create_admin_desc": "你的 RepBoard 实例需要一个管理员账户。这是第一个用户，将拥有对应用的完全控制权。",
       "multi_user_desc": "RepBoard 可以运行在单用户模式（默认）或多用户模式，支持独立登录和密码重置。你随时可以在设置中启用此功能。",
       "enable_toggle": "启用用户账户",
       "username_placeholder": "用户名（必填）",
@@ -461,7 +459,6 @@
       "subtitle_empty": "点击添加你的姓名和照片"
     },
     "users": {
-      "section": "用户",
       "users_heading": "用户",
       "add_user": "直接添加用户",
       "username": "用户名",

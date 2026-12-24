@@ -20,6 +20,8 @@
 - **One exercise library**: the Free Exercise DB, with the CrossFit and Hyrox movements it lacks, such as wall balls, thrusters, toes to bar and sled pull. wger and ExerciseDB are gone. If you have the Free Exercise DB already, unused exercises from the others are cleared at the next start, and any you've logged, set as a favorite or written tips on stay. Search finds a lift by its gym name: "back squat", "T2B", "RDL".
 - **The shared workout picture shows the WOD**: its name, Rx or scaled, and your score, above the lifts.
 - **Fixed: % Work missed a lift logged under a longer name**: "Front squat" now finds Front Squat (Clean Grip), gym names work ("back squat", "RDL"), and when the exact lift has no history it offers the similar ones you have done.
+- **Fixed: imports from Hevy and Strong filed common lifts under the wrong exercise**: "Deadlift (Barbell)" became Deadlift with Bands and "Squat (Barbell)" became Squat Jerk. They now match the barbell lift. Workouts imported before keep the name they were given.
+- **The Users settings are now Account**: with one account it shows yours, and inviting other people waits behind a row.
 - **Fixed: a workout deleted on another device stayed on the phone** if it had been edited there offline before the delete.
 
 ---

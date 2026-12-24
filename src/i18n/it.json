@@ -177,9 +177,7 @@
     "users": {
       "confirm_placeholder": "Conferma password",
       "creating": "Creazione…",
-      "create_admin_title": "Crea un account amministratore",
       "multi_user_title": "Supporto multiutente (opzionale)",
-      "create_admin_desc": "L'istanza RepBoard richiede un account amministratore. Questo è il primo utente e avrà il pieno controllo sull'app.",
       "multi_user_desc": "RepBoard può essere eseguito in modalità utente singolo (impostazione predefinita) o modalità multiutente con accessi separati e reimpostazione della password. Puoi sempre abilitarlo in seguito in Impostazioni.",
       "enable_toggle": "Abilita gli account utente",
       "username_placeholder": "Nome utente (richiesto)",
@@ -279,7 +277,6 @@
       "section": "Autenticazione"
     },
     "users": {
-      "section": "Utenti",
       "users_heading": "Utenti",
       "username": "Nome utente",
       "username_required": "Nome utente",

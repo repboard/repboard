@@ -19,6 +19,7 @@
  *     ]
  *   }
  */
+import { libraryMatch } from '../../../src/lib/exercise-aliases.js';
 
 /** Quoted-safe CSV line splitter. Handles "a,b"" c",d style escapes. */
 export function splitCsvLine(line, delim) {
@@ -127,8 +128,8 @@ export function matchExercise(sourceName, library) {
   const cleaned = cleanExerciseName(sourceName).toLowerCase();
   if (!cleaned) return null;
 
-  // 1. Exact (against both cleaned + raw library names)
-  let hit = library.find(e => e.name.toLowerCase() === cleaned);
+  // 1. The same exercise, however its equipment is written, or its gym name
+  let hit = libraryMatch(sourceName, cleaned, library);
   if (hit) return hit;
 
   // 2. Starts-with

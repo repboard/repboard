@@ -4,7 +4,7 @@
 import { foldText } from './search-text.js';
 
 const ALIASES = {
-  'barbell squat': ['back squat'],
+  'barbell squat': ['back squat', 'squat'],
   'front barbell squat': ['front squat'],
   'standing military press': ['strict press', 'overhead press', 'shoulder to overhead'],
   'barbell deadlift': ['deadlift', 'dl'],
@@ -34,6 +34,28 @@ const ALIASES = {
 
 /** What an exercise is also called at the gym. */
 export const gymNames = (name) => ALIASES[foldText(name).trim()] || [];
+
+const EQUIPMENT = { bb: 'barbell', db: 'dumbbell', kb: 'kettlebell', bw: 'bodyweight', 'smith machine': 'smith machine' };
+
+/**
+ * The library's own exercise for a name from another app, or null. Those apps
+ * put the equipment last ("Deadlift (Barbell)"); the library puts it first
+ * ("Barbell Deadlift") or leaves it out. `cleaned` is the name without it.
+ */
+export function libraryMatch(sourceName, cleaned, library) {
+  const by = new Map();
+  for (const e of library) { const k = foldText(e.name).trim(); if (!by.has(k)) by.set(k, e); }
+  const raw = foldText(sourceName).trim();
+  const bare = foldText(cleaned).trim();
+  if (!bare) return null;
+  const said = raw.match(/\(([^)]+)\)\s*$/)?.[1].replace(/\s+/g, ' ').trim();
+  const equipment = EQUIPMENT[said] || said;
+  const hit = by.get(raw) || (equipment && by.get(`${equipment} ${bare}`)) || by.get(bare);
+  if (hit) return hit;
+  // A gym name means the barbell or bodyweight lift, never the dumbbell one.
+  if (equipment && equipment !== 'barbell' && equipment !== 'bodyweight') return null;
+  return library.find((e) => gymNames(e.name).includes(bare)) || null;
+}
 
 /** Whether a search finds an exercise: in its name, or in what it is also called. */
 export function nameMatches(name, query) {

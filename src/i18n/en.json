@@ -373,9 +373,9 @@
       "hint":       "These power the calorie-burn estimate (off by default — turn it on in Settings → Workout). You can edit anything later in Settings → My Profile."
     },
     "users": {
-      "create_admin_title":     "Create Admin Account",
+      "create_admin_title":     "Create your account",
       "multi_user_title":       "Multi-User Support (Optional)",
-      "create_admin_desc":      "Your RepBoard instance requires an admin account. This is the first user and will have full control over the app.",
+      "create_admin_desc":      "The login for this RepBoard. You can let other people join later in Settings.",
       "multi_user_desc":        "RepBoard can run in single-user mode (default) or multi-user mode with separate logins and password resets. You can always enable this later in Settings.",
       "enable_toggle":          "Enable user accounts",
       "username_placeholder":   "Username (required)",
@@ -518,7 +518,9 @@
       "subtitle_empty":  "Tap to add your name and photo"
     },
     "users":           {
-      "section":              "Users",
+      "section":              "Account",
+      "others":               "Let other people use this RepBoard",
+      "others_hint":          "Give family or gym friends their own login and log. Nobody sees yours.",
       "users_heading":        "Users",
       "add_user":             "Add User Directly",
       "username":             "Username",
