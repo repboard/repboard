@@ -1,6 +1,6 @@
 <script>
   import { _ } from 'svelte-i18n';
-  import { currentDate } from '../../stores/workout.js';
+  import { currentDate, currentSessionId } from '../../stores/workout.js';
   import { showError } from '../../stores/toast.js';
   import { confirmDialog } from '../../stores/confirmDialog.js';
   import { BENCHMARKS } from '../../lib/wod-benchmarks.js';
@@ -63,6 +63,14 @@
     if (_dateSeen && $currentDate !== _lastDate) showForm = false;
     _dateSeen = true;
     _lastDate = $currentDate;
+  }
+
+  // The same for another workout of that day: the form would save onto it.
+  // A new day's first save giving the workout its id is not a switch.
+  let _lastSession = null;
+  $: {
+    if (_lastSession != null && $currentSessionId !== _lastSession) showForm = false;
+    _lastSession = $currentSessionId;
   }
 
   function openNew() {
@@ -204,7 +212,7 @@
       <span class="material-symbols-rounded wod-icon">timer</span>
       <span>{$_('wod.title')}</span>
     </div>
-    {#if !showForm}
+    {#if !showForm && !displayWod}
       <button class="wod-add" on:click={openNew} aria-label={$_('wod.add_aria')}>
         <span class="material-symbols-rounded">add</span>
       </button>
