@@ -10,6 +10,7 @@
   import WorkoutFrequencyChart from '../components/statistics/WorkoutFrequencyChart.svelte';
   import Sparkline from '../components/statistics/Sparkline.svelte';
   import MuscleRecovery from '../components/statistics/MuscleRecovery.svelte';
+  import WodHistory from '../components/statistics/WodHistory.svelte';
   import Sheet from '../components/ui/Sheet.svelte';
   import BodyMap from '../components/statistics/BodyMap.svelte';
   import { MUSCLES, MUSCLE_NAME, rankOf } from '../lib/muscles.js';
@@ -32,6 +33,7 @@
     { id: 'overview', labelKey: 'statistics.tabs.overview', icon: 'dashboard' },
     { id: 'progress', labelKey: 'statistics.tabs.progress', icon: 'trending_up' },
     { id: 'records',  labelKey: 'statistics.tabs.records',  icon: 'emoji_events' },
+    { id: 'wods',     labelKey: 'statistics.tabs.wods',     icon: 'timer' },
     { id: 'volume',   labelKey: 'statistics.tabs.volume',   icon: 'fitness_center' },
     { id: 'freq',     labelKey: 'statistics.tabs.freq',     icon: 'calendar_month' },
     { id: 'weight',   labelKey: 'statistics.tabs.weight',   icon: 'monitor_weight' },
@@ -56,6 +58,7 @@
       { titleKey: 'statistics.rail.progress', items: [
         { id: 'progress', labelKey: 'statistics.tabs.progress', icon: 'trending_up' },
         { id: 'records',  labelKey: 'statistics.tabs.records',  icon: 'emoji_events' },
+        { id: 'wods',     labelKey: 'statistics.tabs.wods',     icon: 'timer' },
       ]},
       { titleKey: 'statistics.rail.trends',   items: trends },
     ];
@@ -93,6 +96,7 @@
   let volume = [];
   let frequency = [];
   let records = [];
+  let wods = [];
   let muscleGroups = [];
   let muscleLoad = {};   // { [slug]: effectiveSets } for the body map
   let weekdayDist = [];
@@ -179,7 +183,7 @@
   // positioned indicator can slide between variably-sized, horizontally
   // scrolling pills. Updates on metric change + window resize.
   let metricBarEl;
-  const pillRefs = new Array(7);
+  const pillRefs = new Array(8);
   // If the user disables cardio while sitting on the Cardio metric, snap
   // back to Overview so we don't render a metric whose pill is gone.
   $: if (!$cardioEnabled && metric === 'cardio') metric = 'overview';
@@ -251,15 +255,17 @@
         LtApi.getWeekdayDistribution(startDate, endDate, $cardioEnabled),
         LtApi.getCardioWeekly(startDate, endDate).catch(() => []),
         LtApi.listCardio(startDate, endDate).catch(() => []),
+        LtApi.getWodHistory(),
       ]);
       if (seq !== _loadSeq) return;
-      const [v, f, r, s, mg, mes, wd, cw, cs] = results.map(x => (x.status === 'fulfilled' ? x.value : undefined));
+      const [v, f, r, s, mg, mes, wd, cw, cs, wh] = results.map(x => (x.status === 'fulfilled' ? x.value : undefined));
       const failed = results.filter(x => x.status === 'rejected');
       failed.forEach(x => console.error(x.reason));
       if (v !== undefined) volume = v;
       if (f !== undefined) frequency = f;
       // Rows with no record in them (a bodyweight rep exercise) are left out.
       if (r !== undefined) records = (r || []).filter(hasRecord);
+      if (wh !== undefined) wods = wh || [];
       if (s !== undefined) streaks = s;
       if (mg !== undefined) muscleGroups = mg;
       if (mes !== undefined) muscleLoad = mes || {};
@@ -714,12 +720,14 @@
     {/each}
   </div>
 
-  <!-- Range picker -->
+  <!-- Range picker — hidden for Records and WODs, which cover all time. -->
+  {#if metric !== 'records' && metric !== 'wods'}
   <div class="range-bar">
     {#each Object.keys(RANGES) as r}
       <button class="range-chip" class:active={range === r} on:click={() => range = r}>{$_(RANGE_LABEL_KEYS[r])}</button>
     {/each}
   </div>
+  {/if}
 
   <!-- Body wrapper — at >=1280px non-forced-mobile becomes a 3-col
        grid: grouped metric picker rail | per-metric widgets |
@@ -1056,6 +1064,9 @@
           {/each}
         {/if}
       {/if}
+
+      <!-- ═════════ WODS ═════════ -->
+      {#if metric === 'wods'}<WodHistory wods={wods} />{/if}
 
       <!-- ═════════ VOLUME ═════════ -->
       {#if metric === 'volume'}

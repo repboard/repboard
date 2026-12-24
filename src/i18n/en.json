@@ -1493,6 +1493,7 @@
       "overview": "Overview",
       "progress": "Exercise Progress",
       "records":  "Records",
+      "wods":     "WODs",
       "volume":   "Volume",
       "freq":     "Frequency",
       "weight":   "Body Measurements",
@@ -1625,6 +1626,18 @@
     "load_failed":          "Failed to load stats",
     "load_failed_detail":   "Some statistics couldn't be loaded, so the numbers below may be incomplete.",
     "retry":                "Retry"
+  },
+  "wod_history": {
+    "empty":    "No named WOD has a score yet. Log one on the Diary.",
+    "attempts": "{n, plural, one {# attempt} other {# attempts}}",
+    "rx":       "Rx",
+    "scaled":   "Scaled",
+    "formats": {
+      "for_time": "For Time",
+      "amrap":    "AMRAP",
+      "emom":     "EMOM",
+      "ladder":   "Ladder"
+    }
   },
   "gym_tools": {
     "plates":          "Plates",
