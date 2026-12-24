@@ -32,7 +32,6 @@ import fullBackupRoutes  from './routes/full-backup.js';
 import workoutImport     from './routes/workout-import.js';
 import exerciseImport    from './routes/exercise-import.js';
 import notifyRoutes      from './routes/notify.js';
-import ntFederation      from './routes/nt-federation.js';
 import syncRoutes         from './routes/sync.js';
 import oidcRoutes        from './routes/oidc.js';
 import oidcAdminRoutes   from './routes/oidc-admin.js';
@@ -243,7 +242,6 @@ router.use('/api/full-backup',  fullBackupRoutes);
 router.use('/api/workout-import', workoutImport);
 router.use('/api/exercise-import', exerciseImport);
 router.use('/api/notify',       notifyRoutes);
-router.use('/api/nt',           ntFederation);
 router.use('/api/sync',          syncRoutes);
 // Any signed-in user's own tokens; /api/admin/api-tokens stays for older
 // Android builds.

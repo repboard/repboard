@@ -177,9 +177,7 @@
     "users": {
       "confirm_placeholder": "Conferma password",
       "creating": "Creazione…",
-      "create_admin_title": "Crea un account amministratore",
       "multi_user_title": "Supporto multiutente (opzionale)",
-      "create_admin_desc": "L'istanza RepBoard richiede un account amministratore. Questo è il primo utente e avrà il pieno controllo sull'app.",
       "multi_user_desc": "RepBoard può essere eseguito in modalità utente singolo (impostazione predefinita) o modalità multiutente con accessi separati e reimpostazione della password. Puoi sempre abilitarlo in seguito in Impostazioni.",
       "enable_toggle": "Abilita gli account utente",
       "username_placeholder": "Nome utente (richiesto)",
@@ -279,7 +277,6 @@
       "section": "Autenticazione"
     },
     "users": {
-      "section": "Utenti",
       "users_heading": "Utenti",
       "username": "Nome utente",
       "username_required": "Nome utente",
@@ -319,9 +316,7 @@
       "add_user_explainer": "Imposta tu stesso il nome utente e la password, quindi condividili con l'utente. Utile quando SMTP non è configurato o per configurazioni offline.",
       "create_directly": "Crea utente",
       "session_duration": "Durata della sessione",
-      "disable_um": "Disabilita gestione utenti",
       "disable_um_subtitle": "Elimina tutti gli account: l'app diventa ad accesso aperto",
-      "disable_um_title": "Disabilitare la gestione degli utenti?",
       "disable_um_message": "Questa operazione eliminerà tutti gli account utente. Chiunque sulla tua rete potrà accedere all'app senza effettuare l'accesso.",
       "disable_um_confirm": "Disabilita",
       "enable_um": "Abilita gestione utenti",
@@ -363,7 +358,6 @@
       "session_90d": "90 giorni",
       "session_1y": "1 anno",
       "show": "Mostra",
-      "disable_um_hint": "Elimina tutti gli account, l'app diventa ad accesso aperto",
       "strong_passwords_desc": "Rifiuta le password deboli (punteggio zxcvbn inferiore a 3) oltre alle regole standard: 8 caratteri, maiuscole e minuscole, numero e simbolo. Vale per nuove registrazioni, inviti e cambi di password. Le password esistenti non vengono ricontrollate.",
       "generate_invite_link": "Genera link di invito",
       "delete_user": "Elimina utente",
@@ -375,9 +369,6 @@
     },
     "trace": {
       "section": "Assistente AI"
-    },
-    "federation": {
-      "section": "NutriTrace"
     },
     "backup": {
       "section": "Backup e ripristino"
@@ -586,8 +577,6 @@
       "loaded_workout": "Caricato \"{name}\"",
       "workout_fallback": "allenamento",
       "replaced_with": "Sostituito con {name}",
-      "nt_sync_failed": "Sincronizzazione NutriTrace non riuscita ({status})",
-      "cant_reach_nt": "Impossibile raggiungere NutriTrace: {error}",
       "network_error": "errore di rete"
     },
     "last_workout": "Ultimo allenamento",
@@ -1202,7 +1191,6 @@
       "weekly_option": "{n} allenamenti/settimana",
       "calorie_est": "Mostra stima delle calorie",
       "calorie_est_desc": "Kcal approssimative per allenamento (BMR Mifflin-St Jeor + MET). Richiede altezza, peso, data di nascita e sesso nel profilo. Le stime per l'allenamento con i pesi sono approssimative del ±25%: trattale come un badge \"~stima\" nell'interfaccia, non come un numero preciso.",
-      "track_cardio_desc": "Registra le sessioni di cardio (bici, corsa, vogatore, ecc.) dal Diario e vedi i minuti settimanali in Statistiche. Disattivato di default per non appesantire chi fa solo pesi. Solo inserimento manuale; la sincronizzazione dei dispositivi resta in NutriTrace.",
       "track_cardio": "Registra cardio",
       "weekly_cardio": "Minuti di cardio settimanali",
       "weekly_cardio_desc": "Linea dell'obiettivo nel grafico Cardio delle Statistiche. Imposta 0 per nasconderla."
@@ -1608,24 +1596,6 @@
     "longest_distance_over_time": "Distanza più lunga nel tempo",
     "most_calories_over_time": "Più calorie nel tempo"
   },
-  "settings_federation": {
-    "url_token_required": "Inserisci prima un URL e un token di accesso",
-    "enable_federation": "Abilita federazione",
-    "instance_url": "URL dell'istanza",
-    "access_token": "Token di accesso",
-    "wearable_priority": "Priorità al dispositivo indossabile",
-    "wearable_priority_hint": "Se durante l'allenamento indossi un Fitbit / Garmin / Health Connect, NutriTrace preferisce il totale di calorie bruciate del dispositivo per evitare il doppio conteggio. Gli allenamenti compaiono comunque nella Workout History di NutriTrace. Si cambia in NutriTrace → Settings → Wellness → \"Prefer Wearable Data Over RepBoard\".",
-    "access_token_hint_suffix": ".",
-    "instance_url_hint": "Il tuo server NutriTrace, ad es.",
-    "access_token_hint_prefix": "Generalo in NutriTrace in Settings → User Management → API Tokens con lo scope",
-    "enable_federation_hint": "Registra automaticamente nel diario di NutriTrace le calorie bruciate stimate di ogni allenamento completato. Gli allenamenti compaiono in NutriTrace in Settings → Wellness → Workout History.",
-    "calories_off": "La stima delle calorie è disattivata in Impostazioni → Allenamento. La federazione ne ha bisogno per avere qualcosa da inviare.",
-    "saved": "Salvato",
-    "toast": {
-      "connected_as": "Connesso a NutriTrace come {user}",
-      "connection_failed": "Connessione non riuscita"
-    }
-  },
   "settings_diagnostics": {
     "copy_failed": "Copia non riuscita; seleziona il testo manualmente",
     "logs_cleared": "Log svuotati",
@@ -1864,8 +1834,6 @@
     "save_failed": "Impossibile salvare l'impostazione predefinita: {msg}"
   },
   "settings_support": {
-    "kofi": "Ko-fi",
-    "github_sponsors": "GitHub Sponsors",
     "other_ways": "Altri modi per aiutare",
     "star": "Metti una stella su GitHub",
     "star_desc": "Le stelle sono il modo in cui i progetti self-hosted vengono scoperti.",

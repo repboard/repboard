@@ -125,20 +125,6 @@ test('secrets in settings: encrypted, server-only ones never sent back, placehol
     assert.equal(stored('aiApiKey'), aiBefore, 'a sealed value sent in is refused');
     assert.equal((await as('GET', '/api/settings')).aiApiKey, 'sk-test-456');
 
-    // The server uses the real token: Test with the page's placeholder.
-    const t1 = await as('POST', '/api/nt/test', { url: svc.base, token: SET });
-    assert.equal(t1.ok, true, JSON.stringify(t1));
-    assert.equal(svc.seen.at(-1).auth, 'Bearer nt-token-123');
-    // A new token typed in is tested as typed.
-    const t2 = await as('POST', '/api/nt/test', { url: svc.base, token: 'typed-new' });
-    assert.equal(t2.ok, false);
-    assert.equal(svc.seen.at(-1).auth, 'Bearer typed-new');
-    // The saved token never goes to an address other than its own.
-    const seenBefore = svc.seen.length;
-    const other = await call('POST', '/api/nt/test', { url: 'http://127.0.0.1:9/other', token: SET }, tok).catch(e => e.message);
-    assert.match(String(other), /400.*Enter the access token again/);
-    assert.equal(svc.seen.length, seenBefore, 'nothing was sent anywhere');
-
     // ntfy: a new token encrypted, never sent back, and sent by the server.
     await as('PUT', '/api/settings', { key: 'ntfyUrl', value: svc.base });
     await as('PUT', '/api/settings', { key: 'ntfyTopic', value: 'kitchen' });
@@ -197,7 +183,6 @@ test('secrets in settings: encrypted, server-only ones never sent back, placehol
     assert.match(JSON.parse(stored('ntInstanceToken')), /^enc:v1:/, 'sealed at start');
     assert.match(JSON.parse(stored('aiApiKey')), /^enc:v1:/, 'sealed at start');
     assert.equal((await as('GET', '/api/settings')).aiApiKey, 'sk-old-plain');
-    assert.equal((await as('POST', '/api/nt/test', { url: svc.base, token: SET })).ok, true);
   } finally {
     svc.close();
     await srv.stop();
@@ -209,7 +194,7 @@ test('a backup restore, the server readers and the phone sync all go through the
   const read = p => readFileSync(new URL(`../server/${p}`, import.meta.url), 'utf8');
   assert.match(read('routes/full-backup.js'), /sealStoredSecrets\(db\)/, 'a restored backup is sealed');
   assert.match(read('index.js'), /sealStoredSecrets\(db\)/, 'sealed at start');
-  for (const f of ['lib/push-notify.js', 'lib/scheduler.js', 'routes/nt-federation.js', 'routes/settings.js']) {
+  for (const f of ['lib/push-notify.js', 'lib/scheduler.js', 'routes/settings.js']) {
     const src = read(f);
     assert.match(src, /readSettingRaw\(key, /, `${f} reads secrets in the clear through readSettingRaw`);
   }

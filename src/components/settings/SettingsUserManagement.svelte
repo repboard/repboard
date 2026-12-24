@@ -98,6 +98,10 @@
   let enableShowPass = false;
   let addShowPass = false;
   let showAddUser = false;
+  // One person's log until they say otherwise: inviting people, and the rules
+  // for their accounts, wait behind a row while this is the only account.
+  let showOthers = false;
+  $: othersOpen = showOthers || userList.length > 1 || pendingInvites.length > 0;
 
   let showEnableUm = false;
   let enableAdminUser = '';
@@ -392,6 +396,15 @@
 
       {#if $userMgmtActive && $currentUser?.role === 'admin'}
         <div class="card">
+          {#if !othersOpen}
+            <button class="row-btn" on:click={() => showOthers = true}>
+              <div class="setting-label-group">
+                <span class="setting-label">{$_('settings.users.others')}</span>
+                <span class="setting-hint">{$_('settings.users.others_hint')}</span>
+              </div>
+              <span class="material-symbols-rounded">chevron_right</span>
+            </button>
+          {:else}
           <!-- User list — hidden when there's only the admin viewing
                themselves; the profile shortcut card above already represents
                that user. The list earns its keep with ≥2 users. -->
@@ -554,11 +567,14 @@
             <Toggle checked={twoStepRequired} on:change={e => saveTwoStepRequired(e.detail)} />
           </div>
 
+          <SettingsRegionalDefaults />
+          {/if}
+
           <div class="setting-divider"></div>
           <div class="setting-row">
             <span class="setting-label">{$_('settings.users.session_duration')}</span>
-            <div style="display:flex;gap:8px;align-items:center">
-              <select class="form-select-sm" bind:value={sessionHours}>
+            <div style="display:flex;gap:8px;align-items:center;min-width:0">
+              <select class="form-select-sm" style="min-width:0;flex:0 1 auto" bind:value={sessionHours}>
                 <option value="0">{$_('settings.users.session_never')}</option>
                 <option value="8">{$_('settings.users.session_8h')}</option>
                 <option value="24">{$_('settings.users.session_1d')}</option>
@@ -572,8 +588,6 @@
               </button>
             </div>
           </div>
-
-          <SettingsRegionalDefaults />
 
           <div class="setting-divider"></div>
           <button class="row-btn danger-row" on:click={disableUserMgmt}>

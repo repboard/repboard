@@ -29,6 +29,8 @@ COPY src/lib/trained-day.js /src/lib/trained-day.js
 COPY src/lib/rep-max.js /src/lib/rep-max.js
 COPY src/lib/workout-merge.js /src/lib/workout-merge.js
 COPY src/lib/wod.js /src/lib/wod.js
+COPY src/lib/exercise-aliases.js /src/lib/exercise-aliases.js
+COPY src/lib/search-text.js /src/lib/search-text.js
 COPY src/lib/wod-benchmarks.js /src/lib/wod-benchmarks.js
 COPY --from=build /app/dist ./dist
 # Also ship the root package.json so the server can read APP_VERSION
