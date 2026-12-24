@@ -123,8 +123,8 @@ export function createBackup({ now = Date.now() } = {}) {
   // Named in the schedule's zone with its offset (TraceApps/notetrace#44).
   // Never overwrite: two backups in the same second get a number.
   const timestamp = backupFileStamp(getScheduleConfig().timeZone, now);
-  let filename = `lifttrace-backup-${timestamp}.zip`;
-  for (let n = 2; fs.existsSync(path.join(BACKUPS_DIR, filename)); n++) filename = `lifttrace-backup-${timestamp}-${n}.zip`;
+  let filename = `repboard-backup-${timestamp}.zip`;
+  for (let n = 2; fs.existsSync(path.join(BACKUPS_DIR, filename)); n++) filename = `repboard-backup-${timestamp}-${n}.zip`;
   const destPath  = path.join(BACKUPS_DIR, filename);
   const zip = new AdmZip();
   zip.addFile('database.json', Buffer.from(JSON.stringify(dumpDatabase(), null, 2), 'utf8'));
@@ -151,7 +151,7 @@ export function pruneOldBackups(retention) {
   // that lost its file dates still keeps the right ones; the file's date only
   // for other names.
   const all = newestFirst(fs.readdirSync(BACKUPS_DIR)
-    .filter(f => f.startsWith('lifttrace-backup-') && f.endsWith('.zip'))
+    .filter(f => /^(repboard|lifttrace)-backup-/.test(f) && f.endsWith('.zip'))
     .map(name => ({ name, mtime: (() => { try { return fs.statSync(path.join(BACKUPS_DIR, name)).mtimeMs; } catch { return 0; } })() })))
     .map(x => x.name);
   const toDelete = all.slice(keep);
@@ -179,7 +179,7 @@ export async function runScheduledBackup() {
       if (adminRow) {
         const { pushNotify } = await import('../lib/push-notify.js');
         await pushNotify(adminRow.id, 'notifBackupFailed',
-          '🛟 LiftTrace backup failed',
+          '🛟 RepBoard backup failed',
           `Scheduled backup error: ${e.message || 'unknown'}`,
           7);
       }

@@ -55,12 +55,12 @@
         <div class="setting-divider"></div>
         <div class="about-row">
           <span class="material-symbols-rounded about-feat-icon">code</span>
-          <span><a href="https://github.com/TraceApps/lifttrace" target="_blank" rel="noopener" class="about-link">{$_('settings_about.open_source')}</a> (AGPL-3.0)</span>
+          <span><a href="https://github.com/repboard/repboard" target="_blank" rel="noopener" class="about-link">{$_('settings_about.open_source')}</a> (AGPL-3.0)</span>
         </div>
         <div class="setting-divider"></div>
         <div class="about-row">
           <span class="material-symbols-rounded about-feat-icon">apps</span>
-          <span>{$_('settings_about.family_line_prefix')}<a href="https://traceapps.github.io/docs/" target="_blank" rel="noopener" class="about-link">TraceApps</a>{$_('settings_about.family_line_suffix')}</span>
+          <span>{$_('settings_about.family_line_prefix')}<a href="https://github.com/TraceApps/lifttrace" target="_blank" rel="noopener" class="about-link">LiftTrace</a>{$_('settings_about.family_line_suffix')}</span>
         </div>
         <div class="setting-divider"></div>
         <div class="about-desc" style="font-size:11px;color:var(--text-3);line-height:1.5">

@@ -419,7 +419,7 @@ const scenarios = {
     const { get } = await import('svelte/store');
     const wk = await import('../../src/stores/workout.js');
     const { celebrateWorkoutComplete } = await import('../../src/lib/notifications.js');
-    const arrived = async () => { await until(() => got.length >= 1 || null, 'a push', 5000).catch(() => {}); await later(1500); return got.splice(0).map(p => String(p.title).replace(/^LiftTrace \S /u, '')); };
+    const arrived = async () => { await until(() => got.length >= 1 || null, 'a push', 5000).catch(() => {}); await later(1500); return got.splice(0).map(p => String(p.title).replace(/^RepBoard \S /u, '')); };
     const sets = (done) => [{ uuid: 's1', weight: 60, reps: 5, completed: done }, { uuid: 's2', weight: 60, reps: 5, completed: done }];
     // What the Diary's Finish does (Diary.svelte finishWorkout), on the copy it shows.
     const finishOnPhone = async (date) => {

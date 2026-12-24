@@ -184,7 +184,7 @@ test('setup: password first, then the secret; on only after a right code; ten re
   const start = await send(S, { path: '/api/auth/two-step/setup/start', body: { password: PW }, bearer: tok.alice, ip });
   assert.equal(start.status, 200);
   assert.match(start.data.secret, /^[A-Z2-7]{32}$/);
-  assert.match(start.data.otpauth_uri, /^otpauth:\/\/totp\/LiftTrace%3Aalice\?secret=/);
+  assert.match(start.data.otpauth_uri, /^otpauth:\/\/totp\/RepBoard%3Aalice\?secret=/);
   assert.match(start.data.qr, /^data:image\/svg\+xml;base64,/);
   assert.match(Buffer.from(start.data.qr.split(',')[1], 'base64').toString(), /^<svg /);
 
@@ -524,7 +524,7 @@ test('an app from before two-step sign-in gets a plain error and no session', { 
   // The Android app's sign-in (lib/server-signin.js passwordSignIn) as it was before two-step sign-in.
   const signin = await import('../src/lib/server-signin.js');
   signin._useHttpForTests({ post: async () => ({ status: r.status, data: r.data }) });
-  await assert.rejects(signin.passwordSignIn('https://nt.example', 'bob', PW), /uses two-step sign-in\. Update LiftTrace/);
+  await assert.rejects(signin.passwordSignIn('https://nt.example', 'bob', PW), /uses two-step sign-in\. Update RepBoard/);
   // The web sign-in page as cached before: !res.ok || !data.user shows the error.
   assert.ok(r.status >= 400 && !r.data.user && !r.data.token && !r.cookie);
 });

@@ -15,9 +15,8 @@
 
   // Full key literals (not built from a suffix) so i18n:check can verify them.
   const HELP = [
-    { icon: 'star',       titleKey: 'settings_support.star',       descKey: 'settings_support.star_desc',       href: 'https://github.com/TraceApps/lifttrace' },
-    { icon: 'bug_report', titleKey: 'settings_support.report_bug', descKey: 'settings_support.report_bug_desc', href: 'https://github.com/TraceApps/lifttrace/issues/new/choose' },
-    { icon: 'translate',  titleKey: 'settings_support.translate',  descKey: 'settings_support.translate_desc',  href: 'https://hosted.weblate.org/engage/lifttrace/' },
+    { icon: 'star',       titleKey: 'settings_support.star',       descKey: 'settings_support.star_desc',       href: 'https://github.com/repboard/repboard' },
+    { icon: 'bug_report', titleKey: 'settings_support.report_bug', descKey: 'settings_support.report_bug_desc', href: 'https://github.com/repboard/repboard/issues/new/choose' },
   ];
 </script>
 

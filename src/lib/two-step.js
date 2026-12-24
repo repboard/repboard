@@ -75,7 +75,7 @@ export function callError(r, fallback) {
 
 /** Recovery codes as text to copy or keep: one a line, with what they are. */
 export function recoveryCodesText(codes, { account = '', server = '' } = {}) {
-  const head = ['LiftTrace recovery codes', account && `Account: ${account}`, server && `Server: ${server}`, 'Each code signs in once.'].filter(Boolean);
+  const head = ['RepBoard recovery codes', account && `Account: ${account}`, server && `Server: ${server}`, 'Each code signs in once.'].filter(Boolean);
   return [...head, '', ...codes].join('\n');
 }
 

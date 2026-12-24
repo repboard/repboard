@@ -1030,7 +1030,7 @@ function _cardioOn() {
 
 // Same meaning as the API's refusal (server/lib/cardio-log.js), worded for
 // Trace, which already runs inside LiftTrace.
-export const CARDIO_OFF = 'Cardio is off for this account. Turn on Track Cardio in LiftTrace under Settings > Workout.';
+export const CARDIO_OFF = 'Cardio is off for this account. Turn on Track Cardio in RepBoard under Settings > Workout.';
 
 async function _logCardio({ activity, duration_min, distance, distance_unit, avg_hr, notes, date } = {}) {
   // Logged while it's off, a session would sit where the Diary doesn't show

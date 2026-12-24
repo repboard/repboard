@@ -1,5 +1,9 @@
 # Roadmap
 
+> This is LiftTrace's roadmap as it stood when RepBoard was forked, kept for reference.
+> The issue numbers and versions in it are LiftTrace's. RepBoard's own plans are in its
+> [issues](https://github.com/repboard/repboard/issues).
+
 Ideas and planned enhancements. Grouped by area. No commitment to order or timeline.
 Items marked ~~strikethrough~~ have been implemented, with the version they were released in.
 "On dev" means the work is on the `dev` branch and goes out with the next release.

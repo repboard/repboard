@@ -575,7 +575,7 @@
     updates:        ['updates','update','upgrade','version','new version','changelog','release','releases','check for updates','auto-check','channel','stable','dev','dev-latest','beta','github','server update','docker','compose','docker-compose','check frequency','check interval','how often','hourly','daily','manual','manual only','cadence','banner','notification'],
     helpImprove:    ['diagnostics','logs','log','verbose','debug','bug','troubleshoot','report','clipboard'],
     support:        ['support','donate','donation','sponsor','github sponsors','ko-fi','kofi','tip','star','report a bug','bug','translate','weblate','help'],
-    about:          ['about','version','lifttrace','license','sister','nutritrace'],
+    about:          ['about','version','repboard','lifttrace','license','sister','nutritrace'],
   };
 
   // Search match: a settings sub-component declares its keyword bucket either
@@ -1040,7 +1040,7 @@
 
   <!-- Support + About: the app's own group, so they don't read as
        members of the Admin group above them. -->
-  <p class="settings-group-label">LiftTrace</p>
+  <p class="settings-group-label">RepBoard</p>
   <button class="section-toggle rail-btn" class:hidden={!sectionVisible(settingsQuery, 'support')} class:active={currentSection === 'support'} aria-current={currentSection === 'support' ? 'page' : undefined} on:click={() => toggleSection('support')}>
     <span class="material-symbols-rounded si">volunteer_activism</span>
     <span>{$_('settings.support.section')}</span>
@@ -1459,7 +1459,7 @@
     <p class="group-label">{$_('settings_main.group_app')}</p>
 
     <!-- ── Server Connection (native only — manages connection to a remote
-         LiftTrace server). PWA users have no "server connection" concept;
+         RepBoard server). PWA users have no "server connection" concept;
          their Log Out lives in My Profile. -->
     {#if isNative}
     <button class="section-toggle" class:hidden={!sectionVisible(settingsQuery, 'serverConnection')} on:click={() => toggleSection('serverConnection')}>
@@ -1517,7 +1517,7 @@
             <div style="padding:12px 16px;display:flex;flex-direction:column;gap:10px">
               <div class="form-group" style="margin:0">
                 <label class="form-label">{$_('settings_main.server.server_url')}</label>
-                <input class="form-input" type="url" placeholder="https://lifttrace.example.com" bind:value={serverUrlInput} on:input={() => signinOptions.typed(serverUrlInput)} on:blur={addressLeft} />
+                <input class="form-input" type="url" placeholder="https://repboard.example.com" bind:value={serverUrlInput} on:input={() => signinOptions.typed(serverUrlInput)} on:blur={addressLeft} />
               </div>
               <!-- The server's sign-in options (TraceApps/notetrace#36): SSO first,
                    and a failure to read them said with Retry, never a quietly
@@ -1673,7 +1673,7 @@
     {/if}
 
     <!-- ═══ LIFTTRACE (Support + About, always last) ══════════════════════ -->
-    <p class="group-label">LiftTrace</p>
+    <p class="group-label">RepBoard</p>
 
     <SettingsSupport
       visible={sectionVisible(settingsQuery, 'support')}

@@ -146,7 +146,7 @@ export function workoutToCsv(workout, weightUnit = 'lbs', libraryLoadTypes) {
 
   const csv = lines.join('\r\n') + '\r\n';
   const safeName = (wName || 'workout').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'workout';
-  const filename = `lifttrace-${date || 'untitled'}-${safeName}.csv`;
+  const filename = `repboard-${date || 'untitled'}-${safeName}.csv`;
   return { csv, filename };
 }
 
@@ -178,7 +178,7 @@ export async function exportWorkoutCsv(workout, weightUnit = 'lbs', libraryLoadT
     });
     try {
       await Share.share({
-        title: 'LiftTrace workout',
+        title: 'RepBoard workout',
         text: filename,
         url: writeRes?.uri,
         dialogTitle: 'Save workout CSV',

@@ -322,7 +322,7 @@
         </div>
         <span class="material-symbols-rounded wizard-done-icon">emoji_events</span>
         <h2 class="wizard-done-title">You're All Set!</h2>
-        <p class="wizard-done-sub">Welcome to LiftTrace. Loading your diary…</p>
+        <p class="wizard-done-sub">Welcome to RepBoard. Loading your diary…</p>
       </div>
     {:else}
     <!-- Top-bar Skip — visible past step 0, suppressed when PWA is forcing

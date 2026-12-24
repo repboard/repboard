@@ -7,18 +7,18 @@
 
 **A self-hosted, open-source training log for strength and conditioning: lifting, CrossFit-style WODs and Hyrox-style racing, in one place.**
 
-> **Status: early development.** RepBoard has just been forked from LiftTrace and is being reshaped. It is not ready to install yet: the code still says LiftTrace in places and the WOD features are not built. Watch or star the repository to follow along.
+> **Status: early development.** The features below work, but there is no release yet. To try it, run the `edge` image: see the [deployment guide](DEPLOY.md). Watch or star the repository to follow along.
 
 ## Why
 
 Most workout trackers are built for one of two things. Strength apps log sets and reps well but have no idea what an AMRAP is. WOD apps score class workouts but treat a heavy single as an afterthought, and they usually live in someone else's cloud. If you train both, you end up with two apps, or a notes field full of whiteboard text.
 
-RepBoard aims to be one log for both, running on your own server.
+RepBoard is one log for both, running on your own server.
 
-## What it will do
+## What it does
 
 - **Lifts with proper records**: your best for 1, 3, 5 and 10 reps on every lift, plus an estimated 1RM.
-- **WODs as real workouts**: For Time, AMRAP, EMOM, rounds and ladders, with a score (a time, or rounds + reps), a time cap and Rx or scaled.
+- **WODs as real workouts**: For Time, AMRAP, EMOM and ladders, with a score (a time, or rounds + reps), a time cap and Rx or scaled.
 - **Conditioning inside the workout**: runs, rows, bikes and ski ergs logged in metres or calories alongside the lifting, not in a separate diary.
 - **Benchmarks**: named workouts you repeat to measure progress, with your history and best result for each.
 - **Yours**: self-hosted with Docker, one SQLite file, works offline in the gym as a web app on your phone, and an API and MCP server so your own tools and AI agents can log a session for you.

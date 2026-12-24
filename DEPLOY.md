@@ -1,11 +1,11 @@
-# LiftTrace — Deployment Guide
+# RepBoard — Deployment Guide
 
 ## Quick Start
 
 ```bash
 # Clone and start
-git clone git@github.com:traceapps/lifttrace.git
-cd lifttrace
+git clone git@github.com:repboard/repboard.git
+cd repboard
 cp .env.example .env          # edit as needed
 docker compose up -d
 ```
@@ -24,7 +24,7 @@ server has a well-known blank-screen pitfall (below) and, being a separate
 origin, exercises a different request path than production.
 
 > Docker (`docker compose up -d`) pulls the published
-> `ghcr.io/traceapps/lifttrace:latest` image, which does **not** contain
+> `ghcr.io/repboard/repboard:edge` image, which does **not** contain
 > your local changes. To test a branch you must run one of the paths below
 > (or `docker build` a local image from the `Dockerfile`).
 
@@ -63,7 +63,7 @@ server restarted (or use `npm run dev` in `server/` for `--watch`).
 Almost always a **dev-only artifact of the Vite split setup (Path A)**, not a
 code bug. Two usual causes:
 
-1. **Stale PWA service worker.** LiftTrace registers a service worker; a
+1. **Stale PWA service worker.** RepBoard registers a service worker; a
    worker cached from an earlier session keeps serving a stale app shell
    while the real route content fails to load. Fix: DevTools → **Application**
    → **Service Workers** → **Unregister**, then **Storage** → **Clear site
@@ -80,32 +80,27 @@ to confirm whether a blank screen is your code or just the dev setup.
 
 ## Image tags
 
-Every release publishes a multi-arch (linux/amd64 + linux/arm64) image to
-**two registries** with an identical tag set. GHCR is primary; Docker Hub
-is a discoverability mirror. Both are first-class; pick whichever fits.
+Images are published to `ghcr.io/repboard/repboard`, for linux/amd64:
 
-- **`ghcr.io/traceapps/lifttrace`** (primary)
-- **`traceapps/lifttrace`** on [Docker Hub](https://hub.docker.com/r/traceapps/lifttrace) (mirror)
+| Tag | Updates when |
+|-----|--------------|
+| `ghcr.io/repboard/repboard:edge` | Every change merged to `main` |
+| `ghcr.io/repboard/repboard:latest` | Every release (none yet) |
 
-Two tags are published (examples below use GHCR; swap the prefix for
-Docker Hub if preferred):
-
-| Tag | Updates when | Use case |
-|-----|--------------|----------|
-| `ghcr.io/traceapps/lifttrace:latest` | Every stable release | Running the app |
-| `ghcr.io/traceapps/lifttrace:dev` | Every push to `dev` branch | Leading edge, not for production |
-
-There are no version-number tags (`:1`, `:1.4`, `:1.4.0`); the ones published
-for the first releases stopped updating and were retired. To hold a server on
-one exact build, pin it by digest
-(`ghcr.io/traceapps/lifttrace@sha256:...`; `docker inspect --format
-'{{index .RepoDigests 0}}' ghcr.io/traceapps/lifttrace:latest` prints the one you run).
+Until the first release, use `edge`, and take a backup before updating. To hold
+a server on one exact build, pin it by digest
+(`ghcr.io/repboard/repboard@sha256:...`; `docker inspect --format
+'{{index .RepoDigests 0}}' ghcr.io/repboard/repboard:edge` prints the one you run).
 
 ---
 
-## Testing the latest build
+## Coming from LiftTrace
 
-`ghcr.io/repboard/repboard:edge` is built from every change merged to `main`.
+RepBoard opens a LiftTrace database and restores a LiftTrace backup. Give it a
+copy, not the original: RepBoard has no programs or coaching, and going back is
+not tested. A few names keep LiftTrace's spelling so that existing data and
+integrations go on working: the database file (`lifttrace.db`), the export
+formats, and the `X-LiftTrace-*` webhook headers.
 
 ---
 
@@ -115,8 +110,8 @@ A minimal working setup:
 
 ```yaml
 services:
-  lifttrace:
-    image: ghcr.io/traceapps/lifttrace:latest
+  repboard:
+    image: ghcr.io/repboard/repboard:edge
     ports:
       - "3002:3002"
     volumes:
@@ -133,8 +128,8 @@ services:
 
 ```yaml
 services:
-  lifttrace:
-    image: ghcr.io/traceapps/lifttrace:latest
+  repboard:
+    image: ghcr.io/repboard/repboard:edge
     ports:
       - "3002:3002"
     volumes:
@@ -152,7 +147,7 @@ services:
       SMTP_SECURE: "false"      # true for port 465
       SMTP_USER: user@example.com
       SMTP_PASS: yourpassword
-      SMTP_FROM: '"LiftTrace" <noreply@example.com>'
+      SMTP_FROM: '"RepBoard" <noreply@example.com>'
 
       # Optional: session duration override (hours; 0 = never expires)
       # SESSION_HOURS: 720
@@ -178,13 +173,13 @@ services:
 | `METRICS_ENABLED` | No | `false` | `true` (or `1`, `yes`, `on`) serves Prometheus metrics for HTTP requests (`http_server_request_duration_seconds`, by method, route and status) at `/metrics` on `METRICS_PORT`. |
 | `METRICS_PORT` | No | `9464` | Port for `/metrics`, separate from `PORT` so metrics are never served through a public proxy or tunnel. Don't publish it outside your network. If the port is taken, the server logs a warning and runs without metrics. |
 | `RECOVERY_TOKEN` | No | (none) | Lockout-recovery token for Locked Out? on the login page. It can reset two-step sign-in for one account (the token must be 16 characters or more for this) or disable user management. Without it, both are off. |
-| `TWO_STEP_KEY` | No | generated | Key that locks two-step sign-in secrets, kept apart from `JWT_SECRET`. Unset, LiftTrace makes `two-step.key` next to the database (the `/data/db` volume) the first time someone sets up two-step sign-in, and keeps it across restarts. Set it (or `TWO_STEP_KEY_FILE`, 32 characters or more) only to keep it outside the data folder. If it changes or is lost, codes from authenticator apps stop working until reset: recovery codes still sign in. See [Two-step sign-in](#two-step-sign-in). |
+| `TWO_STEP_KEY` | No | generated | Key that locks two-step sign-in secrets, kept apart from `JWT_SECRET`. Unset, RepBoard makes `two-step.key` next to the database (the `/data/db` volume) the first time someone sets up two-step sign-in, and keeps it across restarts. Set it (or `TWO_STEP_KEY_FILE`, 32 characters or more) only to keep it outside the data folder. If it changes or is lost, codes from authenticator apps stop working until reset: recovery codes still sign in. See [Two-step sign-in](#two-step-sign-in). |
 | `OIDC_APP_LINK_TOKEN` | No | on | `off` refuses single sign-on from Android builds that take their sign-in in the deep link (from before the one-time code). See [Sessions](#sessions). |
 | `MAX_SESSION_HOURS` | No | `8760` (1 year) | Cap on JWT + cookie lifetime. The per-user setting in app_config can be lower than this but cannot exceed it. |
 | `INSECURE_COOKIES` | No | `0` | Set `1` to send the sign-in cookie over plain HTTP too. The cookie is HTTPS-only by default, so at a plain `http://` address other than `localhost` (a LAN IP, an Unraid WebUI link) the browser drops it and signing in loops back to the sign-in page; the sign-in and setup screens say so. Use `1` only on a trusted LAN, and leave it `0` behind HTTPS. See [Plain-HTTP LAN](https://traceapps.github.io/docs/getting-started/lan-http/). |
-| `FRAME_ANCESTORS` | No | (unset) | Addresses allowed to show LiftTrace inside a frame, several separated by spaces or commas (`https://*.example.com` covers a whole domain). By default only LiftTrace itself may, so no other site can frame it to trick a click. If you show LiftTrace inside a dashboard (Homarr, Organizr, Home Assistant), it shows blank after this update until you set `FRAME_ANCESTORS` to the dashboard's address, for example `FRAME_ANCESTORS=https://home.example.com`. Origins only; a path is ignored. A proxy that already sets its own frame-ancestors for the dashboard needs `FRAME_ANCESTORS` too. |
-| `BASE_URL` | No | — | Mount at a subpath instead of root (e.g. `/lifttrace`). See "Reverse Proxy with Subpath" below. |
-| `PUBLIC_URL` | No | unset | The full address people open the app at, subpath included (e.g. `https://lift.example.com` or `https://example.com/lifttrace`). Links in emails (password reset, invites, the weekly summary) use it. Unset, they use an address an admin has opened the app at; until an admin has opened it once, only an admin's own request sends an email. Never taken from request headers, so a forged Host can't point a reset link at someone else's site. The server also takes it as the app's own address when it refuses changes sent from other sites' pages: set it if your reverse proxy passes neither the public `Host` nor `X-Forwarded-Host`; otherwise changes from a browser are refused (403, `cross_site`) over plain http, and over https from older browsers without `Sec-Fetch-Site` (such as Safari before 16.4). |
+| `FRAME_ANCESTORS` | No | (unset) | Addresses allowed to show RepBoard inside a frame, several separated by spaces or commas (`https://*.example.com` covers a whole domain). By default only RepBoard itself may, so no other site can frame it to trick a click. If you show RepBoard inside a dashboard (Homarr, Organizr, Home Assistant), it shows blank after this update until you set `FRAME_ANCESTORS` to the dashboard's address, for example `FRAME_ANCESTORS=https://home.example.com`. Origins only; a path is ignored. A proxy that already sets its own frame-ancestors for the dashboard needs `FRAME_ANCESTORS` too. |
+| `BASE_URL` | No | — | Mount at a subpath instead of root (e.g. `/repboard`). See "Reverse Proxy with Subpath" below. |
+| `PUBLIC_URL` | No | unset | The full address people open the app at, subpath included (e.g. `https://lift.example.com` or `https://example.com/repboard`). Links in emails (password reset, invites, the weekly summary) use it. Unset, they use an address an admin has opened the app at; until an admin has opened it once, only an admin's own request sends an email. Never taken from request headers, so a forged Host can't point a reset link at someone else's site. The server also takes it as the app's own address when it refuses changes sent from other sites' pages: set it if your reverse proxy passes neither the public `Host` nor `X-Forwarded-Host`; otherwise changes from a browser are refused (403, `cross_site`) over plain http, and over https from older browsers without `Sec-Fetch-Site` (such as Safari before 16.4). |
 | `BACKUPS_PATH` | No | Inside uploads dir | Where full ZIP backups are stored |
 | `EXERCISE_SOURCES` | No | `wger,free-db` | Comma-separated list of exercise libraries to auto-seed on first boot. Options: `wger`, `free-db`, `exercisedb`, `exercisedb-oss`. |
 | `ALLOW_PRIVATE_RADIO_URLS` | No | `0` | Set `1` to let every account, and a single-user install, play radio stations on your own network (loopback, RFC1918, IPv6 ULA). An admin always can. Your music server (Navidrome, Jellyfin, Plex, Emby) doesn't need it. Cloud-metadata addresses stay blocked either way. |
@@ -193,7 +188,7 @@ services:
 | `SMTP_SECURE` | No | `false` | `true` for TLS (port 465), `false` for STARTTLS |
 | `SMTP_USER` | No | — | SMTP username |
 | `SMTP_PASS` | No | — | SMTP password |
-| `SMTP_FROM` | No | — | From address, e.g. `"LiftTrace" <noreply@example.com>` |
+| `SMTP_FROM` | No | — | From address, e.g. `"RepBoard" <noreply@example.com>` |
 | `AI_PROVIDER` | No | — | `claude` \| `openai` \| `gemini` \| `oai-compat`. If set, AI calls are proxied server-side and the provider/model/key fields are locked in Settings for all users. |
 | `AI_API_KEY` | No | — | API key for the chosen provider. Server-only, never reaches the browser. Optional when `AI_PROVIDER=oai-compat`. |
 | `AI_MODEL` | No | provider default | Optional model override (e.g. `claude-haiku-5-5`, `llama3.1:8b`). Required when `AI_PROVIDER=oai-compat`. |
@@ -216,7 +211,7 @@ services:
 
 ## Two-step sign-in
 
-People who sign in with a password can turn on two-step sign-in in Settings > Profile: after the password, LiftTrace asks for a 6-digit code from an authenticator app. Their secrets are locked with `two-step.key` in the database folder (or `TWO_STEP_KEY`), never stored in the clear; recovery codes are kept only as hashes. Back up the key file with the database: a backup restored on a server with another key keeps everyone's recovery codes working, but codes from authenticator apps can't be checked until two-step sign-in is reset.
+People who sign in with a password can turn on two-step sign-in in Settings > Profile: after the password, RepBoard asks for a 6-digit code from an authenticator app. Their secrets are locked with `two-step.key` in the database folder (or `TWO_STEP_KEY`), never stored in the clear; recovery codes are kept only as hashes. Back up the key file with the database: a backup restored on a server with another key keeps everyone's recovery codes working, but codes from authenticator apps can't be checked until two-step sign-in is reset.
 
 Getting back in, always for one account and never with SQL:
 
@@ -225,7 +220,7 @@ Getting back in, always for one account and never with SQL:
 3. **The owner**: Locked Out? on the sign-in page, with `RECOVERY_TOKEN` (16 characters or more) and the username. Or on the server:
 
    ```bash
-   docker exec -it lifttrace npm run reset-2fa -- <username>
+   docker exec -it repboard npm run reset-2fa -- <username>
    ```
 
    Run it with no username to list the accounts that have two-step sign-in on.
@@ -240,7 +235,7 @@ A sign-in lasts until it expires (Settings > Users > Session Duration, up to a y
 
 API tokens and MCP tokens are separate credentials: none of this signs them out, and each has its own Revoke in Settings > API Tokens. Creating a token asks for the password (and the two-step code when that's on); an account that signs in with single sign-on only must have signed in within the last 15 minutes. A token can expire after 30 days, 90 days or a year, or never; tokens made before this keep working.
 
-The phone app finishes single sign-on with a one-time code that only it can swap for its sign-in. Android builds from before that code get their sign-in in the deep link itself (`lifttrace://oidc-callback`), which another app on the phone could catch. They still sign in, and the server log says so each time; set `OIDC_APP_LINK_TOKEN=off` to refuse them (they're told to update LiftTrace). Off will become the default after the next main release.
+The phone app finishes single sign-on with a one-time code that only it can swap for its sign-in. Android builds from before that code get their sign-in in the deep link itself (`lifttrace://oidc-callback`), which another app on the phone could catch. They still sign in, and the server log says so each time; set `OIDC_APP_LINK_TOKEN=off` to refuse them (they're told to update RepBoard). Off will become the default after the next main release.
 
 ---
 
@@ -256,7 +251,7 @@ Opening the app from another device at a plain `http://` address (a LAN IP, an U
 
 ## Cloudflare Tunnel (optional)
 
-If you use Cloudflare Tunnel for external access, no special LiftTrace configuration is needed. Set your OIDC redirect URIs to the tunnel's public URL (e.g. `https://lifttrace.example.com/api/auth/oidc/callback/1`) when configuring OIDC providers.
+If you use Cloudflare Tunnel for external access, no special RepBoard configuration is needed. Set your OIDC redirect URIs to the tunnel's public URL (e.g. `https://repboard.example.com/api/auth/oidc/callback/1`) when configuring OIDC providers.
 
 **Free-tier upload limit**: Cloudflare's free plan caps proxied request bodies at **100 MB**. Normal use (auth, sync, exercise media) is well under this, but a full-backup *restore* upload can exceed it on accounts with many videos or imported workout history. Either run the restore from your local network (bypassing the tunnel), upgrade to a paid plan, or split the backup. Browsing and creating backups is fine — only restore-upload is affected.
 
@@ -264,15 +259,15 @@ If you use Cloudflare Tunnel for external access, no special LiftTrace configura
 
 ## Behind a Sign-In Proxy
 
-Behind a sign-in proxy (an Authentik or Authelia outpost, VoidAuth, Cloudflare Access), let `/api/*` through to LiftTrace without it. Apps, scripts and MCP clients can't sign in to the proxy; LiftTrace signs people in itself, with SSO when OIDC is set up (its callback is under `/api/auth/oidc/`).
+Behind a sign-in proxy (an Authentik or Authelia outpost, VoidAuth, Cloudflare Access), let `/api/*` through to RepBoard without it. Apps, scripts and MCP clients can't sign in to the proxy; RepBoard signs people in itself, with SSO when OIDC is set up (its callback is under `/api/auth/oidc/`).
 
 ## Reverse Proxy with Subpath
 
-To run LiftTrace behind a reverse proxy at a subpath (e.g. `https://example.com/lifttrace/`), set the `BASE_URL` environment variable to the path prefix:
+To run RepBoard behind a reverse proxy at a subpath (e.g. `https://example.com/repboard/`), set the `BASE_URL` environment variable to the path prefix:
 
 ```yaml
 environment:
-  - BASE_URL=/lifttrace
+  - BASE_URL=/repboard
 ```
 
 The path must start with `/` and must NOT have a trailing slash. Empty (the default) keeps the app at root, identical to the previous behavior — no change for existing deployments.
@@ -283,7 +278,7 @@ With `BASE_URL` set, the app's assets, API routes, service worker, and image URL
 
 ```caddyfile
 example.com {
-  handle /lifttrace/* {
+  handle /repboard/* {
     reverse_proxy localhost:3002
   }
 }
@@ -294,8 +289,8 @@ example.com {
 ### nginx
 
 ```nginx
-location /lifttrace/ {
-  proxy_pass http://localhost:3002/lifttrace/;  # trailing slash on both sides
+location /repboard/ {
+  proxy_pass http://localhost:3002/repboard/;  # trailing slash on both sides
   proxy_set_header Host $host;
   proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
   proxy_set_header X-Forwarded-Proto $scheme;
@@ -306,13 +301,13 @@ location /lifttrace/ {
 
 ```yaml
 labels:
-  - "traefik.http.routers.lifttrace.rule=PathPrefix(`/lifttrace`)"
+  - "traefik.http.routers.repboard.rule=PathPrefix(`/repboard`)"
   # No StripPrefix middleware — pass the full path through.
 ```
 
 ### OIDC callback URLs at a subpath
 
-When you configure an OIDC provider, register the callback URL with the IdP **including the prefix**, for example `https://example.com/lifttrace/api/auth/oidc/callback/1`. Enter the same URL in `OIDC_REDIRECT_URIS`, or in the provider's Redirect URIs under Settings → Authentication. The provider redirects back through your reverse proxy to the prefixed path, the app handles it, and the OIDC flow completes.
+When you configure an OIDC provider, register the callback URL with the IdP **including the prefix**, for example `https://example.com/repboard/api/auth/oidc/callback/1`. Enter the same URL in `OIDC_REDIRECT_URIS`, or in the provider's Redirect URIs under Settings → Authentication. The provider redirects back through your reverse proxy to the prefixed path, the app handles it, and the OIDC flow completes.
 
 ### Service worker and PWA install
 
@@ -332,7 +327,7 @@ Data is in bind-mounted volumes and persists across updates.
 **Upgrading to 1.3.0 or later from an earlier version:** the container now
 listens on `3002` instead of `3003`. Change the right-hand side of your
 compose mapping from `"3002:3003"` to `"3002:3002"`, and point any reverse
-proxy that talks to the container directly (`lifttrace:3003`, a Traefik
+proxy that talks to the container directly (`repboard:3003`, a Traefik
 `loadbalancer.server.port` label) at `3002`. If you set `PORT` yourself, nothing
 changes.
 
@@ -342,11 +337,11 @@ changes.
 
 The container supports Docker/Swarm-style `*_FILE` environment variables. For any server environment variable, you can provide a mounted file path instead of the raw value:
 
-- `JWT_SECRET_FILE=/run/secrets/lifttrace_jwt_secret`
-- `RECOVERY_TOKEN_FILE=/run/secrets/lifttrace_recovery_token`
-- `TWO_STEP_KEY_FILE=/run/secrets/lifttrace_two_step_key`
-- `SMTP_PASS_FILE=/run/secrets/lifttrace_smtp_pass`
-- `AI_API_KEY_FILE=/run/secrets/lifttrace_ai_api_key`
+- `JWT_SECRET_FILE=/run/secrets/repboard_jwt_secret`
+- `RECOVERY_TOKEN_FILE=/run/secrets/repboard_recovery_token`
+- `TWO_STEP_KEY_FILE=/run/secrets/repboard_two_step_key`
+- `SMTP_PASS_FILE=/run/secrets/repboard_smtp_pass`
+- `AI_API_KEY_FILE=/run/secrets/repboard_ai_api_key`
 
 Rules:
 
@@ -358,21 +353,21 @@ Example Compose snippet:
 
 ```yaml
 services:
-  lifttrace:
-    image: ghcr.io/traceapps/lifttrace:latest
+  repboard:
+    image: ghcr.io/repboard/repboard:edge
     environment:
       DB_PATH: /data/db/lifttrace.db
       UPLOADS_PATH: /data/uploads
-      JWT_SECRET_FILE: /run/secrets/lifttrace_jwt_secret
-      SMTP_PASS_FILE: /run/secrets/lifttrace_smtp_pass
+      JWT_SECRET_FILE: /run/secrets/repboard_jwt_secret
+      SMTP_PASS_FILE: /run/secrets/repboard_smtp_pass
     secrets:
-      - lifttrace_jwt_secret
-      - lifttrace_smtp_pass
+      - repboard_jwt_secret
+      - repboard_smtp_pass
 
 secrets:
-  lifttrace_jwt_secret:
+  repboard_jwt_secret:
     file: ./secrets/jwt_secret.txt
-  lifttrace_smtp_pass:
+  repboard_smtp_pass:
     file: ./secrets/smtp_pass.txt
 ```
 

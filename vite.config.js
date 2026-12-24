@@ -151,7 +151,7 @@ export default defineConfig({
       manifest: {
         name: 'RepBoard',
         short_name: 'RepBoard',
-        description: 'Trace Every Rep — Personal Weightlifting Tracker',
+        description: 'Lifting, WODs and race training in one self-hosted log',
         theme_color: '#0A0B0F',
         background_color: '#0A0B0F',
         display: 'standalone',

@@ -1,5 +1,5 @@
 name: Feature Request
-description: Suggest something new for LiftTrace, or a change to how something works.
+description: Suggest something new for RepBoard, or a change to how something works.
 title: '[Feature] '
 labels:
 - enhancement
@@ -13,7 +13,7 @@ body:
   attributes:
     label: Before You Post
     options:
-    - label: I searched the open and closed [issues](https://github.com/TraceApps/lifttrace/issues?q=is%3Aissue) and the [roadmap](https://github.com/TraceApps/lifttrace/blob/main/ROADMAP.md), and nobody has asked for this yet.
+    - label: I searched the open and closed [issues](https://github.com/repboard/repboard/issues?q=is%3Aissue) and the [roadmap](https://github.com/repboard/repboard/blob/main/ROADMAP.md), and nobody has asked for this yet.
       required: true
 - type: textarea
   id: problem

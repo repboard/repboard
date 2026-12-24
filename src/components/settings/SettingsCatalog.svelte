@@ -415,7 +415,7 @@
         <div class="cc-template-row">
           <a class="btn btn-secondary cc-template-btn"
             href={resolveAssetUrl('/lifttrace-catalog-template.json')}
-            download="lifttrace-catalog-template.json"
+            download="repboard-catalog-template.json"
             on:click={downloadTemplate}>
             <span class="material-symbols-rounded" style="font-size:16px">download</span>
             {$_('settings_catalog.download_template')}

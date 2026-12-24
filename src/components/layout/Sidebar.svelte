@@ -93,7 +93,7 @@
       <img class="brand-icon" src={iconUrl('/icons/icon-192.png')} alt="RepBoard" />
       <div class="brand-text">
         <span class="brand-name">RepBoard</span>
-        <span class="brand-tagline">Track Every Rep — Personal Weightlifting Tracker</span>
+        <span class="brand-tagline">Lifting, WODs and Race Training in One Log</span>
       </div>
     </div>
 

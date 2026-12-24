@@ -630,7 +630,7 @@
 
 <style>
   /* The shared Two-Step Sign-In card (nutritrace#222) spaces its rows with gap,
-     which LiftTrace's .card (a block) doesn't give it. */
+     which RepBoard's .card (a block) doesn't give it. */
   :global(.ts-card.settings-card) { display: flex; flex-direction: column; }
   .page { min-height: 100dvh; background: var(--bg); padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 16px); }
 

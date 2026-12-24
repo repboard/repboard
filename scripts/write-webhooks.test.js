@@ -277,7 +277,7 @@ test('cardio off: REST and MCP refuse with code cardio_disabled and send nothing
   const viaRest = await sent('cardio.logged', () => rest('POST', '/cardio', { activity: 'Run', duration_min: 30, date: DAY }));
   assert.equal(viaRest.out.status, 400);
   assert.equal(viaRest.out.data.code, 'cardio_disabled');
-  assert.match(viaRest.out.data.error, /^Cardio is off for this account\. Turn on Track Cardio in LiftTrace under Settings > Workout\./);
+  assert.match(viaRest.out.data.error, /^Cardio is off for this account\. Turn on Track Cardio in RepBoard under Settings > Workout\./);
   assert.equal(viaRest.all.length, 0);
 
   const viaMcp = await sent('cardio.logged', () => mcp('log_cardio', { activity: 'Run', duration_min: 30, date: DAY }));

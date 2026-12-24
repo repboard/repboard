@@ -24,7 +24,7 @@
     const url = URL.createObjectURL(new Blob([text + '\n'], { type: 'text/plain' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = `lifttrace-recovery-codes${account ? `-${account}` : ''}.txt`;
+    a.download = `repboard-recovery-codes${account ? `-${account}` : ''}.txt`;
     document.body.appendChild(a);
     a.click();
     a.remove();

@@ -266,12 +266,12 @@ export function resolveUser(provider, claims) {
     // Required for everyone and not set up yet counts too: the password
     // path would make them set it up first.
     if (localByEmail && (twoStepEnabled(localByEmail.id) || (twoStepRequired() && localByEmail.password_hash))) {
-      throw new Error(`Your ${provider.display_name || 'OIDC'} account matches a LiftTrace account that uses two-step sign-in. Sign in with your password and code once, then link this provider from Profile, Linked Accounts.`);
+      throw new Error(`Your ${provider.display_name || 'OIDC'} account matches a RepBoard account that uses two-step sign-in. Sign in with your password and code once, then link this provider from Profile, Linked Accounts.`);
     }
     // An email changed with a session alone, not confirmed since, links
     // nothing: a stolen session could set its own email (nutritrace#222).
     if (localByEmail && emailUnconfirmed(localByEmail)) {
-      throw new Error(`Your ${provider.display_name || 'OIDC'} account matches a LiftTrace account whose email was changed and not confirmed yet. Sign in with your password and confirm the email in Profile, or link this provider from Profile, Linked Accounts.`);
+      throw new Error(`Your ${provider.display_name || 'OIDC'} account matches a RepBoard account whose email was changed and not confirmed yet. Sign in with your password and confirm the email in Profile, or link this provider from Profile, Linked Accounts.`);
     }
     if (localByEmail) {
       db.prepare(
@@ -290,7 +290,7 @@ export function resolveUser(provider, claims) {
   if (email) {
     const collision = db.prepare(`SELECT id FROM users WHERE email = ?`).get(email);
     if (collision && (!autoLink || !emailVerified)) {
-      throw new Error(`Your ${provider.display_name || 'OIDC'} account matches an existing LiftTrace user. Sign in the usual way once, then link this provider from Profile → Linked accounts. After that, SSO will sign you in directly.`);
+      throw new Error(`Your ${provider.display_name || 'OIDC'} account matches an existing RepBoard user. Sign in the usual way once, then link this provider from Profile → Linked accounts. After that, SSO will sign you in directly.`);
     }
   }
 
@@ -312,7 +312,7 @@ export function resolveUser(provider, claims) {
     return { user: newUser, created: true, linked: true };
   }
 
-  throw new Error('No LiftTrace account is linked to this identity. Ask your admin to enable Auto-register new users on this provider, or have them invite you first.');
+  throw new Error('No RepBoard account is linked to this identity. Ask your admin to enable Auto-register new users on this provider, or have them invite you first.');
 }
 
 /**
@@ -342,7 +342,7 @@ export function linkUser(userId, providerId, sub, emailVerified) {
     `SELECT user_id FROM user_oidc_links WHERE oidc_provider_id = ? AND oidc_sub = ?`
   ).get(providerId, sub);
   if (existing && existing.user_id !== userId) {
-    throw new Error('This provider identity is already linked to a different LiftTrace account.');
+    throw new Error('This provider identity is already linked to a different RepBoard account.');
   }
   if (existing) return;
   db.prepare(

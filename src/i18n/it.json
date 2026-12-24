@@ -1121,7 +1121,7 @@
     },
     "presets": {
       "custom_name": "Personalizzato / OIDC generico",
-      "auth0_help": "Auth0 aggiunge i claim personalizzati sotto un URL con namespace come \"https://lifttrace.app/roles\". Per ora lascia vuoto il claim admin e chiedi all'amministratore del tenant di creare una regola che esponga l'appartenenza ai ruoli.",
+      "auth0_help": "Auth0 aggiunge i claim personalizzati sotto un URL con namespace come \"https://repboard.example.com/roles\". Per ora lascia vuoto il claim admin e chiedi all'amministratore del tenant di creare una regola che esponga l'appartenenza ai ruoli.",
       "authelia_help": "L'URL dell'emittente di Authelia è l'URL radice su cui Authelia è servito, senza percorso finale.",
       "authentik_help": "L'URL dell'emittente è l'\"OpenID Configuration Issuer\" mostrato nella pagina Provider di Authentik. Assicurati che la tua Application usi un Provider OAuth2/OIDC e di aver aggiunto il redirect URI mostrato sopra all'elenco di quelli consentiti.",
       "google_help": "L'URL dell'emittente di Google è fisso. I claim di gruppo/ruolo non sono disponibili con gli scope standard, quindi la mappatura del ruolo admin è nascosta per questo provider; promuovi a mano gli utenti Google dopo il primo accesso.",
@@ -1310,13 +1310,13 @@
       "ntfy_url": "URL del server ntfy",
       "ntfy_url_ph": "https://ntfy.sh",
       "ntfy_topic": "Topic",
-      "ntfy_topic_ph": "lifttrace",
+      "ntfy_topic_ph": "repboard",
       "ntfy_token": "Token di accesso (opzionale)",
       "ntfy_token_ph": "Bearer token",
       "apprise_url": "URL server Apprise",
       "apprise_url_ph": "http://apprise:8000",
       "apprise_tag": "Tag (facoltativo)",
-      "apprise_tag_ph": "lifttrace",
+      "apprise_tag_ph": "repboard",
       "show": "Mostra"
     },
     "toast": {
@@ -1589,9 +1589,7 @@
     "feature_pwa": "PWA — installabile su qualsiasi dispositivo",
     "disclaimer_ai": "Le risposte di Trace AI possono essere errate o incomplete; considerale un punto di partenza, non un sostituto del giudizio umano o del parere di un professionista. I dati della libreria esercizi provengono da database pubblici (wger, Free Exercise DB, facoltativamente ExerciseDB tramite RapidAPI) e possono contenere imprecisioni. L'uso è a tuo rischio.",
     "description": "Tieni traccia di ogni ripetizione — Tracker personale di sollevamento pesi. RepBoard è un tracker di allenamenti self-hosted pensato per la privacy. I tuoi dati stanno sul tuo server, non nel cloud. Include diario degli allenamenti, allenamenti benchmark, libreria di esercizi da più fonti, coaching AI, statistiche e altro.",
-    "feature_self_hosted": "Self-hosted — i tuoi dati, il tuo server",
-    "family_line_prefix": "Fa parte della famiglia ",
-    "family_line_suffix": " ."
+    "feature_self_hosted": "Self-hosted — i tuoi dati, il tuo server"
   },
   "trace_ai": {
     "voice_error": "Errore vocale: {reason}",
@@ -1915,16 +1913,13 @@
     "save_failed": "Impossibile salvare l'impostazione predefinita: {msg}"
   },
   "settings_support": {
-    "lead": "RepBoard è gratuito e lo sarà sempre. Il sostegno è facoltativo e non sblocca nulla.",
     "kofi": "Ko-fi",
     "github_sponsors": "GitHub Sponsors",
     "other_ways": "Altri modi per aiutare",
     "star": "Metti una stella su GitHub",
     "star_desc": "Le stelle sono il modo in cui i progetti self-hosted vengono scoperti.",
     "report_bug": "Segnala un bug",
-    "report_bug_desc": "Una segnalazione chiara risolve il problema per tutti quelli che lo incontrano.",
-    "translate": "Aiuta a tradurre",
-    "translate_desc": "Rendi RepBoard utilizzabile nella tua lingua, su Weblate."
+    "report_bug_desc": "Una segnalazione chiara risolve il problema per tutti quelli che lo incontrano."
   },
   "set_video": {
     "title": "Filma una serie",
@@ -2118,7 +2113,7 @@
     "https_guide": "Come configurare HTTPS",
     "unreachable": "Impossibile raggiungere {url}. Controlla l'indirizzo e che questo telefono sia sulla stessa rete o VPN del server.",
     "not_encrypted": "Non cifrato",
-    "invalid_address": "Inserisci un indirizzo che inizi con http:// o https://, ad esempio https://lifttrace.example.com.",
+    "invalid_address": "Inserisci un indirizzo che inizi con http:// o https://, ad esempio https://repboard.example.com.",
     "blocked": "L'HTTP semplice verso {origin} non è consentito. Usa un indirizzo https://, oppure un server sulla tua rete."
   },
   "server_signin": {

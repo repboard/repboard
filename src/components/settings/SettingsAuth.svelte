@@ -490,7 +490,7 @@
               <label class="form-label">{$_('settings_auth.form.redirect_uris')}</label>
               {#each oidcEditing.redirect_uris as uri, i}
                 <div style="display:flex;gap:6px;margin-bottom:4px">
-                  <input class="input" style="flex:1" bind:value={oidcEditing.redirect_uris[i]} placeholder="https://lifttrace.app/api/auth/oidc/callback/{oidcEditing.id || ':providerId'}" />
+                  <input class="input" style="flex:1" bind:value={oidcEditing.redirect_uris[i]} placeholder="https://repboard.example.com/api/auth/oidc/callback/{oidcEditing.id || ':providerId'}" />
                   {#if oidcEditing.redirect_uris.length > 1}
                     <button class="btn-icon" on:click={() => removeRedirectUri(i)} title={$_('settings_auth.form.remove_title')}><span class="material-symbols-rounded">close</span></button>
                   {/if}

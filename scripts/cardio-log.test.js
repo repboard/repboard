@@ -137,7 +137,7 @@ test('isCardioEnabled is off unless the setting is stored as true', () => {
 test('the off message names the switch, where it is, and what to do with an older Android app', () => {
   assert.match(CARDIO_OFF_MESSAGE, /Track Cardio/);
   assert.match(CARDIO_OFF_MESSAGE, /Settings > Workout/);
-  assert.match(CARDIO_OFF_MESSAGE, /Update the app, or turn it on in LiftTrace in a browser/);
+  assert.match(CARDIO_OFF_MESSAGE, /Update the app, or turn it on in RepBoard in a browser/);
 });
 
 test('checkApiCardioInput refuses what the app route would quietly drop or change', () => {

@@ -63,14 +63,14 @@ export async function getStatus() {
 }
 
 /** Trigger the OS biometric prompt. Returns true on success, false on cancel/fail. */
-export async function authenticate(reason = 'Sign in to LiftTrace') {
+export async function authenticate(reason = 'Sign in to RepBoard') {
   const p = _getPlugin();
   if (!p) return false;
   try {
     await p.authenticate({
       reason,
       cancelTitle: 'Use Password',
-      androidTitle: 'LiftTrace',
+      androidTitle: 'RepBoard',
       androidSubtitle: reason,
       androidConfirmationRequired: false,
     });

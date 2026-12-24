@@ -79,7 +79,7 @@ export function parseGarminFit(buffer, userUnit) {
   if (setMesgs.length === 0) {
     const sport = sessionMesgs[0]?.sport;
     const hint  = sport && sport !== 'training'
-      ? `This looks like a ${sport} activity; LiftTrace only imports strength training.`
+      ? `This looks like a ${sport} activity; RepBoard only imports strength training.`
       : 'No strength-training sets found in the file. Try NutriTrace federation for cardio + wellness data.';
     throw new Error(hint);
   }
