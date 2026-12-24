@@ -300,7 +300,7 @@ const _EDIT_FIELDS = [
   [/^\/api\/programs\/\d+$/, ['name', 'description', 'goal', 'visibility', 'duration_weeks', 'advance_mode', 'on_complete']],
   [/^\/api\/templates\/\d+$/, ['name', 'day_label']],
   [/^\/api\/exercises\/\d+$/, ['name', 'category', 'primary_muscles', 'secondary_muscles', 'equipment', 'instructions', 'tips', 'img_url', 'gif_url', 'video_url', 'load_type', 'set_type']],
-  [/^\/api\/workout\/\d{4}-\d{2}-\d{2}$/, ['name', 'notes', 'duration_min', 'completed', 'program_week', 'program_id', 'template_id']],
+  [/^\/api\/workout\/\d{4}-\d{2}-\d{2}$/, ['name', 'notes', 'duration_min', 'completed', 'program_week', 'program_id', 'template_id', 'wod']],
 ];
 const _norm = (v) => {
   if (v === undefined || v === '') v = null;

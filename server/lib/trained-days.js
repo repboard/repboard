@@ -33,7 +33,7 @@ export function trainedDateSet(userId, { start = null, end = null, cardio } = {}
   if (end) { range.push('date <= ?'); params.push(end); }
   const and = range.length ? ` AND ${range.join(' AND ')}` : '';
   const workouts = db.prepare(
-    `SELECT date, exercises FROM workout_log WHERE ${_who(userId)} AND deleted_at IS NULL${and}`
+    `SELECT date, exercises, wod FROM workout_log WHERE ${_who(userId)} AND deleted_at IS NULL${and}`
   ).all(..._args(userId, ...params));
   const on = cardioCounts(userId, cardio);
   const sessions = on

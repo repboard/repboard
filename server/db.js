@@ -529,6 +529,9 @@ addColumnIfMissing('program_assignments', 'week_cursor_pinned_at', 'week_cursor_
 // Persisted (not derived) so a past session keeps its week after the athlete
 // advances — a logged Week 2 always reads Week 2.
 addColumnIfMissing('workout_log', 'program_week', 'program_week INTEGER');
+// The session's WOD: format, Rx or scaled, score (JSON, src/lib/wod.js).
+// One field, merged whole: a score means nothing without its format.
+addColumnIfMissing('workout_log', 'wod', 'wod TEXT');
 // Library-level load_type default (issue #24). NULL = unset.
 addColumnIfMissing('exercises', 'load_type', 'load_type TEXT DEFAULT NULL');
 // Library-level set type (issue #89): 'reps' | 'time', NULL = unset. Timed

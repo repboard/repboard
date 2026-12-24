@@ -11,7 +11,7 @@
  * (lib/excused-days.js).
  */
 export const SYNC_FIELDS = {
-  workout_log: ['name', 'notes', 'duration_min', 'completed', 'program_week', 'program_id', 'template_id'],
+  workout_log: ['name', 'notes', 'duration_min', 'completed', 'program_week', 'program_id', 'template_id', 'wod'],
   exercises: [
     'name', 'category', 'primary_muscles', 'secondary_muscles', 'equipment', 'instructions', 'tips',
     'img_url', 'gif_url', 'video_url', 'load_type', 'set_type',
@@ -34,6 +34,7 @@ export const SYNC_GROUPS = {
 
 /** Fields that hold JSON: compared by what they hold, as text or parsed. */
 export const SYNC_JSON = {
+  workout_log: ['wod'],
   exercises: ['primary_muscles', 'secondary_muscles', 'equipment'],
 };
 

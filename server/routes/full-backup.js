@@ -321,8 +321,8 @@ function restoreFromZip(zip) {
 
     // session_seq: the order of a day's workouts (issue #76); 0, as at
     // upgrade, in a backup from before it.
-    const insWorkout = db.prepare(`INSERT OR IGNORE INTO workout_log (id,user_id,date,template_id,program_id,name,exercises,notes,duration_min,completed,created_at,program_week,field_times,deleted_at,session_seq) VALUES (@id,@user_id,@date,@template_id,@program_id,@name,@exercises,@notes,@duration_min,@completed,@created_at,@program_week,@field_times,@deleted_at,@session_seq)`);
-    for (const w of data.workout_log || []) insWorkout.run({ ..._withField(_withField(_withField(w, 'program_week'), 'field_times'), 'deleted_at'), session_seq: w.session_seq ?? 0 });
+    const insWorkout = db.prepare(`INSERT OR IGNORE INTO workout_log (id,user_id,date,template_id,program_id,name,exercises,notes,duration_min,completed,created_at,program_week,field_times,deleted_at,session_seq,wod) VALUES (@id,@user_id,@date,@template_id,@program_id,@name,@exercises,@notes,@duration_min,@completed,@created_at,@program_week,@field_times,@deleted_at,@session_seq,@wod)`);
+    for (const w of data.workout_log || []) insWorkout.run({ ..._withField(_withField(_withField(w, 'program_week'), 'field_times'), 'deleted_at'), session_seq: w.session_seq ?? 0, wod: w.wod ?? null });
 
     // Exercises and sets deleted inside a workout or workout day
     // (workout_tombstones): what keeps a device that still holds one from

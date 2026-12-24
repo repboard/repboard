@@ -11,6 +11,8 @@
   import { showError, showSuccess } from '../stores/toast.js';
   import { confirmDialog } from '../stores/confirmDialog.js';
   import ExerciseInfo from '../components/exercises/ExerciseInfo.svelte';
+  import RepMaxes from '../components/exercises/RepMaxes.svelte';
+  import { repMaxesOf } from '../lib/rep-max.js';
   import ExerciseEditor from '../components/exercises/ExerciseEditor.svelte';
   import Spinner from '../components/ui/Spinner.svelte';
   import { findSimilarExercises } from '../lib/exerciseSimilarity.js';
@@ -110,6 +112,7 @@
     return kinds.find(k => k !== 'reps') || 'reps';
   })();
   $: detailTimed = detailKind !== 'reps';
+  $: repMaxes = repMaxesOf(history);
   $: detailUnit = distanceUnitOf({ exercise_id: exercise?.id, exercise_name: exercise?.name, distance_unit: history.find(h => h.distance_unit)?.distance_unit },
     $weightUnit === 'lbs', $exerciseDistanceUnits);
   const _amountOf = (s) => Number(s?.[SET_TYPE_FIELD[detailKind]]) || 0;
@@ -229,6 +232,10 @@
       </button>
 
       <ExerciseInfo {exercise} {pr} {history} />
+
+      {#if detailKind === 'reps' && Object.keys(repMaxes).length > 0}
+        <RepMaxes repMax={repMaxes} unit={$weightUnit} />
+      {/if}
 
       {#if progressSvg}
         <div class="progress-card">

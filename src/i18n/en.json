@@ -901,6 +901,7 @@
   },
   "exercise_detail": {
     "deleted":               "Exercise deleted",
+    "rep_maxes":            "Rep Maxes",
     "top_set_over_time":     "Top Set Over Time",
     "longest_hold_over_time": "Longest Hold Over Time",
     "longest_distance_over_time": "Longest Distance Over Time",
@@ -911,6 +912,53 @@
     "confirm": {
       "delete_title": "Delete \"{name}\"?",
       "delete_msg":   "This removes the exercise from your library. Any workouts that logged it keep their history — only the link breaks."
+    }
+  },
+  "wod": {
+    "title": "WOD",
+    "add_aria": "Add WOD",
+    "edit_aria": "Edit WOD",
+    "delete_aria": "Delete WOD",
+    "empty": "No WOD logged for this day.",
+    "no_score": "No score yet",
+    "format": {
+      "for_time": "For Time",
+      "amrap": "AMRAP",
+      "emom": "EMOM",
+      "ladder": "Ladder"
+    },
+    "format_label": "Format",
+    "benchmark_label": "Benchmark",
+    "benchmark_placeholder": "Choose a benchmark (optional)",
+    "name_label": "Name",
+    "name_placeholder": "Name (optional)",
+    "description_label": "Description",
+    "description_placeholder": "Description (optional)",
+    "cap_label": "Time cap (min)",
+    "cap_placeholder": "20",
+    "scaling_label": "Scaling",
+    "scaling": {
+      "rx": "Rx",
+      "scaled": "Scaled"
+    },
+    "score_label": "Score",
+    "score_time_label": "Score (time)",
+    "score_time_placeholder": "mm:ss",
+    "hit_time_cap": "Hit the time cap",
+    "reps_completed_label": "Reps completed",
+    "rounds_label": "Rounds",
+    "extra_reps_label": "Extra reps",
+    "reps_label": "Reps",
+    "errors": {
+      "time_invalid": "Enter a time like mm:ss",
+      "cap_invalid": "Time cap must be a number",
+      "rounds_invalid": "Rounds must be a number",
+      "reps_invalid": "Reps must be a number",
+      "invalid": "Enter a valid WOD"
+    },
+    "confirm": {
+      "delete_title": "Delete WOD?",
+      "delete_msg": "Remove the {name} WOD for this day?"
     }
   },
   "settings_federation": {
@@ -1493,6 +1541,7 @@
       "overview": "Overview",
       "progress": "Exercise Progress",
       "records":  "Records",
+      "wods":     "WODs",
       "volume":   "Volume",
       "freq":     "Frequency",
       "weight":   "Body Measurements",
@@ -1625,6 +1674,18 @@
     "load_failed":          "Failed to load stats",
     "load_failed_detail":   "Some statistics couldn't be loaded, so the numbers below may be incomplete.",
     "retry":                "Retry"
+  },
+  "wod_history": {
+    "empty":    "No named WOD has a score yet. Log one on the Diary.",
+    "attempts": "{n, plural, one {# attempt} other {# attempts}}",
+    "rx":       "Rx",
+    "scaled":   "Scaled",
+    "formats": {
+      "for_time": "For Time",
+      "amrap":    "AMRAP",
+      "emom":     "EMOM",
+      "ladder":   "Ladder"
+    }
   },
   "gym_tools": {
     "plates":          "Plates",

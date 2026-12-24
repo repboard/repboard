@@ -13,7 +13,7 @@
  */
 import { setVolume, resolveLoadType, isRepSet, newRecord, accumulateRecord } from './volume.js';
 import { normalizeMuscle } from './muscle-groups.js';
-import { trainedDates, weeklyGoal, excusedOnly } from '../../src/lib/trained-day.js';
+import { trainedDates, weeklyGoal, excusedOnly, workoutCounts } from '../../src/lib/trained-day.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -86,9 +86,9 @@ export function buildWeeklySummary({ workouts, library = new Map(), today, goal 
       }
     }
 
-    // A session is a workout with at least one completed working set; a day
-    // opened and never logged is not training.
-    if (bucket && workingSets > 0) {
+    // A session is a workout with at least one completed working set, or a
+    // WOD with a score; a day opened and never logged is not training.
+    if (bucket && (workingSets > 0 || workoutCounts(row))) {
       bucket.sessions++;
       bucket.minutes += Number(row.duration_min) > 0 ? Number(row.duration_min) : 0;
     }
