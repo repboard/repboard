@@ -1690,6 +1690,17 @@
   "gym_tools": {
     "plates":          "Plates",
     "convert":         "Convert",
+    "percent":         "% Work",
+    "percent_work": {
+      "label":           "Strength line",
+      "placeholder":     "Back squat 5x3 @ 75%",
+      "load_failed":     "Couldn't load your records. Try again in a moment.",
+      "from_1rm":        "From your estimated 1RM of {weight} {unit}, rounded to {step} {unit}",
+      "which_lift":      "Which lift is it?",
+      "no_records":      "No records for {name} yet, so no weight can be suggested.",
+      "no_match":        "No lift matches {name}.",
+      "not_understood":  "Couldn't understand that line. Try “Back squat 5x3 @ 75%” or “Deadlift 2@70%, 2@75%, 1@80%”."
+    },
     "target_weight":   "Target weight",
     "weight_ph_lb":    "e.g. 225",
     "weight_ph_kg":    "e.g. 100",
@@ -2389,7 +2400,10 @@
       "warmups":               "Auto-Generate Warm-Up Sets",
       "warmups_desc":          "When a template loads with target weights, prepend bar / 50% / 70% / 85% warm-ups. You can always add or remove them per-exercise.",
       "rpe":                   "Track RPE per Set",
-      "rpe_desc":              "Log Rate of Perceived Exertion (6–10 scale) on each completed set. Useful for autoregulated programs."
+      "rpe_desc":              "Log Rate of Perceived Exertion (6–10 scale) on each completed set. Useful for autoregulated programs.",
+      "weight_step":           "Weight Step",
+      "weight_step_desc":      "The smallest change in total weight you can load; suggested weights round to it.",
+      "weight_step_default":   "Default ({step} {unit})"
     },
     "rest": {
       "enabled":           "Rest Timer",

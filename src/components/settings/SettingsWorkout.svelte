@@ -8,7 +8,7 @@
     exerciseReorderMethod, confirmExerciseRemoval, restTimerEnabled,
     restDuration, restAutoStart, restAlert, restAlertVibrate, restAlertTone,
     bodyStatsVisible, autoGenerateWarmups, trackRpe, restAlertToneId,
-    caloriesBurnedEnabled, restAlertOutput,
+    caloriesBurnedEnabled, restAlertOutput, weightStepSetting, weightUnit,
   } from '../../stores/settings.js';
   import { isNative } from '../../lib/platform.js';
   import { REST_TONES } from '../../lib/restTones.js';
@@ -201,6 +201,18 @@
             <span class="setting-hint">{$_('settings_workout.logging.rpe_desc')}</span>
           </div>
           <Toggle bind:checked={$trackRpe} />
+        </div>
+        <div class="setting-row">
+          <div class="setting-label-group">
+            <span class="setting-label">{$_('settings_workout.logging.weight_step')}</span>
+            <span class="setting-hint">{$_('settings_workout.logging.weight_step_desc')}</span>
+          </div>
+          <select class="form-select-sm" bind:value={$weightStepSetting}>
+            <option value={null}>{$_('settings_workout.logging.weight_step_default', { values: { step: $weightUnit === 'kg' ? 2.5 : 5, unit: $weightUnit } })}</option>
+            {#each $weightUnit === 'kg' ? [0.5, 1, 2, 2.5, 5] : [1, 2, 2.5, 5, 10] as step}
+              <option value={step}>{step} {$weightUnit}</option>
+            {/each}
+          </select>
         </div>
       </div>
 
