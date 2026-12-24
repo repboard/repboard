@@ -59,11 +59,12 @@ let _editSeq = 0;
 // would otherwise change this too and read as no change at all.
 let _shown = null;
 todayLog.subscribe(v => { _shown = v ? JSON.parse(JSON.stringify(v)) : null; });
-const _DETAILS = ['name', 'notes', 'duration_min', 'completed', 'template_id', 'program_id', 'program_week'];
+const _DETAILS = ['name', 'notes', 'duration_min', 'completed', 'template_id', 'program_id', 'program_week', 'wod'];
 // The program, its workout and the week go together, as on the server.
 const _PROGRAM = ['template_id', 'program_id', 'program_week'];
 const _same = (a, b) => {
-  const n = (v) => (v === undefined || v === '' ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v);
+  const n = (v) => (v === undefined || v === '' ? null : typeof v === 'boolean' ? (v ? 1 : 0)
+    : typeof v === 'object' && v !== null ? JSON.stringify(v) : v); // the WOD is an object
   return String(n(a)) === String(n(b));
 };
 // One exercise or set against another: the same, leaving out what only the
@@ -134,6 +135,7 @@ export function detailsToSave(client, current, edited) {
       template_id: client.template_id ?? current.template_id,
       program_id: client.program_id ?? current.program_id,
       program_week: client.program_week ?? current.program_week,
+      wod: client.wod ?? current.wod,
     };
   }
   const program = _PROGRAM.some(f => edited.has(f));

@@ -6,9 +6,10 @@ import { setVolume, exerciseVolume, isTimedSet, isRepSet, setKind, newRecord, ac
 import { normalizeMuscle as _normalizeMuscle } from '../lib/muscle-groups.js';
 import { musclesOf } from '../lib/muscle-load.js';
 import { trainedDateSet } from '../lib/trained-days.js';
-import { currentStreak, longestStreak, trainedDaysByWeek, weekdayCounts, hasWorkingSet } from '../../src/lib/trained-day.js';
+import { currentStreak, longestStreak, trainedDaysByWeek, weekdayCounts, workoutCounts } from '../../src/lib/trained-day.js';
 import { userToday } from '../lib/user-zone.js';
 import { linkRowNames } from '../lib/exercise-names.js';
+import { wodHistory } from '../../src/lib/wod.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -95,6 +96,15 @@ router.get('/records', wrap((req, res) => {
     }
   }
   res.json(Object.entries(records).map(([id, r]) => ({ exerciseId: id, ...r })));
+}));
+
+// GET /api/stats/wods: every named WOD done, its attempts and best scores
+router.get('/wods', wrap((req, res) => {
+  const userId = uid(req);
+  const rows = userId != null
+    ? db.prepare('SELECT id, date, wod FROM workout_log WHERE user_id = ? AND deleted_at IS NULL AND wod IS NOT NULL').all(userId)
+    : db.prepare('SELECT id, date, wod FROM workout_log WHERE user_id IS NULL AND deleted_at IS NULL AND wod IS NOT NULL').all();
+  res.json(wodHistory(rows));
 }));
 
 // GET /api/stats/progress/:exerciseId?start=&end=
@@ -249,12 +259,15 @@ router.get('/earliest-workout-date', wrap((req, res) => {
 //   the server's), or from yesterday while today isn't trained yet. The
 //   coach's view of a client counts the same.
 //   totalWorkouts is the number of trained days; totalSessions the number
-//   of workouts with a completed working set.
+//   of workouts with a completed working set or a scored WOD.
 router.get('/streaks', wrap((req, res) => {
   const userId = uid(req);
   const dates = trainedDateSet(userId, { cardio: req.query.cardio });
   const today = userToday(userId);
-  const sessions = getAllWorkouts(userId).filter(r => hasWorkingSet(r.exercises)).length;
+  const sessions = (userId != null
+    ? db.prepare('SELECT exercises, wod FROM workout_log WHERE user_id = ? AND deleted_at IS NULL').all(userId)
+    : db.prepare('SELECT exercises, wod FROM workout_log WHERE user_id IS NULL AND deleted_at IS NULL').all()
+  ).filter(workoutCounts).length;
   res.json({
     currentStreak: currentStreak(dates, today),
     longestStreak: longestStreak(dates),

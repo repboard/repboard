@@ -14,6 +14,7 @@ import { z } from 'zod';
 import db from '../../../db.js';
 import { DATE_RE, todayLocal, toolResult, toolError } from '../_util.js';
 import { holdSides, sideReps, setReps } from '../../volume.js';
+import { cleanWod } from '../../../../src/lib/wod.js';
 
 const sidesOf = (s) => {
   const sides = holdSides(s);
@@ -56,6 +57,7 @@ export function formatWorkoutRow(row) {
     name: row.name || null,
     completed: !!row.completed,
     duration_min: row.duration_min ?? null,
+    wod: cleanWod(row.wod),
     exercises: exercises.map(ex => ({
       exercise_id: ex.exercise_id,
       exercise_name: ex.exercise_name,
@@ -86,7 +88,7 @@ export function registerGetWorkout(server, { userId }) {
       description:
         "Read a day's workout — every exercise and its sets (reps, with reps_l and reps_r for reps split left/right and reps then the weaker side, weight, " +
         "completed, warmup, RPE, duration_sec for timed sets like planks (with duration_l_sec and duration_r_sec for a hold timed per side, duration_sec then the shorter side), distance_m in meters for distance sets like rows and sled pushes, calories for calorie sets like air bikes). Date defaults to today in the server's " +
-        'timezone; pass an explicit YYYY-MM-DD for calendar accuracy from a ' +
+        'timezone. wod is the class workout: format (for_time, amrap, emom, ladder), name, scaling (rx or scaled) and score (time_sec, or capped with reps; rounds and reps; or reps). Pass an explicit YYYY-MM-DD for calendar accuracy from a ' +
         'different TZ.',
       inputSchema: {
         date: z.string().regex(DATE_RE, 'YYYY-MM-DD').optional(),
