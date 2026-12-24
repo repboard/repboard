@@ -22,7 +22,7 @@ const diary = read('../src/routes/Diary.svelte');
 test('Statistics leaves out a workout with no exercises before counting days', () => {
   const at = stats.indexOf("fetch('/api/workout/recent?limit=365'");
   const block = stats.slice(at, stats.indexOf('workoutDates = trainedDates', at) + 60);
-  assert.match(block, /const logs = \(await recent\.json\(\)\)\.filter\(l => exercisesOf\(l\)\.length > 0\);/);
+  assert.match(block, /const logs = \(await recent\.json\(\)\)\.filter\(l => exercisesOf\(l\)\.length > 0 \|\| l\.wod\?\.score\);/, 'a scored WOD is training with no exercises');
   assert.ok(block.indexOf('.filter(') < block.indexOf('workoutDates = trainedDates'), 'filtered before the heatmap and streak dots read it');
 });
 
@@ -70,7 +70,7 @@ test('Statistics counts a day the way the Diary does, by the shared rule (PR #12
 
 test('Clear Workout unmarks the day as finished and refreshes its dots (PR #120)', () => {
   const clear = diary.slice(diary.indexOf("} else if (action === 'clear') {"), diary.indexOf("} else if (action === 'copy_yesterday')"));
-  assert.match(clear, /exercises: \[\], notes: '', completed: false \}\)/);
+  assert.match(clear, /exercises: \[\], notes: '', wod: null, completed: false \}\)/, 'its WOD goes too: a score left behind keeps the day trained');
   assert.match(clear, /loadWorkoutDates\(\);/);
   const del = diary.slice(diary.indexOf('await deleteSession($currentDate, $currentSessionId);'));
   assert.match(del.slice(0, 200), /loadWorkoutDates\(\);/);
