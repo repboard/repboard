@@ -1307,7 +1307,7 @@
       "label": "力量行",
       "placeholder": "Back squat 5x3 @ 75%",
       "load_failed": "无法加载你的记录。请稍后再试。",
-      "from_1rm": "按你估计的 1RM {weight} {unit} 计算，并按 {step} {unit} 四舍五入",
+      "from_1rm": "根据你估算的 1RM {weight} {unit} 计算，重量取最接近的 {step} {unit}。",
       "which_lift": "是哪一个动作？",
       "no_records": "还没有 {name} 的记录，因此无法建议重量。",
       "no_match": "没有动作与 {name} 匹配。",

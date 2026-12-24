@@ -1044,7 +1044,7 @@
       "label": "Línea de fuerza",
       "placeholder": "Back squat 5x3 @ 75%",
       "load_failed": "No se pudieron cargar tus registros. Inténtalo de nuevo en un momento.",
-      "from_1rm": "Según tu 1RM estimado de {weight} {unit}, redondeado a {step} {unit}",
+      "from_1rm": "Según tu 1RM estimado de {weight} {unit}. Pesos redondeados a {step} {unit}.",
       "which_lift": "¿Qué ejercicio es?",
       "no_records": "Aún no tienes registros para {name}, así que no se puede sugerir un peso.",
       "no_match": "Ningún ejercicio coincide con {name}.",

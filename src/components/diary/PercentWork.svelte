@@ -6,6 +6,8 @@
   import { weightStepSetting, weightUnit } from '../../stores/settings.js';
 
   export let embed = false;
+  // The rail and the sheet can both be on the page.
+  const inputId = embed ? 'pw-line-rail' : 'pw-line';
 
   let text = '';
   let exerciseId = null;
@@ -15,7 +17,8 @@
   let loadFailed = false;
   let result = null;
 
-  onMount(async () => {
+  // Again on each focus: the desktop rail stays open while sets are logged.
+  async function load() {
     try {
       const [loadedRecords, loadedExercises] = await Promise.all([
         LtApi.getRecords(),
@@ -24,10 +27,12 @@
       records = Array.isArray(loadedRecords) ? loadedRecords : [];
       exercises = Array.isArray(loadedExercises) ? loadedExercises : [];
       loaded = true;
+      loadFailed = false;
     } catch {
-      loadFailed = true;
+      loadFailed = !loaded;
     }
-  });
+  }
+  onMount(load);
 
   function onTextInput(event) {
     const value = event.target.value;
@@ -59,7 +64,7 @@
       indexLabel: group.count > 1 ? `${group.start}–${group.end}` : `${group.start}.`,
       repsLabel: group.reps === null
         ? (group.count > 1 ? `${group.count} ×` : '')
-        : (group.count > 1 ? `${group.count} × ${group.reps} ×` : `${group.reps} ×`),
+        : (group.count > 1 ? `${group.count} × ${group.reps} @` : `${group.reps} @`),
       weightLabel: group.weight === 0 ? '–' : `${group.weight}`,
       showUnit: group.weight !== 0,
     }));
@@ -75,13 +80,14 @@
 </script>
 
 <div class="pw" class:pw-embed={embed}>
-  <label class="pw-label" for="pw-strength-line">{$_('gym_tools.percent_work.label')}</label>
+  <label class="pw-label" for={inputId}>{$_('gym_tools.percent_work.label')}</label>
   <input
     class="pw-input"
-    id="pw-strength-line"
+    id={inputId}
     type="text"
     value={text}
     on:input={onTextInput}
+    on:focus={load}
     placeholder={$_('gym_tools.percent_work.placeholder')}
     autocomplete="off"
   />

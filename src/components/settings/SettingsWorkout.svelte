@@ -58,6 +58,9 @@
     }
   }
 
+  // A step set under the other unit is listed too, so the choice still shows.
+  $: weightSteps = $weightUnit === 'kg' ? [0.5, 1, 2, 2.5, 5] : [1, 2, 2.5, 5, 10];
+
   export let expanded = false;
   export let visible = true;
   export let onToggle = () => {};
@@ -209,9 +212,12 @@
           </div>
           <select class="form-select-sm" bind:value={$weightStepSetting}>
             <option value={null}>{$_('settings_workout.logging.weight_step_default', { values: { step: $weightUnit === 'kg' ? 2.5 : 5, unit: $weightUnit } })}</option>
-            {#each $weightUnit === 'kg' ? [0.5, 1, 2, 2.5, 5] : [1, 2, 2.5, 5, 10] as step}
+            {#each weightSteps as step}
               <option value={step}>{step} {$weightUnit}</option>
             {/each}
+            {#if $weightStepSetting && !weightSteps.includes($weightStepSetting)}
+              <option value={$weightStepSetting}>{$weightStepSetting} {$weightUnit}</option>
+            {/if}
           </select>
         </div>
       </div>

@@ -15,7 +15,7 @@
       "label": "Kraftzeile",
       "placeholder": "Back squat 5x3 @ 75%",
       "load_failed": "Deine Daten konnten nicht geladen werden. Bitte versuche es gleich noch einmal.",
-      "from_1rm": "Aus deinem geschätzten 1RM von {weight} {unit}, gerundet auf {step} {unit}",
+      "from_1rm": "Aus deinem geschätzten 1RM von {weight} {unit}. Gewichte auf {step} {unit} gerundet.",
       "which_lift": "Welche Übung ist gemeint?",
       "no_records": "Für {name} liegen noch keine Daten vor, daher kann kein Gewicht vorgeschlagen werden.",
       "no_match": "Keine Übung passt zu {name}.",

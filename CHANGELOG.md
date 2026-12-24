@@ -7,6 +7,7 @@
 - **Rep-max records**: the heaviest 1, 3, 5 and 10 reps lifted on each exercise, with dates.
 - **WODs**: record a workout of the day with its format (for time, AMRAP, EMOM or ladder), Rx or scaled, and score, from a list of benchmarks or your own. Statistics shows every attempt and your best at each. On the web app and server only.
 - **WODs over MCP and the REST API**: `log_wod` records one and `get_wods` reads the history. A benchmark needs only its name and score, and a WOD already scored is replaced only when asked.
+- **Weights for percentage work**: Gym Tools has a % Work tab. Type a line such as `Back squat 5x3 @ 75%` for the weight of each set, from the estimated 1RM on your records page. Settings > Workout > Weight Step sets what the weights round to.
 
 ---
 

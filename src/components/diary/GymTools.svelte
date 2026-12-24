@@ -83,7 +83,7 @@
     </div>
     <div class="gt-tabs gt-tabs-embed">
       <button class="gt-tab" class:active={tab === 'percent'} on:click={() => tab = 'percent'}>
-        <span class="material-symbols-rounded" style="font-size:16px">percent</span> {$_('gym_tools.percent')}
+        {$_('gym_tools.percent')}
       </button>
       <button class="gt-tab" class:active={tab === 'plates'} on:click={() => tab = 'plates'}>
         <span class="material-symbols-rounded" style="font-size:16px">fitness_center</span> {$_('gym_tools.plates')}
@@ -162,7 +162,7 @@
       </button>
       <div class="gt-tabs">
         <button class="gt-tab" class:active={tab === 'percent'} on:click={() => tab = 'percent'}>
-          <span class="material-symbols-rounded" style="font-size:18px">percent</span> {$_('gym_tools.percent')}
+        {$_('gym_tools.percent')}
         </button>
         <button class="gt-tab" class:active={tab === 'plates'} on:click={() => tab = 'plates'}>
           <span class="material-symbols-rounded" style="font-size:18px">fitness_center</span> {$_('gym_tools.plates')}
@@ -267,6 +267,8 @@
   }
   .gt-sheet > .gt-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
   .gt-sheet > .sheet-handle, .gt-sheet > .gt-tabs { flex-shrink: 0; }
+  /* Three tabs reach the close button, so keep clear of it. */
+  .gt-sheet > .gt-tabs { padding-right: 48px; }
 
   .gt-tabs {
     display: flex; gap: 0;

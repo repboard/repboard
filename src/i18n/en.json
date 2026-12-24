@@ -1695,7 +1695,7 @@
       "label":           "Strength line",
       "placeholder":     "Back squat 5x3 @ 75%",
       "load_failed":     "Couldn't load your records. Try again in a moment.",
-      "from_1rm":        "From your estimated 1RM of {weight} {unit}, rounded to {step} {unit}",
+      "from_1rm":        "From your estimated 1RM of {weight} {unit}. Weights are to the nearest {step} {unit}.",
       "which_lift":      "Which lift is it?",
       "no_records":      "No records for {name} yet, so no weight can be suggested.",
       "no_match":        "No lift matches {name}.",
