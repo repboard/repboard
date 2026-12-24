@@ -21,3 +21,12 @@ test('every language has the words', () => {
   assert.ok(want.length >= 12);
   for (const l of ['de', 'es', 'it', 'nl', 'ru', 'zh-Hans']) assert.deepEqual(keys(JSON.parse(read(`../src/i18n/${l}.json`)).load_workout).sort(), want, l);
 });
+
+test('the Diary asks before overwriting, and a WOD never replaces the lifts', () => {
+  const d = read('../src/routes/Diary.svelte');
+  assert.match(d, /<LoadWorkout bind:open=\{showLoadWorkout\}/);
+  const body = d.slice(d.indexOf('async function _askWhereToLoad'), d.indexOf('// ── Load Workout from Program'));
+  assert.match(body, /\(lifts && \(\$todayLog\?\.exercises\?\.length \|\| 0\) > 0\) \|\| \(wod && !!\$todayLog\?\.wod\)/);
+  assert.equal(body.match(/if \(!mode\) return;/g).length, 2, 'cancelling changes nothing');
+  assert.match(body, /exercises: \$todayLog\?\.exercises \|\| \[\],\n\s*wod,/);
+});

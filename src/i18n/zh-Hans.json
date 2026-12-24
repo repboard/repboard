@@ -273,6 +273,7 @@
       "start_new_session": "开始新训练",
       "replace_suggested_msg": "加载推荐的训练将覆盖你今天的当前训练。",
       "replace_template_msg": "选择新模板将覆盖你今天的当前训练。",
+      "load_over_msg": "这会覆盖当前打开的训练中的内容。",
       "replace_prescribed_msg": "加载指定的训练将覆盖你今天的当前训练。",
       "reset_timer_title": "放弃这次计时？",
       "reset_timer_msg": "计时将停止，本次训练将回到未记录时长的状态。",

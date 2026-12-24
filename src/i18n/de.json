@@ -49,5 +49,10 @@
       "weight_step_desc": "Die kleinste Änderung des Gesamtgewichts, die du auflegen kannst; vorgeschlagene Gewichte werden darauf gerundet.",
       "weight_step_default": "Standard ({step} {unit})"
     }
+  },
+  "diary": {
+    "confirm": {
+      "load_over_msg": "Das überschreibt den Inhalt des geöffneten Trainings."
+    }
   }
 }

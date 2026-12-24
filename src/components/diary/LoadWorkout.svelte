@@ -4,7 +4,7 @@
   import { LtApi } from '../../lib/api.js';
   import { benchmarkList, ownWorkouts, plannedCopy } from '../../lib/load-list.js';
   import { includesFolded } from '../../lib/search-text.js';
-  import { formatDay } from '../../lib/coaching-view.js';
+  import { formatDay } from '../../lib/format-day.js';
   import Sheet from '../ui/Sheet.svelte';
 
   export let open = false;
@@ -41,6 +41,7 @@
   function pickTab(id) {
     userPickedTab = true;
     tab = id;
+    search = '';
   }
 
   // Each opening loads both sides at once, and each may fail on its own:
@@ -102,7 +103,7 @@
   function yoursMeta(w) {
     const parts = [];
     if (w.date) parts.push(formatDay(w.date));
-    parts.push($_('load_workout.exercises', { values: { count: w.exercise_count } }));
+    if (w.exercise_count) parts.push($_('load_workout.exercises', { values: { count: w.exercise_count } }));
     if (w.wod_name) parts.push(w.wod_name);
     return parts.join(' · ');
   }
@@ -162,11 +163,13 @@
 
   function toggleBenchmark(group, b) {
     const key = benchmarkKey(group, b);
+    userPickedTab = true; // the lists arriving late must not switch tabs now
     expandedKey = expandedKey === key ? null : key;
   }
 
   function toggleYours(w) {
     const key = `yours:${w.id}`;
+    userPickedTab = true; // the lists arriving late must not switch tabs now
     expandedKey = expandedKey === key ? null : key;
   }
 
@@ -198,8 +201,8 @@
         <button
           type="button"
           class="tab"
-          class:active={tab === t.id}
-          aria-pressed={tab === t.id}
+          class:active={!searching && tab === t.id}
+          aria-pressed={!searching && tab === t.id}
           on:click={() => pickTab(t.id)}
         >
           {tabLabel(t.id)}
@@ -269,7 +272,7 @@
                     {#if b.best.scaled}
                       <div class="detail-row"><span>{$_('load_workout.scaled')}</span><strong>{b.best.scaled}</strong></div>
                     {/if}
-                    {#if !b.best.rx && !b.best.scaled}
+                    {#if !b.count}
                       <p class="detail-line">{$_('load_workout.no_best_yet')}</p>
                     {/if}
                     {#if b.count}

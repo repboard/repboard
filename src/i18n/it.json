@@ -1882,6 +1882,7 @@
       "replace_confirm": "Sostituisci",
       "replace_suggested_msg": "Il caricamento dell'allenamento suggerito sovrascriverà l'allenamento corrente per oggi.",
       "replace_template_msg": "La scelta di un nuovo modello sovrascriverà l'allenamento corrente per oggi.",
+      "load_over_msg": "Questo sovrascriverà il contenuto dell'allenamento aperto.",
       "replace_prescribed_msg": "Il caricamento dell'allenamento prescritto sovrascriverà l'allenamento corrente per oggi.",
       "remove_exercise_title": "Rimuovere l'esercizio?",
       "remove_exercise_msg": "{name} verrà rimosso dall'allenamento di oggi.",

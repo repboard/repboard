@@ -1,20 +1,9 @@
 /**
  * coaching-view.js: small shared helpers for the Coach and Coaching screens.
  */
-import { get } from 'svelte/store';
-import { dateFormat } from '../stores/settings.js';
+import { formatDay } from './format-day.js';
 
-/** A YYYY-MM-DD date in the app's date format (the Units setting). */
-export function formatDay(d, fmt = get(dateFormat)) {
-  if (!d) return '';
-  const dt = new Date(d + 'T12:00:00');
-  if (Number.isNaN(dt.getTime())) return d;
-  const m = String(dt.getMonth() + 1).padStart(2, '0');
-  const dy = String(dt.getDate()).padStart(2, '0');
-  if (fmt === 'US') return `${m}/${dy}/${dt.getFullYear()}`;
-  if (fmt === 'EU') return `${dy}/${m}/${dt.getFullYear()}`;
-  return d;
-}
+export { formatDay };
 
 /** A server timestamp ("YYYY-MM-DD HH:MM:SS", UTC) as a local YYYY-MM-DD. */
 export function localDay(ts) {

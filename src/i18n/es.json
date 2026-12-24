@@ -231,6 +231,7 @@
       "replace_confirm": "Reemplazar",
       "replace_suggested_msg": "Cargar el entrenamiento sugerido sobrescribirá tu entrenamiento de hoy.",
       "replace_template_msg": "Elegir una plantilla nueva sobrescribirá tu entrenamiento de hoy.",
+      "load_over_msg": "Esto sobrescribirá lo que hay en el entrenamiento abierto.",
       "replace_prescribed_msg": "Cargar el entrenamiento prescrito sobrescribirá tu entrenamiento de hoy.",
       "remove_exercise_title": "¿Quitar el ejercicio?",
       "remove_exercise_msg": "{name} se quitará del entrenamiento de hoy.",

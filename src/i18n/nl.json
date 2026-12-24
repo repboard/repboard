@@ -170,5 +170,10 @@
       "weight_step_desc": "De kleinste verandering in totaalgewicht die je kunt laden; voorgestelde gewichten worden naar deze stap afgerond.",
       "weight_step_default": "Standaard ({step} {unit})"
     }
+  },
+  "diary": {
+    "confirm": {
+      "load_over_msg": "Dit overschrijft wat er in de geopende training staat."
+    }
   }
 }
