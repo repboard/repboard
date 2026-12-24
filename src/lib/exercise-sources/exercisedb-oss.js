@@ -119,7 +119,7 @@ export async function brokenDuplicateIds(rows, isGone) {
 
 /**
  * Library ids still in use, so a broken copy is kept rather than cleared:
- * every exercise_id in workouts, templates and prescriptions, and every
+ * every exercise_id in workouts and templates, and every
  * number in a setting (favorites, per-exercise rest and load types).
  * Counting too many only keeps a copy.
  *

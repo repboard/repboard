@@ -256,8 +256,7 @@ router.get('/earliest-workout-date', wrap((req, res) => {
 // GET /api/stats/streaks[?cardio=1|0]
 //   Streaks of trained days (src/lib/trained-day.js), counted back from the
 //   account's today (in the zone its app said last, lib/user-zone.js, else
-//   the server's), or from yesterday while today isn't trained yet. The
-//   coach's view of a client counts the same.
+//   the server's), or from yesterday while today isn't trained yet.
 //   totalWorkouts is the number of trained days; totalSessions the number
 //   of workouts with a completed working set or a scored WOD.
 router.get('/streaks', wrap((req, res) => {

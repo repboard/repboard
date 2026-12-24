@@ -1,10 +1,9 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import { _ } from 'svelte-i18n';
-  import { slide, fade } from 'svelte/transition';
+  import { slide } from 'svelte/transition';
   import ExerciseCard from './ExerciseCard.svelte';
   import { getCollapseState, setCollapsed } from '../../lib/cardCollapse.js';
-  import { resolveAssetUrl } from '../../lib/platform.js';
 
   export let exercises = [];
   export let startIdx = 0;
@@ -15,40 +14,9 @@
   export let date = '';
   // The workout is finished: the volume chip compares whole sessions.
   export let workoutDone = false;
-  // Workout-level coach feedback array (all rows for the workout). The
-  // card filters down to per-exercise notes keyed by exercise_idx so each
-  // superset member shows its own notes directly below its ExerciseCard.
-  export let feedback = [];
   // PR flags map keyed by global exercise position (startIdx + offset).
   // SupersetCard slices it per member when rendering each ExerciseCard.
   export let prFlagsByIdx = {};
-  // Reply state passed through from Diary so the same single-source state
-  // drives both the inline reply boxes inside the SupersetCard and the
-  // ones outside it. Diary owns the state + functions; we just render.
-  export let replyOpenId = null;
-  export let replyDrafts = {};
-  export let replySaving = null;
-  export let onOpenReply = () => {};
-  export let onSaveReply = () => {};
-  export let onCancelReply = () => {};
-  export let onDeleteReply = () => {};
-  export let replySavedFlash = null;
-  // Relative-time formatter (shared from Diary so superset members get the
-  // same "3h ago" labeling on coach notes / replies that single-exercise
-  // cards do). Default is a thin shim so the component still renders if
-  // the prop is missed.
-  function autofocus(node) { setTimeout(() => node.focus(), 0); return {}; }
-  export let relTime = (t) => {
-    if (!t) return '';
-    const diff = Date.now() - new Date(t).getTime();
-    const m = Math.round(diff / 60000);
-    if (m < 60) return m <= 1 ? 'just now' : `${m}m ago`;
-    const h = Math.round(m / 60);
-    if (h < 24) return `${h}h ago`;
-    const d = Math.round(h / 24);
-    return d < 7 ? `${d}d ago` : new Date(t).toLocaleDateString();
-  };
-
   $: rowKey = `ss:${supersetId}`;
 
   const dispatch = createEventDispatcher();
@@ -154,60 +122,6 @@
                 on:moveUp={() => dispatch('moveWithinSuperset', { supersetId, fromIdx: i, toIdx: i - 1 })}
                 on:moveDown={() => dispatch('moveWithinSuperset', { supersetId, fromIdx: i, toIdx: i + 1 })}
               />
-              <!-- Per-exercise coach feedback for THIS superset member,
-                   matched by the exercise's uuid, falling back to its
-                   position for notes written before notes carried one. -->
-              {#each (feedback || []).filter(f => (f.exercise_uuid ? f.exercise_uuid === ex.uuid : f.exercise_idx === startIdx + i)) as f (f.id)}
-                <div class="ss-ex-feedback" in:fade={{ duration: 180 }}>
-                  <div class="avatar-chip coach sm">
-                    {#if f.trainer_avatar_url}
-                      <img src={resolveAssetUrl(f.trainer_avatar_url)} alt="" />
-                    {:else}
-                      {(f.trainer_name || 'C')[0].toUpperCase()}
-                    {/if}
-                  </div>
-                  <div class="ss-ex-feedback-body">
-                    <span class="ss-ex-feedback-text">
-                      <strong>{f.trainer_name || 'Coach'}:</strong> {f.note}
-                    </span>
-                    {#if f.updated_at}
-                      <span class="ex-feedback-time">{relTime(f.updated_at)}</span>
-                    {/if}
-                    {#if replyOpenId === f.id}
-                      <div class="reply-edit">
-                        <textarea class="reply-input" rows="2"
-                          use:autofocus
-                          bind:value={replyDrafts[f.id]}
-                          placeholder="Reply to your coach…"></textarea>
-                        <div class="reply-actions">
-                          {#if f.member_reply}
-                            <button class="reply-link danger" on:click={() => onDeleteReply(f.id)}>{$_('superset_card.delete')}</button>
-                          {/if}
-                          <button class="reply-link" on:click={onCancelReply}>{$_('superset_card.cancel')}</button>
-                          <button class="reply-save" class:flashed={replySavedFlash === f.id}
-                                  on:click={() => onSaveReply(f.id)}
-                                  disabled={replySaving === f.id || !(replyDrafts[f.id] || '').trim()}>
-                            {#if replySavedFlash === f.id}<span class="material-symbols-rounded" style="font-size:14px">check</span>{:else}{replySaving === f.id ? 'Saving…' : 'Reply'}{/if}
-                          </button>
-                        </div>
-                      </div>
-                    {:else if f.member_reply}
-                      <button class="my-reply" on:click={() => onOpenReply(f)}>
-                        <span class="my-reply-label">
-                          You{#if f.member_replied_at}{' · '}{relTime(f.member_replied_at)}{/if}
-                        </span>
-                        <span class="my-reply-text">{f.member_reply}</span>
-                        <span class="material-symbols-rounded my-reply-edit-icon">edit</span>
-                      </button>
-                    {:else}
-                      <button class="reply-add" on:click={() => onOpenReply(f)}>
-                        <span class="material-symbols-rounded" style="font-size:14px">reply</span>
-                        Reply
-                      </button>
-                    {/if}
-                  </div>
-                </div>
-              {/each}
             </div>
           </div>
         {/each}
@@ -274,27 +188,6 @@
      border + border-radius already give enough visual breathing room
      on the right edge without also taxing every set row's width. */
   .superset-exercises { padding: 8px 0 8px 0; }
-
-  /* Per-exercise coach feedback within a superset — sits right under the
-     specific exercise's card so the reader doesn't have to look at the
-     bottom of the whole block and figure out which member it's for. */
-  .ss-ex-feedback {
-    display: flex; align-items: flex-start; gap: 6px;
-    margin: 6px 0 4px;
-    padding: 8px 10px;
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
-    border-left: 3px solid var(--accent);
-    border-radius: var(--radius-sm);
-  }
-  .ss-ex-feedback-text {
-    flex: 1; min-width: 0;
-    font-size: 13px; color: var(--text-1); line-height: 1.4;
-    white-space: pre-wrap;
-  }
-  .ss-ex-feedback-text strong { color: var(--accent); font-weight: 700; margin-right: 2px; }
-  .ss-ex-feedback-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-  /* Reply controls re-use the global classes defined in Diary.svelte so
-     styles stay consistent without re-declaring them here. */
 
   .ss-exercise { display: flex; gap: 0; }
 

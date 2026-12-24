@@ -448,15 +448,12 @@ async function _pullSnapshot(silent = false, token = getAuthToken(), gen = accou
         const n = (await dbQuery(`SELECT (SELECT COUNT(*) FROM programs WHERE id > 0) + (SELECT COUNT(*) FROM workout_log WHERE id > 0) + (SELECT COUNT(*) FROM exercises WHERE id > 0 AND COALESCE(is_global, 0) = 0) AS n`, []))[0]?.n || 0;
         if (n || pulledBefore) held = '&held=1';
       }
-      // Coaching conversations come along only for someone in coaching (an
-      // older server ignores the ask); everyone else's pull is as before.
-      const coaching = await _inCoaching() ? '&coaching=1' : '';
       // This phone's zone, which the server keeps for the account, so its
-      // "today" there (the coach's view, reminders) is this person's
+      // "today" there (reminders) is this person's
       // (server/lib/user-zone.js, issue #121). An older server ignores it.
       const tz = _zoneParam();
       const sentAt = Date.now();
-      pull = await _serverFetch('GET', `/api/sync/pull?since=${encodeURIComponent(since)}${held}${coaching}${tz}`);
+      pull = await _serverFetch('GET', `/api/sync/pull?since=${encodeURIComponent(since)}${held}${tz}`);
       if (pull?.server_time) _noteServerClock(pull.server_time, sentAt);
     } catch (e) {
       result.ok = false;
@@ -485,7 +482,6 @@ async function _pullSnapshot(silent = false, token = getAuthToken(), gen = accou
     try {
       await _applyPull(pull, result, guard);
       _assertAlive();
-      await _applyCoaching(pull);
     } catch (e) {
       // The copy changed hands part way (every row checks first): stop, and
       // leave the pull cursor alone; the copy is the next account's now.
@@ -566,29 +562,6 @@ function _zoneParam() {
 }
 
 /** One pull's rows, table by table, into this device's copy. */
-/** Someone in coaching, as this account last knew it (stores/coaching.js). */
-async function _inCoaching() {
-  try {
-    const { get } = await import('svelte/store');
-    const c = await import('../stores/coaching.js');
-    return c.inCoachingNow(get(c.coachingSupported), get(c.coachingState));
-  } catch { return false; }
-}
-
-/** The conversations that came with the pull: kept on the phone, the ones
- *  this account may no longer read dropped, and anything written here
- *  offline sent. Never in the way of the rest of the sync. */
-async function _applyCoaching(pull) {
-  if (!pull?.coach_messages && !pull?.coaching) return;
-  try {
-    const m = await import('./coach-messages.js');
-    await m.storeSyncedMessages(pull.coach_messages || []);
-    if (Array.isArray(pull.coaching?.pairings)) await m.keepConversations(pull.coaching.pairings);
-    if (pull.coach_messages?.length && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('lt:coach-messages'));
-    m.flushCoachMessages().catch(() => {});
-  } catch (e) { console.warn('[sync] coaching messages not kept:', e?.message || e); }
-}
-
 async function _applyPull(pull, result, guard) {
   await _applyExercises(pull.exercises, result, guard);
   await _applyPrograms(pull.programs, result, guard);
@@ -723,10 +696,10 @@ async function _remapStatements(maps) {
     `UPDATE ${t} SET ${col} = (SELECT new FROM id_remap WHERE tbl = '${of}' AND old = ${t}.${col}) WHERE ${col} IN (SELECT old FROM id_remap WHERE tbl = '${of}')`
   );
   if (has('programs')) for (const t of ['workout_templates', 'workout_log', 'program_assignments']) ref(t, 'program_id', 'programs');
-  if (has('workout_templates')) { ref('workout_log', 'template_id', 'workout_templates'); ref('coach_prescriptions', 'template_id', 'workout_templates'); }
+  if (has('workout_templates')) ref('workout_log', 'template_id', 'workout_templates');
   if (has('workout_log')) ref('workout_tombstones', 'workout_id', 'workout_log');
   if (has('exercises')) {
-    for (const t of ['workout_log', 'workout_templates', 'coach_prescriptions']) {
+    for (const t of ['workout_log', 'workout_templates']) {
       add(`UPDATE ${t} SET exercises = (
           SELECT json_group_array(CASE
             WHEN m.new IS NOT NULL THEN json_set(e.value, '$.exercise_id', m.new)
@@ -1789,8 +1762,8 @@ async function _applyKeep(keep, result, guard = _NO_GUARD) {
   }
   result.tables.dropped = dropped;
 
-  // Anything listed but missing here: a day prescribed by a coach that
-  // didn't change itself, or one an older version skipped. A few per pull.
+  // Anything listed but missing here: one an older
+  // version skipped. A few per pull.
   const haveP = new Set((await dbQuery(`SELECT id FROM programs`, [])).map(r => r.id));
   const haveT = new Set((await dbQuery(`SELECT id FROM workout_templates`, [])).map(r => r.id));
   let budget = 25;

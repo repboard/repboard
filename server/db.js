@@ -213,7 +213,7 @@ db.exec(`
   -- would silently break the INSERT-OR-IGNORE dedupe these writes rely on.
   -- workout_id scopes a tombstone to one session vs another on the same
   -- date (issue #76) — not a FK so a tombstone can outlive the row it
-  -- applied to, same as coach_activity.workout_id is a soft reference.
+  -- applied to.
   CREATE TABLE IF NOT EXISTS workout_tombstones (
     user_id     INTEGER,
     date        TEXT NOT NULL,
@@ -264,8 +264,7 @@ db.exec(`
 `);
 
 // ── Set videos (issue #57) ───────────────────────────────────────────────
-// A short clip of one set, so a coach can review the lift, or you can watch
-// your own. Its own table rather than a column on workout_log: a clip owns a
+// A short clip of one set, to watch your own lift. Its own table rather than a column on workout_log: a clip owns a
 // file on disk, and anything owning a file needs the lifecycle touchpoints
 // body_stat_media already works through (SYNCABLE, CLAIM_NULL, full backup,
 // sync, and a file-aware delete).
@@ -280,8 +279,7 @@ db.exec(`
 // which carries no FK either.
 //
 // Identified by exercise_uuid + set_uuid, never by position: an index drifts
-// the moment a set is reordered or removed, which is why coach_feedback grew
-// an exercise_uuid of its own. `date` is denormalised so a day's clips can be
+// the moment a set is reordered or removed. `date` is denormalised so a day's clips can be
 // listed without a join, the way the rest of the diary reads.
 db.exec(`
   CREATE TABLE IF NOT EXISTS set_media (
@@ -499,8 +497,12 @@ function addColumnIfMissing(table, column, ddl) {
   }
 }
 
-// Phase 1 — trainer-member relationship. Nullable FK on users.
-addColumnIfMissing('users', 'trainer_id', 'trainer_id INTEGER REFERENCES users(id) ON DELETE SET NULL');
+// RepBoard has no coaching. A database that LiftTrace made may hold its
+// coaching tables (coach_*) and users.trainer_id: they are left as they are,
+// unread, so nothing is lost by opening it here. A Trainer is a Member now,
+// in accounts and in invites not yet used.
+db.prepare("UPDATE users SET role = 'member' WHERE role = 'trainer'").run();
+db.prepare("UPDATE invite_tokens SET role = 'member' WHERE role = 'trainer'").run();
 
 // Multi-week progression plans (issue #13). All additive — a program with
 // duration_weeks = 1 (the default) reproduces the old flat-prescription
@@ -541,113 +543,6 @@ addColumnIfMissing('exercises', 'set_type', 'set_type TEXT DEFAULT NULL');
 // Pinned cardio templates (NT activity_log parity).
 addColumnIfMissing('cardio_log', 'is_template', 'is_template INTEGER DEFAULT 0');
 
-// Phase 2 — trainer prescribes workouts to members (undated "try this" or
-// dated "do this on YYYY-MM-DD"). Either template_id references a template,
-// or name+exercises hold an inline ad-hoc workout. date NULL = undated.
-db.exec(`
-  CREATE TABLE IF NOT EXISTS coach_prescriptions (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    trainer_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    member_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    date        TEXT,
-    template_id INTEGER REFERENCES workout_templates(id) ON DELETE SET NULL,
-    name        TEXT,
-    exercises   TEXT,
-    notes       TEXT,
-    created_at  TEXT DEFAULT (datetime('now'))
-  );
-  CREATE INDEX IF NOT EXISTS idx_prescriptions_member_date ON coach_prescriptions(member_id, date);
-  CREATE INDEX IF NOT EXISTS idx_prescriptions_trainer ON coach_prescriptions(trainer_id);
-  -- Whether a day was prescribed to someone: asked per day on every pull.
-  CREATE INDEX IF NOT EXISTS idx_prescriptions_template_member ON coach_prescriptions(template_id, member_id);
-`);
-
-// Coach feedback — annotations a trainer leaves on a member's completed
-// workout. exercise_idx NULL = workout-level note; otherwise the 0-based
-// POSITION of the target exercise within the workout's exercises array
-// (NOT the library exercise_id, which collides when the same exercise
-// appears twice in a workout). UNIQUE(workout_id, exercise_idx, trainer_id)
-// keeps each surface to one note per trainer.
-db.exec(`
-  CREATE TABLE IF NOT EXISTS coach_feedback (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    trainer_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    member_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    workout_id   INTEGER NOT NULL REFERENCES workout_log(id) ON DELETE CASCADE,
-    exercise_idx INTEGER,
-    note         TEXT NOT NULL,
-    created_at   TEXT DEFAULT (datetime('now')),
-    updated_at   TEXT DEFAULT (datetime('now'))
-  );
-`);
-// Migration: the first version of this table named the column exercise_id
-// (treated as the library exercise id, which caused two slots referencing
-// the same exercise to share a note). Rename in place if the older column
-// is still around; new installs hit the CREATE above and skip this.
-try {
-  const cols = db.prepare("PRAGMA table_info(coach_feedback)").all().map(c => c.name);
-  if (cols.includes('exercise_id') && !cols.includes('exercise_idx')) {
-    db.exec(`ALTER TABLE coach_feedback RENAME COLUMN exercise_id TO exercise_idx`);
-  }
-} catch { /* older sqlite without rename — drop the index manually below if you hit this */ }
-// Drop any pre-existing uniqueness index from the old name so the rebuild
-// below uses exercise_idx (SQLite carries indexes through renames in
-// modern versions, but be defensive in case an older index lingered).
-try { db.exec(`DROP INDEX IF EXISTS idx_coach_feedback_unique`); } catch {}
-// A note used to be pinned to an exercise's POSITION in the session, so a
-// member reordering or deleting an exercise moved someone's note onto the
-// wrong lift. The uuid each exercise already carries is the stable anchor;
-// the index stays for notes written before this, and as a fallback.
-// A coach note can hang off a set video and name the moment it is about, so
-// tapping the timestamp seeks the player there (issue #57).
-addColumnIfMissing('coach_feedback', 'media_id', 'media_id INTEGER');
-addColumnIfMissing('coach_feedback', 'media_time_sec', 'media_time_sec REAL');
-addColumnIfMissing('coach_feedback', 'exercise_uuid', 'exercise_uuid TEXT');
-db.exec(`
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_coach_feedback_unique
-    ON coach_feedback(workout_id, COALESCE(exercise_idx, -1), trainer_id);
-  CREATE INDEX IF NOT EXISTS idx_coach_feedback_member
-    ON coach_feedback(member_id);
-`);
-// Read-receipt for the member. NULL = unseen; set to a timestamp when the
-// member opens the inbox / the diary day with that feedback. Powers the
-// unread badge + date-strip dot.
-addColumnIfMissing('coach_feedback', 'seen_by_member_at', 'seen_by_member_at TEXT');
-// Member's reply to the coach's note — single back-and-forth per note,
-// keeps the feedback loop bidirectional without dragging in a full chat
-// thread model. NULL = no reply yet.
-addColumnIfMissing('coach_feedback', 'member_reply', 'member_reply TEXT');
-addColumnIfMissing('coach_feedback', 'member_replied_at', 'member_replied_at TEXT');
-
-// Coach activity feed — fires when a member completes a prescribed workout
-// (kind='prescription_completed') or when a dated prescription's date has
-// passed without completion (kind='prescription_missed'). The UNIQUE index
-// on (prescription_id, kind) keeps each prescription from firing the same
-// kind twice (e.g. re-opening then re-finishing a workout). seen_at is
-// nullable so the trainer's app can show unread counts and mark-as-read.
-db.exec(`
-  CREATE TABLE IF NOT EXISTS coach_activity (
-    id              INTEGER PRIMARY KEY AUTOINCREMENT,
-    trainer_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    member_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    kind            TEXT    NOT NULL,
-    prescription_id INTEGER REFERENCES coach_prescriptions(id) ON DELETE CASCADE,
-    workout_id      INTEGER REFERENCES workout_log(id) ON DELETE SET NULL,
-    occurred_at     TEXT    DEFAULT (datetime('now')),
-    seen_at         TEXT
-  );
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_coach_activity_unique ON coach_activity(prescription_id, kind);
-  CREATE INDEX IF NOT EXISTS idx_coach_activity_trainer ON coach_activity(trainer_id, occurred_at DESC);
-`);
-// Activity feed extension: feedback_reply events reference the coach_feedback
-// row that was replied to. Existing kinds (prescription_completed,
-// prescription_missed) carry a prescription_id; this column lets the same
-// table track per-feedback events without overloading prescription_id.
-// MUST run AFTER the CREATE TABLE above — fresh DBs had no coach_activity
-// row yet when this ALTER fired, which broke `docker compose up` on a clean
-// volume in v1.0.0-rc.2 (issue #2).
-addColumnIfMissing('coach_activity', 'feedback_id', 'feedback_id INTEGER REFERENCES coach_feedback(id) ON DELETE CASCADE');
-
 // ── Multiple workout sessions per day (issue #76) ─────────────────────────
 // workout_log had UNIQUE(user_id, date) — exactly one workout per user per
 // day. Loading a second workout the same day didn't create a second
@@ -659,8 +554,7 @@ addColumnIfMissing('coach_activity', 'feedback_id', 'feedback_id INTEGER REFEREN
 //
 // session_seq is a per-(user_id,date) ordinal (0 = the original/only
 // session) for stable labeling/ordering only — addressing stays the
-// surrogate `id`, exactly like coach_feedback/coach_activity already
-// reference workout_log(id).
+// surrogate `id`.
 addColumnIfMissing('workout_log', 'session_seq', 'session_seq INTEGER NOT NULL DEFAULT 0');
 
 // workout_tombstones was keyed on (user_id, date, kind, ex_uuid, uuid) with
@@ -708,8 +602,8 @@ try {
 // PRAGMA foreign_key_check after, re-enable in finally). Gated on whether
 // the constraint's autoindex still exists, so repeat boots after a
 // successful rebuild are a cheap no-op check instead of repeating table
-// surgery. coach_feedback.workout_id / coach_activity.workout_id are
-// id-based FKs and survive this rebuild untouched.
+// surgery. In a LiftTrace database, coach_feedback.workout_id and
+// coach_activity.workout_id are id-based FKs and survive it untouched.
 {
   const wlIndexes = db.prepare(`PRAGMA index_list(workout_log)`).all();
   const stillUnique = wlIndexes.some(ix => ix.origin === 'u' && ix.name.startsWith('sqlite_autoindex_workout_log_'));
@@ -1027,13 +921,12 @@ export function dedupeExercisesOnce({ force = false } = {}) {
 
     const wlTouched = rewriteBlobs('workout_log', remap);
     const wtTouched = rewriteBlobs('workout_templates', remap);
-    const cpTouched = rewriteBlobs('coach_prescriptions', remap);
 
     if (remap.size > 0) {
       const del = db.prepare(`DELETE FROM exercises WHERE id = ?`);
       for (const dupId of remap.keys()) del.run(dupId);
       // eslint-disable-next-line no-console
-      console.log(`[db] dedupe: merged ${remap.size} duplicate exercise row(s) across ${mergedGroups} group(s); rewrote workout_log=${wlTouched}, workout_templates=${wtTouched}, coach_prescriptions=${cpTouched}`);
+      console.log(`[db] dedupe: merged ${remap.size} duplicate exercise row(s) across ${mergedGroups} group(s); rewrote workout_log=${wlTouched}, workout_templates=${wtTouched}`);
     }
 
     db.prepare(`INSERT INTO app_config (key, value) VALUES (?, ?)
@@ -1224,67 +1117,5 @@ try {
 } catch (e) {
   console.warn('[db] sync deletions backfill failed:', e?.message || e);
 }
-
-// ── Coaching with consent ───────────────────────────────────────────────────
-// A coach and a client, the same table NutriTrace uses. The coach asks, the
-// client accepts or declines, and either side (or an admin) can end it. A
-// client can hold several requests (one per coach), so asking never reveals
-// who already has a coach, but only one active coach. The active pairing is
-// also users.trainer_id, which everything from before reads; pairings that
-// existed before this table are adopted as active at start-up
-// (lib/coaching.js adoptExistingPairings), with nothing to accept.
-// Both people cascade: deleting either account removes the pairing.
-// Only adds: no existing table is rebuilt and no column changed.
-db.exec(`
-  CREATE TABLE IF NOT EXISTS coach_clients (
-    id           INTEGER PRIMARY KEY AUTOINCREMENT,
-    coach_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    client_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    status       TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'declined', 'ended')),
-    note         TEXT,
-    requested_at TEXT NOT NULL DEFAULT (datetime('now')),
-    responded_at TEXT,
-    ended_at     TEXT,
-    ended_by     INTEGER REFERENCES users(id) ON DELETE SET NULL,
-    updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
-  );
-  CREATE INDEX IF NOT EXISTS idx_coach_clients_coach ON coach_clients(coach_id, status);
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_coach_clients_one_active
-    ON coach_clients(client_id) WHERE status = 'active';
-  CREATE UNIQUE INDEX IF NOT EXISTS idx_coach_clients_one_request
-    ON coach_clients(coach_id, client_id) WHERE status = 'pending';
-`);
-// A prescription asks before it loads: the client accepts or declines it,
-// then loads it as before. Every prescription made before this counts as
-// accepted (the default), so nothing already given asks again.
-addColumnIfMissing('coach_prescriptions', 'status', "status TEXT NOT NULL DEFAULT 'accepted'");
-// An invite can name a coach: their request waits for the new account.
-addColumnIfMissing('invite_tokens', 'coach_id', 'coach_id INTEGER REFERENCES users(id) ON DELETE SET NULL');
-addColumnIfMissing('coach_prescriptions', 'responded_at', 'responded_at TEXT');
-
-// One conversation per pairing, beside the notes on workouts (which stay as
-// they are): text and at most one photo per message, the same table as
-// NutriTrace's. `uuid` comes from the sending device, so a message sent
-// again after a dropped connection is stored once. Deleting a message keeps
-// the row ("Message deleted") and drops its text and photo. Messages go with
-// the pairing, and the pairing with either account. recommendation_id is
-// kept for the shape NutriTrace uses; LiftTrace leaves it empty.
-db.exec(`
-  CREATE TABLE IF NOT EXISTS coach_messages (
-    id                INTEGER PRIMARY KEY AUTOINCREMENT,
-    uuid              TEXT NOT NULL UNIQUE,
-    pairing_id        INTEGER NOT NULL REFERENCES coach_clients(id) ON DELETE CASCADE,
-    sender_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    body              TEXT,
-    image_url         TEXT,
-    recommendation_id INTEGER,
-    read_at           TEXT,
-    created_at        TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at        TEXT NOT NULL DEFAULT (datetime('now')),
-    deleted_at        TEXT
-  );
-  CREATE INDEX IF NOT EXISTS idx_coach_messages_pairing ON coach_messages(pairing_id, created_at);
-  CREATE INDEX IF NOT EXISTS idx_coach_messages_updated ON coach_messages(updated_at);
-`);
 
 export default db;

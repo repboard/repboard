@@ -89,7 +89,7 @@ function _db() {
   // what was kept with it rather than leaving it in a database nothing reads.
   const leaving = _dbPromise?.name && _dbPromise.name !== name ? _dbPromise.name : null;
   const p = new Promise((resolve) => {
-    // 4: coaching conversations kept on the device (lib/coach-messages.js).
+    // 4: LiftTrace's, which kept coaching conversations; a lower one is refused.
     // Opening throws outright when the browser refuses this site storage.
     // Thrown here it rejected every read and write of this layer, so a
     // Profile save failed before any request was made (TraceApps/nutritrace#269).
@@ -97,7 +97,6 @@ function _db() {
     try { req = idb.open(name, 4); } catch { resolve(null); return; }
     req.onupgradeneeded = () => {
       const db = req.result;
-      if (!db.objectStoreNames.contains('coach_messages')) db.createObjectStore('coach_messages', { keyPath: 'uuid' });
       if (!db.objectStoreNames.contains('answers')) db.createObjectStore('answers', { keyPath: 'key' });
       if (!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath: 'seq', autoIncrement: true });
       if (!db.objectStoreNames.contains('refused')) db.createObjectStore('refused', { keyPath: 'at' });
@@ -711,13 +710,7 @@ async function _deleteByKey(op, send, map) {
   let answer = null;
   try { answer = await res.clone().json(); } catch { /* not json */ }
   if (res.ok && answer?.by_key === true) return {};
-  // Not found by a server that has the route (a prescription of a client
-  // no longer coached): its answer, not a server from before.
-  if (!res.ok && (res.status !== 404 || (op.kind === 'prescription-delete' && answer?.by_key === true))) return failed(res);
-  // A server from before keeps no keys for prescriptions: sent again, the
-  // create would make a second one (and tell the client twice) while the
-  // first stayed. Said instead, so the coach removes it once it shows.
-  if (op.kind === 'prescription-delete') return { refused: 'This server is too old to remove it yet. If it shows in the list, remove it again.' };
+  if (!res.ok && res.status !== 404) return failed(res);
   // Dated as the create was, as a replay of it is: dated now, it would
   // count as an edit made after the delete, which then loses to it.
   const again = { 'Content-Type': 'application/json' };
@@ -780,9 +773,6 @@ async function _forgetTouched(sent) {
     // An excused day pauses a calendar program (#121): its week changes too.
     if (op.kind?.startsWith('excused')) { prefixes.add('/api/excused-days'); prefixes.add('/api/programs'); }
     if (op.kind?.startsWith('photo')) prefixes.add('/api/body-stats');
-    if (op.kind?.startsWith('coach') || op.kind?.startsWith('prescription') || op.kind === 'seen') {
-      prefixes.add('/api/trainer'); prefixes.add('/api/coach-feedback'); prefixes.add('/api/prescriptions');
-    }
     if (op.kind === 'setting') prefixes.add('/api/settings');
     if (op.kind === 'profile') prefixes.add('/api/auth/me');
   }
@@ -799,19 +789,6 @@ async function _refileWorkouts(answered) {
   }
 }
 
-/**
- * The coaching conversations kept in this account's database: their own
- * store, sent by lib/coach-messages.js rather than the outbox (a message
- * keeps its uuid and is shown as waiting until the server has it).
- */
-export const coachStore = {
-  /** Is the database there to keep things in (not blocked, not private mode)? */
-  available: async () => !!(await _db()),
-  all: (store) => _all(store),
-  put: (store, rows) => _tx(store, 'readwrite', s => { for (const r of rows) s.put(r); return true; }),
-  del: (store, keys) => _tx(store, 'readwrite', s => { for (const k of keys) s.delete(k); return true; }),
-};
-
 /** How much is waiting to go up. */
 export async function pendingCount() {
   return (await _loadOps()).length;
@@ -822,7 +799,6 @@ export async function clearOffline() {
   await _tx('answers', 'readwrite', s => s.clear());
   await _tx('outbox', 'readwrite', s => s.clear());
   await _tx('refused', 'readwrite', s => s.clear());
-  await _tx('coach_messages', 'readwrite', s => s.clear());
   _ops = [];
   _swapped = {};
   _dbPromise = null;
@@ -921,16 +897,6 @@ export async function offlineFetch(url, init, origFetch) {
       _noteClock(res, sentAt);
       if (res.ok && isMirroredGet(url) && !_tooBigToKeep(url)) {
         try { await _remember(mirrorKey(url), await res.clone().json()); } catch { /* not json */ }
-      }
-      // A coach who no longer coaches this client (they left, or the
-      // coaching ended): the copies of their pages go, so none opens later
-      // with no connection.
-      const formerClient = res.status === 404 ? pathOf(url).match(/\/api\/trainer\/members\/(\d+)(\/|$)/) : null;
-      if (formerClient) {
-        // Kept under the path as asked (a BASE_URL subpath included).
-        const prefix = pathOf(url).slice(0, formerClient.index) + `/api/trainer/members/${formerClient[1]}`;
-        const keys = (await _all('answers')).map(r => r.key).filter(k => k === prefix || k.startsWith(prefix + '/') || k.startsWith(prefix + '?'));
-        if (keys.length) await _tx('answers', 'readwrite', st => { for (const k of keys) st.delete(k); });
       }
       _publish({ online: true });
       // A workout day, or its tabs, with saves of it still waiting to go up:
@@ -1055,7 +1021,7 @@ export async function offlineFetch(url, init, origFetch) {
     }
   }
 
-  const MAKES_A_ROW = ['exercise-create', 'cardio-create', 'prescription-create', 'photo-add'];
+  const MAKES_A_ROW = ['exercise-create', 'cardio-create', 'photo-add'];
   // A workout is made here too. It gets a temporary id, which the replay
   // learns the server's own for, so what is saved into it next follows it.
   const day = op.kind === 'workout' ? await _recallDay(pathOf(target)) : undefined;

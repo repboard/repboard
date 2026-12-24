@@ -68,8 +68,8 @@ export function onSyncChanges(fn, kinds) {
 /**
  * Calls `fn()` when the app comes back to the front: the page shown again
  * (back from the background, or another tab) or the window focused again.
- * For a page that reads from the server and that no sync brings (coaching,
- * progress photos). Only after it was away, so coming back once reads once.
+ * For a page that reads from the server and that no sync brings (progress
+ * photos). Only after it was away, so coming back once reads once.
  * Returns the function that stops listening, for a non-async onMount.
  */
 export function onComeBack(fn) {

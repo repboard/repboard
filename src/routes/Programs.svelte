@@ -13,7 +13,6 @@
   import Sheet from '../components/ui/Sheet.svelte';
   import ActionSheet from '../components/ui/ActionSheet.svelte';
   import { duplicateProgram, setActive, clearActive, renameProgram } from '../lib/program-actions.js';
-  import CoachTabs from '../components/layout/CoachTabs.svelte';
   import { pageBanners, bannerStyle } from '../stores/settings.js';
 
   let programs = [];
@@ -185,7 +184,6 @@
     </div>
   </header>
 
-  <CoachTabs />
 
   <div class="content">
     <!-- Body wrapper — at wide widths becomes a 2-col grid holding
@@ -219,12 +217,6 @@
             <div class="card-meta">
               <span class="goal-tag">{p.goal}</span>
               <span class="template-count">{p.template_count} workouts</span>
-              {#if p.is_assigned && p.assigned_by_name}
-                <span class="coach-badge" title="Assigned by your coach">
-                  <span class="material-symbols-rounded" style="font-size:12px">supervisor_account</span>
-                  Coach: {p.assigned_by_name}
-                </span>
-              {/if}
             </div>
 
             <!-- Progress chip for the active program — week-since-assign +
@@ -413,12 +405,6 @@
     font-size: 11px; font-weight: 700; text-transform: uppercase;
   }
   .card-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .coach-badge {
-    display: inline-flex; align-items: center; gap: 4px;
-    padding: 3px 10px; border-radius: var(--radius-full);
-    background: var(--accent-dim); color: var(--accent);
-    font-size: 11px; font-weight: 600;
-  }
   .goal-tag {
     padding: 3px 10px; border-radius: var(--radius-full);
     background: var(--surface-2); font-size: 12px; color: var(--text-2); text-transform: capitalize;

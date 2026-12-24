@@ -77,7 +77,7 @@ const _budget = (history, start) => ({ left: HISTORY_MAX_BYTES - (_bytes(history
 export const READ_TOOLS = new Set([
   'get_workouts', 'get_workout', 'get_exercises', 'get_exercise', 'get_programs', 'get_program',
   'get_active_program', 'get_prs', 'get_body_stats', 'get_progress_photos', 'get_cardio',
-  'get_excused_days', 'get_stats_overview', 'get_coach_prescription',
+  'get_excused_days', 'get_stats_overview',
 ]);
 // A name that isn't one of the tools offered changes nothing either: a model
 // asking for a made-up tool again is counted the same way.

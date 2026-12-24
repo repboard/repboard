@@ -152,15 +152,6 @@ export function requireAdmin(req, res, next) {
   next();
 }
 
-export function requireTrainerOrAdmin(req, res, next) {
-  if (!userMgmtActive()) return next();
-  if (!req.user) return res.status(401).json(req.sessionEnded ? SESSION_ENDED : { error: 'Not authenticated' });
-  if (req.user.role !== 'admin' && req.user.role !== 'trainer') {
-    return res.status(403).json({ error: 'Trainer or admin access required' });
-  }
-  next();
-}
-
 /** Get user_id for DB queries: null in single-user, req.user.id in multi-user */
 export function uid(req) {
   return userMgmtActive() ? req.user?.id ?? null : null;

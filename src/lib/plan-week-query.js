@@ -7,17 +7,14 @@
  */
 import { DB } from './db.js';
 
-/** `cardio: false` leaves the switch out (a coach's own says nothing of a client). */
-export function planWeekQuery({ cardio: withCardio = true } = {}) {
+export function planWeekQuery() {
   const q = new URLSearchParams();
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (tz) q.set('tz', tz);
   } catch { /* the server's today, then */ }
-  if (withCardio) {
-    let on = false;
-    try { on = DB.getSetting('cardioEnabled', false) === true; } catch { /* off */ }
-    q.set('cardio', on ? '1' : '0');
-  }
+  let on = false;
+  try { on = DB.getSetting('cardioEnabled', false) === true; } catch { /* off */ }
+  q.set('cardio', on ? '1' : '0');
   return `?${q}`;
 }

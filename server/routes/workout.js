@@ -2,7 +2,6 @@ import { Router } from 'express';
 import db from '../db.js';
 import { wrap } from '../logger.js';
 import { requireAuth, uid } from '../middleware/auth.js';
-import { onWorkoutCompleted } from '../lib/coach-activity.js';
 import { afterWatchFinish } from '../lib/watch-finish.js';
 import { mergeExercises, ensureExerciseUuids, changedUuidsOf } from '../lib/workout-merge.js';
 import { dispatchWebhookEvent } from '../lib/webhooks.js';
@@ -90,55 +89,14 @@ function _enrichWorkout(workout, userId) {
   workout.wod = cleanWod(workout.wod);
   // Surface the program's plan length alongside the stamped program_week so
   // the diary can render "Week N of M" without a second request. Only for a
-  // program this account may see (or the one its prescribed day is from).
+  // program this account may see (or the one its workout day is from).
   if (workout.program_id) {
     const program = db.prepare('SELECT * FROM programs WHERE id = ?').get(workout.program_id);
     workout.program_duration_weeks = program && workoutProgramVisible(userId, program.id, workout.template_id)
       ? program.duration_weeks ?? null : null;
   }
-  // Include any coach feedback left on this workout so the member's diary
-  // can render it inline (workout-level banner + per-exercise notes).
-  workout.feedback = db.prepare(`
-    SELECT cf.id, cf.trainer_id, cf.exercise_idx, cf.exercise_uuid, cf.note, cf.updated_at,
-           COALESCE(u.nickname, u.full_name, u.username) AS trainer_name
-      FROM coach_feedback cf
-      LEFT JOIN users u ON u.id = cf.trainer_id
-     WHERE cf.workout_id = ?
-     ORDER BY cf.updated_at DESC
-  `).all(workout.id);
   return workout;
 }
-
-// GET /api/workout/:date/feedback — coach notes attached to that day's
-// workout. Returned separately from the workout GET because the diary
-// workout GET is served local-first in native+server mode (cached in
-// local SQLite which doesn't have the coach_feedback table), so feedback
-// would be invisible until a cache miss. This path is NOT in the local-
-// first pattern list, so the client always reaches the server when
-// online and renders feedback fresh. Optional ?id= targets a specific
-// session; default is the same session GET /:date would return.
-router.get('/:date/feedback', wrap((req, res) => {
-  const userId = uid(req);
-  if (userId == null) return res.json([]);
-  const explicitId = req.query.id != null ? parseInt(req.query.id) : null;
-  const workout = _resolveWorkout(userId, req.params.date, explicitId, { excludeDeleted: true });
-  if (!workout) return res.json([]);
-  const rows = db.prepare(`
-    SELECT cf.id, cf.trainer_id, cf.exercise_idx, cf.exercise_uuid, cf.note, cf.updated_at,
-           cf.seen_by_member_at, cf.member_reply, cf.member_replied_at,
-           COALESCE(u.nickname, u.full_name, u.username) AS trainer_name,
-           u.avatar_url AS trainer_avatar_url
-      FROM coach_feedback cf
-      LEFT JOIN users u ON u.id = cf.trainer_id
-     WHERE cf.workout_id = ?
-     ORDER BY cf.updated_at DESC
-  `).all(workout.id);
-  // Intentionally NOT auto-marking seen here. The inbox badge needs to
-  // persist until the member acts on it; auto-marking on every diary
-  // load (which fires on every date switch + sync tick) cleared the
-  // unread count before the user could ever see it.
-  res.json(rows);
-}));
 
 // GET /api/workout/:date/sessions — every session logged that date
 // (issue #76), each enriched exactly like the single-session GET below.
@@ -371,15 +329,8 @@ router.put('/:date', wrap((req, res) => {
 
   const workout = _enrichWorkout(db.prepare('SELECT * FROM workout_log WHERE id = ?').get(targetId), userId);
 
-  // Fire coach activity / push for prescribed workouts when the save flips
-  // the row to completed. Idempotent on the DB side via UNIQUE(prescription_id,
-  // kind), so a reopen + refinish still only fires once. The app's Upload of
-  // a phone's history still records it for the coach's feed, on its day and
-  // already read, without a push.
+  // The save finished the workout.
   if (workout && workout.completed && !wasCompleted) {
-    try { onWorkoutCompleted(workout, { history: _historyUpload }); }
-    catch (e) { /* never let a notification failure block the save */ }
-
     // Finished on the watch: the notification and the NutriTrace calories
     // the phone sends when it finishes a workout, sent from here since the
     // watch can't (lib/watch-finish.js). After the answer, never holding it.

@@ -54,8 +54,6 @@ export const LtApi = {
   createProgram: (data) => fetch('/api/programs', { ...jsonOpts, method: 'POST', body: JSON.stringify(data) }).then(_json),
   updateProgram: (id, data) => fetch(`/api/programs/${id}`, { ...jsonOpts, method: 'PUT', body: JSON.stringify(data) }).then(_json),
   deleteProgram: (id) => fetch(`/api/programs/${id}`, { ...opts, method: 'DELETE' }).then(_json),
-  assignProgram: (id, data) => fetch(`/api/programs/${id}/assign`, { ...jsonOpts, method: 'POST', body: JSON.stringify(data) }).then(_json),
-  unassignProgram: (programId, userId) => fetch(`/api/programs/${programId}/assign/${userId}`, { ...opts, method: 'DELETE' }).then(_json),
   setActiveProgram: (id) => fetch(`/api/programs/${id}/activate`, { ...opts, method: 'POST' }).then(_json),
   deactivateProgram: () => fetch('/api/programs/deactivate', { ...opts, method: 'POST' }).then(_json),
   setProgramWeekCursor: (id, week) => fetch(`/api/programs/${id}/week-cursor`, { ...jsonOpts, method: 'POST', body: JSON.stringify({ week }) }).then(_json),
@@ -72,24 +70,11 @@ export const LtApi = {
   // lowest surviving. Used by stores/workout.js's merge-safety refetch,
   // which must target the session it's actually about to save over.
   getWorkout: (date, id = null) => fetch(`/api/workout/${date}${id != null ? `?id=${id}` : ''}`, opts).then(_json),
-  getWorkoutFeedback: (date) => fetch(`/api/workout/${date}/feedback`, opts).then(_json),
   // Every session logged on a date (issue #76). Not in apiFetch.js's
-  // LOCAL_FIRST_GET_PATTERNS (same treatment as getWorkoutFeedback) —
+  // LOCAL_FIRST_GET_PATTERNS —
   // a session-aware caller always wants live data, not a stale cache.
   getWorkoutSessions: (date) => fetch(`/api/workout/${date}/sessions`, opts).then(_json),
   deleteWorkout: (date, id = null) => fetch(`/api/workout/${date}${id != null ? `?id=${id}` : ''}`, { ...opts, method: 'DELETE' }).then(_json),
-  getCoachFeedbackInbox: () => fetch('/api/coach-feedback/inbox', opts).then(_json),
-  markCoachFeedbackSeen: (id = null) => fetch('/api/coach-feedback/seen', { ...jsonOpts, method: 'POST', body: JSON.stringify(id ? { id } : {}) }).then(_json),
-  // Carries where this person stands in coaching as a header (stores/coaching.js),
-  // so a new request shows up without a request of its own.
-  getUnreadCoachFeedbackDates: () => fetch('/api/coach-feedback/unread-dates', opts).then((res) => {
-    try {
-      const sig = res.headers.get('X-LT-Coaching');
-      if (sig) import('../stores/coaching.js').then(m => m.noteCoachingSignature(sig)).catch(() => {});
-    } catch { /* an older server */ }
-    return _json(res);
-  }),
-  replyToCoachFeedback: (id, reply) => fetch(`/api/coach-feedback/${id}/reply`, { ...jsonOpts, method: 'PUT', body: JSON.stringify({ reply }) }).then(_json),
   saveWorkout: (date, data) => fetch(`/api/workout/${date}`, { ...jsonOpts, method: 'PUT', body: JSON.stringify(data) }).then(_json),
   getRecentWorkouts: (limit = 30) => fetch(`/api/workout/recent?limit=${limit}`, opts).then(_json),
   getWorkoutHistory: (exerciseId) => fetch(`/api/workout/history/${exerciseId}`, opts).then(_json),
@@ -186,27 +171,6 @@ export const LtApi = {
   login: (username, password) => fetch('/api/auth/login', { ...jsonOpts, method: 'POST', body: JSON.stringify({ username, password }) }).then(_json),
   logout: () => fetch('/api/auth/logout', { ...opts, method: 'POST' }).then(_json),
   setUserRole: (id, role) => fetch(`/api/auth/users/${id}/role`, { ...jsonOpts, method: 'PUT', body: JSON.stringify({ role }) }).then(_json),
-  setUserTrainer: (id, trainer_id) => fetch(`/api/auth/users/${id}/trainer`, { ...jsonOpts, method: 'PUT', body: JSON.stringify({ trainer_id }) }).then(_json),
-
-  // ── Trainer / Coaching ─────────────────────────────────────────────────
-  // The coach's zone, for a client whose app hasn't said theirs (week_count).
-  getMyMembers: () => fetch(`/api/trainer/members${planWeekQuery({ cardio: false })}`, opts).then(_json),
-  getUnassignedMembers: () => fetch('/api/trainer/unassigned-members', opts).then(_json),
-  claimCoachee: (memberId) => fetch(`/api/trainer/members/${memberId}`, { ...opts, method: 'POST' }).then(_json),
-  removeCoachee: (memberId) => fetch(`/api/trainer/members/${memberId}`, { ...opts, method: 'DELETE' }).then(_json),
-  getCoachActivity: (limit = 50) => fetch(`/api/trainer/activity?limit=${limit}`, opts).then(_json),
-  markCoachActivitySeen: (id = null) => fetch('/api/trainer/activity/seen', { ...jsonOpts, method: 'POST', body: JSON.stringify(id ? { id } : {}) }).then(_json),
-  updatePrescription: (id, data) => fetch(`/api/trainer/prescriptions/${id}`, { ...jsonOpts, method: 'PUT', body: JSON.stringify(data) }).then(_json),
-  saveCoachFeedback: (data) => fetch('/api/trainer/feedback', { ...jsonOpts, method: 'POST', body: JSON.stringify(data) }).then(_json),
-  getMemberOverview: (id) => fetch(`/api/trainer/members/${id}${planWeekQuery({ cardio: false })}`, opts).then(_json),
-  getMemberWorkout: (id, date) => fetch(`/api/trainer/members/${id}/workout/${date}`, opts).then(_json),
-  getMemberPrescriptions: (id) => fetch(`/api/trainer/members/${id}/prescriptions`, opts).then(_json),
-  createPrescription: (memberId, data) => fetch(`/api/trainer/members/${memberId}/prescriptions`, { ...jsonOpts, method: 'POST', body: JSON.stringify(data) }).then(_json),
-  deletePrescription: (id) => fetch(`/api/trainer/prescriptions/${id}`, { ...opts, method: 'DELETE' }).then(_json),
-
-  // Member-side prescription lookups
-  getMyPrescriptionForDate: (date) => fetch(`/api/prescriptions/my/${date}`, opts).then(_json),
-  getMyUpcomingPrescriptions: () => fetch(`/api/prescriptions/my/upcoming/list${planWeekQuery({ cardio: false })}`, opts).then(_json),
 
   // ── Upload ─────────────────────────────────────────────────────────────
   uploadFile: async (file) => {

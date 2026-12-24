@@ -7,7 +7,7 @@
  *   - 'unilateral'          : weight × (reps_l + reps_r)   — alternating one side at a time
  *                            (falls back to weight × reps × 2 when no per-side split is recorded)
  *
- * Used by stats.js, trainer.js, scheduler.js so the server reports the
+ * Used by stats.js, scheduler.js so the server reports the
  * same volume the client renders.
  */
 import { foldRepMax } from '../../src/lib/rep-max.js';

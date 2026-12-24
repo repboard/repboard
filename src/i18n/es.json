@@ -44,9 +44,6 @@
     "statistics": {
       "title": "Estadísticas"
     },
-    "coaching": {
-      "title": "Coaching"
-    },
     "settings": {
       "title": "Ajustes"
     },
@@ -225,14 +222,10 @@
     "confirm": {
       "delete_cardio_title": "¿Eliminar la sesión de cardio?",
       "delete_cardio_msg": "{activity} · {duration} min",
-      "delete_reply_title": "¿Eliminar tu respuesta?",
-      "delete_reply_msg": "Tu respuesta a esta nota se eliminará.",
       "replace_workout_title": "¿Reemplazar el entrenamiento?",
       "replace_confirm": "Reemplazar",
-      "replace_suggested_msg": "Cargar el entrenamiento sugerido sobrescribirá tu entrenamiento de hoy.",
       "replace_template_msg": "Elegir una plantilla nueva sobrescribirá tu entrenamiento de hoy.",
       "load_over_msg": "Esto sobrescribirá lo que hay en el entrenamiento abierto.",
-      "replace_prescribed_msg": "Cargar el entrenamiento prescrito sobrescribirá tu entrenamiento de hoy.",
       "remove_exercise_title": "¿Quitar el ejercicio?",
       "remove_exercise_msg": "{name} se quitará del entrenamiento de hoy.",
       "remove_superset_title": "¿Quitar la superserie?",
@@ -437,7 +430,6 @@
       "role": "Rol",
       "role_admin": "Admin",
       "role_member": "Miembro",
-      "role_trainer": "Entrenador",
       "role_self_suffix": "(tú)",
       "create": "Crear",
       "creating": "Creando…",
@@ -488,8 +480,6 @@
       "revoke_confirm": "Revocar",
       "err_could_not_revoke": "No se pudo revocar la invitación",
       "invite_revoked": "Invitación revocada",
-      "trainer_assigned": "Entrenador asignado",
-      "trainer_removed": "Entrenador quitado",
       "err_invite_email": "Introduce un correo válido o déjalo en blanco para generar un enlace que puedas compartir",
       "err_failed_create_invite": "No se pudo crear la invitación",
       "err_could_not_create_invite": "No se pudo crear la invitación",
@@ -499,9 +489,7 @@
       "network_error": "error de red",
       "save_failed_status": "No se pudo guardar ({status})",
       "role_member_opt": "Miembro",
-      "role_trainer_opt": "Entrenador",
       "role_admin_opt": "Administrador",
-      "no_trainer": "Sin entrenador",
       "pending_invites": "Invitaciones pendientes",
       "strong_passwords": "Exigir contraseñas fuertes",
       "session_never": "No caduca nunca",
@@ -518,7 +506,6 @@
       "disable_um_hint": "Elimina todas las cuentas, la aplicación queda de acceso libre",
       "strong_passwords_desc": "Rechaza las contraseñas débiles (puntuación zxcvbn menor que 3) además de las reglas estándar de 8 caracteres, mayúsculas y minúsculas, número y símbolo. Afecta a los registros nuevos, las invitaciones y los cambios de contraseña. Las contraseñas existentes no se vuelven a comprobar.",
       "generate_invite_link": "Generar el enlace de invitación",
-      "coach_option": "Entrenador: {name}",
       "delete_user": "Eliminar el usuario"
     },
     "server": {
@@ -594,9 +581,6 @@
     "density_compact": "Vista compacta",
     "density_comfortable": "Vista cómoda"
   },
-  "coaching_dialogs": {
-    "cancel": "Cancelar"
-  },
   "workout_frequency_chart": {
     "title": "Entrenamientos por semana",
     "this_week": "Esta semana"
@@ -611,9 +595,7 @@
     "time_format": "Formato de hora"
   },
   "superset_card": {
-    "superset": "Superserie",
-    "delete": "Eliminar",
-    "cancel": "Cancelar"
+    "superset": "Superserie"
   },
   "muscle_recovery": {
     "title": "Recuperación muscular",
@@ -760,7 +742,6 @@
   "program_detail": {
     "toast": {
       "settings_saved": "Ajustes del programa guardados",
-      "assigned_to": "Asignado a {name}",
       "set_active": "Programa marcado como activo",
       "deactivated": "Programa desactivado",
       "workout_added": "Entrenamiento añadido",
@@ -770,7 +751,6 @@
     },
     "workouts": "Entrenamientos",
     "add_workout": "Añadir entrenamiento",
-    "assign_hint": "Elige a quién asignar {name}:",
     "advance_week_by": "Avanzar la semana según",
     "option_sessions": "Sesiones completadas",
     "past_final_week": "Al pasar la última semana",
@@ -807,9 +787,6 @@
   },
   "diary_extra": {
     "toast": {
-      "reply_failed": "No se pudo responder",
-      "cant_load_template": "No se pudo cargar la plantilla",
-      "no_exercises": "Esta prescripción no tiene ejercicios",
       "loaded_named": "Se ha cargado \"{name}\"",
       "loaded_workout": "Se ha cargado \"{name}\"",
       "workout_fallback": "entrenamiento",
@@ -820,17 +797,12 @@
     },
     "sets": "Series",
     "exercises": "Ejercicios",
-    "reply_ph": "Responde a tu entrenador…",
-    "delete": "Eliminar",
-    "cancel": "Cancelar",
     "active_program": "Programa activo",
     "tap_pick_workout": "Toca para elegir un entrenamiento",
-    "coach_pick": "Elección del entrenador",
     "last_workout": "Último entrenamiento",
     "notes_ph": "Notas del entrenamiento...",
     "load_workout": "Cargar el entrenamiento",
     "auto": "Auto",
-    "mark_all_seen": "Marcar todo como visto",
     "add_menu_title": "Añadir",
     "add_exercise_action": "Añadir ejercicio"
   },
@@ -1084,50 +1056,6 @@
     "wod_name": "WOD: {name}",
     "rx": "Rx",
     "scaled": "Escalado"
-  },
-  "coaching": {
-    "toast": {
-      "program_active": "{program} es ahora el programa activo de {name}",
-      "feedback_saved": "Comentario guardado",
-      "feedback_removed": "Comentario eliminado",
-      "note_saved": "Nota guardada",
-      "note_removed": "Nota eliminada",
-      "program_removed": "Programa quitado",
-      "pick_template": "Elige una plantilla de entrenamiento",
-      "workout_prescribed": "Entrenamiento prescrito",
-      "pick_program": "Elige un programa",
-      "prescription_updated": "Prescripción actualizada",
-      "prescription_removed": "Prescripción eliminada"
-    },
-    "mark_all_seen": "Marcar todo como visto",
-    "stat_streak": "Días seguidos",
-    "stat_recent": "Entrenamientos recientes",
-    "stat_active": "Programa activo",
-    "programs": "Programas",
-    "active": "Activo",
-    "prescribed": "Entrenamientos prescritos",
-    "completed": "Completados",
-    "missed": "No realizados",
-    "recent_workouts": "Entrenamientos recientes",
-    "assign_hint": "Elige uno de tus programas para asignárselo a {name}.",
-    "program_label": "Programa",
-    "make_active": "Hacer que sea su programa activo",
-    "cancel": "Cancelar",
-    "date": "Fecha",
-    "duration": "Duración",
-    "feedback_ph": "Técnica, intensidad, qué apretar la próxima vez…",
-    "notes": "Notas",
-    "template": "Plantilla de entrenamiento",
-    "confirm": {
-      "delete_note_title": "¿Eliminar esta nota?",
-      "delete_workout_note_msg": "Tu comentario sobre esta sesión se eliminará.",
-      "delete_exercise_note_msg": "Tu nota sobre este ejercicio se eliminará.",
-      "remove_program_title": "¿Quitar el programa?",
-      "remove_program_msg": "¿Quitar {program} de los programas asignados a {name}?",
-      "remove_confirm": "Quitar",
-      "remove_prescription_title": "¿Quitar la prescripción?",
-      "remove_prescription_msg": "El miembro dejará de ver esta prescripción en su diario."
-    }
   },
   "settings_main": {
     "toast": {
@@ -1507,7 +1435,6 @@
       "delivery": "Envío",
       "scheduled_reminders": "Recordatorios programados",
       "alerts": "Avisos y celebraciones",
-      "coaching": "Coaching",
       "summaries": "Resúmenes"
     },
     "toast": {
@@ -1561,17 +1488,7 @@
       "complete": "Entrenamiento completado",
       "complete_desc": "Celebra cuando terminas todas las series",
       "prs": "Récords personales",
-      "prs_desc": "Celebra cuando marcas un PR nuevo",
-      "coach_feedback": "Comentarios del entrenador",
-      "coach_feedback_desc": "Avisa cuando tu entrenador deja una nota en un entrenamiento"
-    },
-    "coach": {
-      "member_completes": "El miembro completa el entrenamiento prescrito",
-      "member_completes_desc": "Avisa cuando un miembro termina un entrenamiento que le prescribiste para ese día",
-      "member_missed": "El miembro se ha saltado una prescripción",
-      "member_missed_desc": "Avisa la mañana siguiente a que pase el día de una prescripción con fecha sin que haya un entrenamiento completado",
-      "member_reply": "El miembro ha respondido a un comentario",
-      "member_reply_desc": "Avisa cuando un alumno responde a una de tus notas"
+      "prs_desc": "Celebra cuando marcas un PR nuevo"
     },
     "summaries": {
       "weekly": "Resumen semanal",

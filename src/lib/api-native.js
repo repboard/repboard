@@ -6,7 +6,7 @@
  * frontend code works unchanged when routed here by `apiFetch.js`.
  *
  * Single-user model: all rows carry user_id = 1. There's no auth, no invites,
- * no trainer relationships, and no multi-user features. Endpoints that
+ * no multi-user features. Endpoints that
  * require a server (sync-wger, image proxy, full-backup ZIP, push test) throw
  * a friendly error so the UI can render an "offline / standalone" hint.
  */
@@ -569,7 +569,7 @@ const SOURCES_META = [
 async function _clearBrokenCopies(sourceId, brokenIds) {
   const { referencedExerciseIds } = await import('./exercise-sources/exercisedb-oss.js');
   const blobs = [];
-  for (const t of ['workout_log', 'workout_templates', 'coach_prescriptions']) {
+  for (const t of ['workout_log', 'workout_templates']) {
     for (const r of await dbQuery(`SELECT exercises FROM ${t}`)) blobs.push(r.exercises);
   }
   const used = referencedExerciseIds({
@@ -663,8 +663,8 @@ const Programs = {
         const wk = await _resolveCurrentWeek(prog, assignment, query);
         if (wk) Object.assign(entry, wk);
         // The card's "Week N" for a one-week program, as the server counts
-        // it (issue #121): calendar days since its start date (a coach's,
-        // or the one a server without accounts sent), else since it was
+        // it (issue #121): calendar days since its start date (the
+        // one a server without accounts sent), else since it was
         // started.
         const days = calendarDaysSince(assignment?.start_date || assignment?.assigned_at);
         if (days != null) {
@@ -734,8 +734,8 @@ const Programs = {
   async activate(id) {
     // A row a server without accounts sent (no assigned_at) carries that
     // server's start as start_date (sync.js _applySoloActive): starting it
-    // here starts it now, so that start goes (issue #121). A coach's start
-    // date stays. SQLite reads the row as it was in every SET expression.
+    // here starts it now, so that start goes (issue #121).
+    // SQLite reads the row as it was in every SET expression.
     await dbRun(`UPDATE program_assignments SET active = 0 WHERE assigned_to = ?`, [ME]);
     await dbRun(
       `INSERT INTO program_assignments (id, program_id, assigned_to, active, assigned_at)
@@ -803,8 +803,7 @@ const Templates = {
   async get(id) {
     // Join the parent program's duration_weeks so the WorkoutEditor renders the
     // right number of week tabs (matches the server's GET /api/templates/:id).
-    // A day a coach prescribed comes without its program, so the program is
-    // optional: without it the day still opens, as one week.
+    // The program is optional: without it the day still opens, as one week.
     const rows = await dbQuery(
       `SELECT wt.*, COALESCE(p.duration_weeks, 1) AS duration_weeks
          FROM workout_templates wt
@@ -1493,17 +1492,6 @@ const AiChat = {
   proxy() { throw new _Unsupported('AI chat is dispatched directly to the provider in standalone mode.'); },
 };
 
-const Prescriptions = {
-  // No trainer/coach in standalone — return empty so UI shows "no prescription".
-  forDate() { return null; },
-  upcoming() { return []; },
-};
-
-const Trainer = {
-  members() { return []; },
-  unsupported() { throw new _Unsupported('Trainer features require a server connection.'); },
-};
-
 const Notify = {
   // Push services (Apprise/Gotify/ntfy) are direct-callable from the client
   // via CapacitorHttp; the server proxy isn't needed in standalone mode.
@@ -1737,12 +1725,6 @@ async function handle(method, path, body, query) {
     if (/^-?\d+$/.test(id) && sub === 'activate'    && m === 'POST') return Programs.activate(Number(id));
     if (/^-?\d+$/.test(id) && sub === 'week-cursor' && m === 'POST') return Programs.setWeekCursor(Number(id), body || {});
     if (/^-?\d+$/.test(id) && sub === 'reorder'     && m === 'PUT')  return Programs.reorder(Number(id), body || {});
-    // /api/programs/:id/assign[/:userId] — POST (assign) or DELETE (unassign).
-    // Standalone has no other user to assign to, so these are no-ops here.
-    // In native+server mode the dispatcher hits the server first and only
-    // falls through if offline; the user-mgmt UI hides the feature in
-    // standalone anyway, so this is mostly defensive.
-    if (/^\d+$/.test(id) && sub === 'assign') return { ok: true };
   }
 
   // ── /api/templates ─────────────────────────────────────────────────────
@@ -1762,9 +1744,6 @@ async function handle(method, path, body, query) {
     if (id === 'recent'  && m === 'GET') return Workout.recent(query?.limit);
     if (id === 'history' && /^-?\d+$/.test(sub) && m === 'GET') return Workout.historyFor(Number(sub));
     if (id === 'history' && sub) return [];
-    // /api/workout/:date/feedback — no local store for feedback in
-    // standalone; return empty list so the diary renders cleanly.
-    if (id && sub === 'feedback' && m === 'GET') return [];
     // /api/workout/:date/sessions (issue #76) — every session that date.
     if (id && sub === 'sessions' && m === 'GET') return { sessions: await Workout.sessions(id) };
     if (id              && m === 'GET')    return { workout: await Workout.byDate(id, query?.id != null ? Number(query.id) : null) };
@@ -1826,37 +1805,7 @@ async function handle(method, path, body, query) {
     if (id === 'chat')                      return AiChat.proxy();
   }
 
-  // ── /api/prescriptions ────────────────────────────────────────────────
-  if (r === 'prescriptions') {
-    if (id === 'my' && /^\d{4}-\d{2}-\d{2}$/.test(sub)) return Prescriptions.forDate();
-    if (id === 'my' && sub === 'upcoming')              return Prescriptions.upcoming();
-  }
-
-  // ── /api/trainer ──────────────────────────────────────────────────────
-  // Standalone has no trainer/member relationships. Lists return [], writes
-  // return { ok: true } so the UI degrades gracefully without throwing.
-  if (r === 'trainer') {
-    if (id === 'activity' && m === 'GET')                       return [];
-    if (id === 'activity' && sub === 'seen' && m === 'POST')    return { ok: true };
-    if (id === 'unassigned-members' && m === 'GET')             return [];
-    if (id === 'prescriptions' && /^\d+$/.test(sub) && m === 'PUT') return { ok: true };
-    if (id === 'members' && /^\d+$/.test(sub) && m === 'POST')  return { ok: true };
-    if (id === 'feedback' && m === 'POST')                       return { ok: true };
-    return [];
-  }
-
   // ── /api/notify ───────────────────────────────────────────────────────
-  // ── /api/coach-feedback (member-side inbox / unread surfaces) ─────────
-  // Standalone has no trainer, so inbox is always empty and seen-marking
-  // is a no-op. Falls back gracefully without throwing in the UI.
-  if (r === 'coach-feedback') {
-    if (id === 'inbox' && m === 'GET')          return [];
-    if (id === 'unread-dates' && m === 'GET')   return [];
-    if (id === 'seen' && m === 'POST')          return { ok: true };
-    if (/^\d+$/.test(id) && sub === 'reply' && m === 'PUT') return { ok: true };
-    return [];
-  }
-
   if (r === 'notify') return Notify.send();
 
   // ── /api/full-backup ──────────────────────────────────────────────────

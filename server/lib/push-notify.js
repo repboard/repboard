@@ -111,8 +111,8 @@ export async function pushNotify(userId, title, message, priority = 5) {
 }
 
 /**
- * Send a push unless the person turned this kind off (on by default). For
- * the coaching notifications: a missing setting means on.
+ * Send a push unless the person turned this kind off (on by default):
+ * a missing setting means on.
  */
 export async function pushNotifyDefaultOn(userId, settingKey, title, message, priority = 5) {
   const v = _getSetting(userId, settingKey);

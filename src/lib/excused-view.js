@@ -1,7 +1,6 @@
 /**
  * How an excused day (issue #121) looks wherever it shows: the Diary's sheet,
- * banner, calendar and week strip, the Statistics heatmap and the coach's
- * view of a client. One icon per reason, so the same reason reads the same
+ * banner, calendar and week strip, and the Statistics heatmap. One icon per reason, so the same reason reads the same
  * everywhere.
  */
 export const EXCUSE_ICONS = {

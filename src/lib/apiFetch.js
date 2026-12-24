@@ -232,9 +232,6 @@ async function _dispatchServerWithFallback(url, init, serverUrl, origFetch) {
     // A sign-in, sign-out or other session request is never queued: sent
     // later, it would act for whoever is signed in by then.
     if (isWrite && /^\/api\/auth\//.test(_stripBase(url))) return _jsonResponse(503, { error: 'Offline.', offline: true });
-    // Coaching consent (asking, answering, leaving, ending) changes who can
-    // see whose data: it is decided by the server at the moment it happens,
-    // never replayed later from a queue (the web app refuses the same).
     // Trace's server took longer than a reply should: said as that, not as
     // offline (the code is said in the app's language, aiChat.js).
     if (netErr?.name === 'TimeoutError' && _isTraceChat(_stripBase(url))) return _jsonResponse(504, { error: "Trace didn't get an answer in time. Try again, or ask for less at once.", code: 'trace_timed_out' });
@@ -283,29 +280,27 @@ export function requestDeadlineMs(fullPath, isWrite) {
 }
 
 /**
- * A write that only means something now, with the server: coaching consent,
- * and asking Trace (a question answered on a later sync, to no one, would
- * only spend the AI provider's tokens). Trace's saved history still waits
+ * A write that only means something now, with the server: asking
+ * Trace (a question answered on a later sync, to no one, would only spend
+ * the AI provider's tokens). Trace's saved history still waits
  * for a connection like any other change. A push notification too: one that
  * can't go now is sent by the phone itself (notifications.js), not later.
  */
 export function needsServerNow(fullPath, method) {
   const path = String(fullPath).split('?')[0];
-  if (/^\/api\/coaching\//.test(path)) return true;
   if (_isTraceChat(path)) return true;
   if (method === 'POST' && (_isCatalogImport(path) || _workoutImportAction(path))) return true;
-  if (method === 'POST' && path === '/api/notify') return true;
-  return (method === 'POST' || method === 'DELETE') && /^\/api\/trainer\/members\/\d+$/.test(path);
+  return method === 'POST' && path === '/api/notify';
 }
 
 // Creates that go into the queue carry a key made here once, so one sent
 // again after its answer was lost makes one row (server/lib/create-keys.js).
-const _QUEUED_CREATE = /^\/api\/(programs|templates|exercises|cardio)$|^\/api\/trainer\/members\/\d+\/prescriptions$/;
+const _QUEUED_CREATE = /^\/api\/(programs|templates|exercises|cardio)$/;
 // The web app's offline layer makes its keys the same way (offline-edits.js).
 const _clientKey = newClientKey;
 
 /** A request that makes a row: a program, program workout, exercise,
- *  cardio session, a coach's prescription, or a new workout session. */
+ *  cardio session, or a new workout session. */
 function _isCreate(method, fullPath, rawBody) {
   const path = String(fullPath).split('?')[0];
   if (method === 'POST' && _QUEUED_CREATE.test(path)) return true;

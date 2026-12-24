@@ -6,7 +6,6 @@ import { ensureExerciseUuids, diffTombstones } from '../lib/workout-uuid.js';
 export const currentDate  = writable(localDateStr());
 export const todayLog     = writable(null);    // full workout log entry for currentDate
 export const activeProgram = writable(null);   // user's active program
-export const todayPrescription = writable(null); // coach's prescription for currentDate
 // Issue #76: a date can have more than one session. todaySessions holds
 // every session logged that date (for a session-switcher UI);
 // currentSessionId is the id of whichever one is currently loaded into
@@ -146,7 +145,7 @@ export function detailsToSave(client, current, edited) {
 
 /** Load workout log for a specific date — the default session (issue
  *  #76: session 0, or the lowest surviving one). Also pulls the full
- *  session list and any coach prescription. */
+ *  session list. */
 // updated_at comes as "2026-09-19 12:00:00" from the server and as
 // "2026-09-19T12:00:00.000Z" from the device's own writes. Compared as text
 // the server's form always sorts first, so a newer server copy looked older.
@@ -250,14 +249,6 @@ export async function loadWorkout(dateStr, { preferFresher = false, sessionId } 
   // Best-effort, non-blocking — a session-switcher UI wants this, but a
   // failure here shouldn't stop the main diary from rendering.
   loadWorkoutSessions(dateStr).catch(() => {});
-  // Pull prescription in parallel (fire-and-forget, fails silently on single-user mode)
-  try {
-    const px = await LtApi.getMyPrescriptionForDate(dateStr);
-    if (dateStr !== get(currentDate)) return;
-    todayPrescription.set(px || null);
-  } catch {
-    todayPrescription.set(null);
-  }
 }
 
 // A workout created offline shows under a device-side id until its first save
@@ -676,7 +667,6 @@ export function resetWorkoutState() {
   todaySessions.set([]);
   currentSessionId.set(null);
   activeProgram.set(null);
-  todayPrescription.set(null);
 }
 
 /** Derived: count of completed sets today */

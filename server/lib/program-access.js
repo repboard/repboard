@@ -44,17 +44,12 @@ export function toId(v) {
   return null;
 }
 
-/** A workout day: seen with its program, or by the athlete a coach
- *  prescribed it to (the Diary opens a prescription's day without the
- *  program being assigned). Changed only with its program. */
+/** A workout day: seen and changed with its program. */
 export function templateFor(templateId, userId) {
   const t = db.prepare('SELECT * FROM workout_templates WHERE id = ?').get(templateId);
   if (!t) return { template: null, canSee: false, canChange: false };
   const access = programFor(t.program_id, userId);
-  const prescribed = userId != null && !!db.prepare(
-    'SELECT 1 FROM coach_prescriptions WHERE template_id = ? AND member_id = ?'
-  ).get(templateId, userId);
-  return { template: t, canSee: access.canSee || prescribed, canChange: access.canChange };
+  return { template: t, canSee: access.canSee, canChange: access.canChange };
 }
 
 /** The program a request names, with the caller's access to it. */
@@ -63,33 +58,9 @@ export function programFor(id, userId) {
   return { program, canSee: canSeeProgram(program, userId), canChange: canChangeProgram(program, userId) };
 }
 
-/**
- * SQL (alias cp) for "a prescription that is there to read": one with no
- * day of its own, or whose day and program are not deleted elsewhere (a
- * third-party client's push, a restored backup), as the day's own readers
- * hide them (GET /api/templates/:id).
- */
-export const LIVE_PRESCRIPTION_SQL = `(cp.template_id IS NULL OR EXISTS (
-         SELECT 1 FROM workout_templates lt JOIN programs lp ON lp.id = lt.program_id
-          WHERE lt.id = cp.template_id AND lt.deleted_at IS NULL AND lp.deleted_at IS NULL))`;
-
-/** A workout day deleted elsewhere, or one of a program deleted elsewhere:
- *  not one to prescribe (its readers answer 404). */
-export function dayDeleted(templateId) {
-  const r = db.prepare(
-    'SELECT t.deleted_at AS d, p.deleted_at AS pd FROM workout_templates t JOIN programs p ON p.id = t.program_id WHERE t.id = ?'
-  ).get(templateId);
-  return !!(r && (r.d || r.pd));
-}
-
 /** SQL (aliases t and p) for "workout days this account may see". */
 export function visibleTemplatesSql(userId) {
-  const v = visibleProgramsSql(userId);
-  if (userId == null) return v;
-  return {
-    sql: `(${v.sql} OR EXISTS (SELECT 1 FROM coach_prescriptions cp WHERE cp.template_id = t.id AND cp.member_id = ?))`,
-    args: [...v.args, userId],
-  };
+  return visibleProgramsSql(userId);
 }
 
 /** SQL (alias p) for "programs this account may see", plus its arguments. */
@@ -141,8 +112,7 @@ export function cleanWorkoutRefs(userId, body, existing = null) {
 /**
  * A program a workout may be filed under: one this account sees, or the
  * program of the day it was done from when that day is the account's to
- * see (a coach's prescription from a program the athlete doesn't follow:
- * the Diary files it under that program, for its week and plan length).
+ * see.
  */
 export function workoutProgramVisible(userId, programId, templateId) {
   if (!programId) return false;
@@ -153,9 +123,8 @@ export function workoutProgramVisible(userId, programId, templateId) {
 }
 
 /**
- * An exercise this account may log: the shared catalog, its own, or one
- * that reached it through a coach (in a workout day it can see, or a
- * prescription made out to it), or one already in its own history (a
+ * An exercise this account may log: the shared catalog, its own, one
+ * in a workout day it can see, or one already in its own history (a
  * workout repeated from the past). One deleted since is still a fair
  * reference (history keeps its id); a number the server never handed out
  * is not.
@@ -175,9 +144,6 @@ export function exerciseUsable(id, userId) {
     `SELECT 1 FROM workout_templates t JOIN programs p ON p.id = t.program_id
       WHERE ${days.sql} AND ${named('t.exercises')} LIMIT 1`
   ).get(...days.args, id)) return true;
-  if (db.prepare(
-    `SELECT 1 FROM coach_prescriptions cp WHERE cp.member_id = ? AND ${named('cp.exercises')} LIMIT 1`
-  ).get(userId, id)) return true;
   return !!db.prepare(
     `SELECT 1 FROM workout_log w WHERE w.user_id = ? AND ${named('w.exercises')} LIMIT 1`
   ).get(userId, id);

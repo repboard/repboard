@@ -18,14 +18,10 @@
  *      or another user's clip, then read your own row's bytes, and the
  *      ownership check passes because you do own the row.
  *
- * Unlike a progress photo, a clip has a second legitimate reader: the
- * member's trainer, which is the entire point of the feature. That is the
- * only widening, and it is checked against users.trainer_id rather than
- * inferred from anything the caller sends.
+ * Only its owner may read a clip, as with a progress photo.
  */
 import db from '../db.js';
 import { resolveUploadPath, unlinkMediaFile } from './upload-paths.js';
-import { coachesClient } from './coaching.js';
 
 export { resolveUploadPath, unlinkMediaFile };
 
@@ -38,22 +34,18 @@ export function isLocalVideoUrl(url) {
 }
 
 /**
- * Who may read a clip: its owner, or the trainer that owner is assigned to.
- * Admins get no special case, matching the progress-photo rule.
+ * Who may read a clip: its owner. Admins get no special case, matching the
+ * progress-photo rule.
  */
 export function canReadMedia(viewerId, row) {
   if (!row) return false;
   if (viewerId == null) return row.user_id == null;      // single-user mode
-  if (row.user_id === viewerId) return true;
-  const owner = db.prepare('SELECT trainer_id FROM users WHERE id = ?').get(row.user_id);
-  // The pairing the client accepted, with the coach still able to coach:
-  // the same guard every coach route uses (lib/coaching.js).
-  return !!owner && owner.trainer_id === viewerId && coachesClient(viewerId, row.user_id);
+  return row.user_id === viewerId;
 }
 
 /**
  * Resolve a clip id to a file on disk for a given viewer, or an error to
- * surface. Mirrors resolvePhotoFileForUser, with the trainer case added.
+ * surface. Mirrors resolvePhotoFileForUser.
  */
 export function resolveVideoFileForViewer(viewerId, rawId) {
   const id = parseInt(rawId, 10);
@@ -69,26 +61,15 @@ export function resolveVideoFileForViewer(viewerId, rawId) {
   return { path: abs, mime: row.mime || 'video/mp4', row };
 }
 
-/**
- * Clips with the coach note attached to each, if there is one. One query so
- * the player can show the note and its timestamp without a second round
- * trip, and so a clip opened from the diary carries the same note a clip
- * opened from the session view does.
- */
 function _query(where, params) {
   return db.prepare(
-    `SELECT m.*, f.id AS note_id, f.note, f.media_time_sec AS note_time_sec,
-            f.member_reply, f.seen_by_member_at,
-            COALESCE(t.nickname, t.full_name, t.username) AS note_author
-       FROM set_media m
-       LEFT JOIN coach_feedback f ON f.media_id = m.id
-       LEFT JOIN users t ON t.id = f.trainer_id
+    `SELECT m.* FROM set_media m
       WHERE ${where} AND m.deleted_at IS NULL
       ORDER BY m.created_at DESC, m.id DESC`
   ).all(...params);
 }
 
-/** Every clip on one workout, for the session view and the coach. */
+/** Every clip on one workout, for the session view. */
 export function listMediaForWorkout(userId, workoutId) {
   return _query('m.workout_id = ?', [workoutId]).filter(r => canReadMedia(userId, r)).map(_shape);
 }
@@ -114,16 +95,6 @@ function _shape(r) {
     created_at: r.created_at || null,
     // The bytes are fetched separately, with auth. Never a /uploads path.
     file_url: `/api/set-media/${r.id}/file`,
-    ...(r.note ? {
-      note: {
-        id: r.note_id,
-        body: r.note,
-        author: r.note_author || null,
-        time_sec: r.note_time_sec ?? null,
-        member_reply: r.member_reply || null,
-        seen_by_member_at: r.seen_by_member_at || null,
-      },
-    } : {}),
   };
 }
 

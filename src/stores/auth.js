@@ -2,7 +2,6 @@ import { writable, get } from 'svelte/store';
 import { loadServerSettings } from './settings.js';
 import { isNative, getServerUrl, apiUrl, setAuthToken, getAuthToken } from '../lib/platform.js';
 import { clearPhotoBlobs } from '../lib/photo-blobs.js';
-import { setCoachingFromServer, loadCachedCoaching, clearCoaching } from './coaching.js';
 import { authPlan, signedOutAtLaunch, tokenClaims } from '../lib/auth-plan.js';
 import { responseJson, serverJson, readSession, webPageError } from '../lib/server-signin.js';
 import { deadlineSignal, SIGN_IN_CHECK_MS } from '../lib/request-deadline.js';
@@ -176,8 +175,6 @@ export async function loadAuthState() {
         currentUser.set(null);
       }
       serverProblem.set(plan.open === 'signin' ? plan.problem : null);
-      // Coaching as this account last knew it (kept on this device).
-      try { const uid = localStorage.getItem('wl:userId'); if (uid) loadCachedCoaching(uid); } catch { /* none */ }
       return;
     }
     serverProblem.set(null);
@@ -199,7 +196,6 @@ export async function loadAuthState() {
       userMgmtActive.set(false);
       await _hydrateLocalUser({ setUserId: false });
       localStorage.removeItem('wl:userId');
-      clearCoaching();
       return;
     }
 
@@ -217,10 +213,6 @@ export async function loadAuthState() {
     setupRequired.set(plan.setupRequired);
 
     currentUser.set(user);
-    // Coaching: a server from before consent sends neither field, and what
-    // is new stays away.
-    if (user) setCoachingFromServer({ supported: statusData.coaching ?? 0, state: meData.coaching ?? null, userId: user.id });
-    else clearCoaching();
     if (user) {
       try { (await import('../lib/account-gen.js')).markSignedOut(false); } catch { /* none */ }
     }
@@ -235,7 +227,7 @@ export async function loadAuthState() {
     if (user && isNative) import('../lib/wear-pairing.js').then(({ pairWatch }) => pairWatch()).catch(() => {});
     if (user) await loadServerSettings();
   } catch (e) {
-    // Applying what the server said failed partway (settings, coaching):
+    // Applying what the server said failed partway (settings):
     // who is signed in stands, and the rest loads on the next start.
     console.warn('[auth] after the server answered:', e?.message);
   }
@@ -309,16 +301,8 @@ export async function logout() {
     try {
       const { flushOutbox, clearOffline, pendingCount } = await import('../lib/offline-api.js');
       const sent = await flushOutbox().catch(() => false);
-      // Coaching messages written offline wait in their own store: they go
-      // now too, and count as waiting if they can't.
-      let messagesWaiting = 0;
-      try {
-        const m = await import('../lib/coach-messages.js');
-        await m.flushCoachMessages().catch(() => {});
-        messagesWaiting = (await m.pendingCoachMessages()).length;
-      } catch { /* none */ }
-      if (!sent || messagesWaiting) {
-        const waiting = (sent ? 0 : await pendingCount()) + messagesWaiting;
+      if (!sent) {
+        const waiting = await pendingCount();
         if (waiting > 0) {
           const { confirmDialog } = await import('./confirmDialog.js');
           const { get: getStore } = await import('svelte/store');
@@ -341,8 +325,6 @@ export async function logout() {
       await fetch(apiUrl('/api/auth/logout'), { method: 'POST', credentials: 'include', signal: AbortSignal.timeout?.(5000) });
     }
   } catch { /* the server's cookie goes with the jar on Android; on the web it expires */ }
-  // Where this account stood in coaching goes with it.
-  clearCoaching();
   const userId = leavingId;
   if (userId) {
     const prefix = `wl_u${userId}_`;

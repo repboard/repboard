@@ -1,8 +1,7 @@
 import { Router } from 'express';
 import db from '../db.js';
 import { wrap } from '../logger.js';
-import { requireAuth, requireTrainerOrAdmin, uid, userMgmtActive } from '../middleware/auth.js';
-import { coachesClient } from '../lib/coaching.js';
+import { requireAuth, uid, userMgmtActive } from '../middleware/auth.js';
 import { planWeekFor, zoneFrom } from '../lib/program-pause.js';
 import { calendarDaysSince } from '../lib/programWeek.js';
 import { activateSolo, deactivateSolo, readSoloAssignment, soloActiveId } from '../lib/solo-program.js';
@@ -379,65 +378,6 @@ router.post('/:id/week-cursor', wrap((req, res) => {
     }
   }
   res.json({ ok: true, week: week ?? null });
-}));
-
-// POST /api/programs/:id/assign — trainer/admin assigns program to user.
-// Single-active-program model: deactivate any other assignments for this
-// member first, then activate (or insert) the requested one. Without this,
-// every assign just appended another active row and the member's overview
-// listed all of them as "Active" — making it look like one assign affected
-// every program.
-router.post('/:id/assign', requireTrainerOrAdmin, wrap((req, res) => {
-  const programId = parseInt(req.params.id);
-  const { user_id, start_date, make_active } = req.body;
-  if (!user_id) return res.status(400).json({ error: 'user_id required' });
-  // A coach hands out a program they can see (their own, or a starter),
-  // not another account's private one. One the athlete already has (one
-  // they started themselves, say) can be switched on for them too: the
-  // coach's member overview offers Make Active for every one of them.
-  const alreadyTheirs = db.prepare('SELECT 1 FROM program_assignments WHERE program_id = ? AND assigned_to = ?').get(programId, parseInt(user_id));
-  const access = programFor(programId, uid(req));
-  if (!alreadyTheirs && refuse(res, access, false)) return;
-  if (refuseDeleted(res, access.program)) return;
-  // make_active defaults to true (assignment usually means "follow this");
-  // pass make_active: false to add the program to the member's library
-  // without disrupting whatever they're currently following.
-  const active = make_active === false ? 0 : 1;
-  // A coach assigns to their own clients only, an admin too (an admin used
-  // to assign to anyone): an active pairing the client accepted.
-  if (userMgmtActive() && !coachesClient(req.user?.id, parseInt(user_id))) {
-    return res.status(404).json({ error: 'Client not found' });
-  }
-  db.transaction(() => {
-    // Only deactivate other assignments when this one is becoming active —
-    // adding a program to the library without activating shouldn't yank
-    // whatever's currently being followed.
-    if (active === 1) {
-      db.prepare(
-        `UPDATE program_assignments SET active = 0 WHERE assigned_to = ? AND program_id <> ?`
-      ).run(user_id, programId);
-    }
-    db.prepare(
-      `INSERT INTO program_assignments (program_id, assigned_to, assigned_by, start_date, active)
-       VALUES (?, ?, ?, ?, ?) ON CONFLICT(program_id, assigned_to) DO UPDATE SET active = excluded.active, start_date = excluded.start_date`
-    ).run(programId, user_id, req.user?.id || null, start_date || null, active);
-  })();
-  res.json({ ok: true });
-}));
-
-// DELETE /api/programs/:id/assign/:userId — trainer/admin removes the
-// program assignment from a member entirely (vs. just deactivating it).
-// Used by the member overview's "remove program" action.
-router.delete('/:id/assign/:userId', requireTrainerOrAdmin, wrap((req, res) => {
-  const programId = parseInt(req.params.id);
-  const memberId  = parseInt(req.params.userId);
-  if (userMgmtActive() && !coachesClient(req.user?.id, memberId)) {
-    return res.status(404).json({ error: 'Client not found' });
-  }
-  db.prepare(
-    `DELETE FROM program_assignments WHERE program_id = ? AND assigned_to = ?`
-  ).run(programId, memberId);
-  res.json({ ok: true });
 }));
 
 // PUT /api/programs/:id/reorder — reorder templates

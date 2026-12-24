@@ -47,7 +47,6 @@ const TABLES = [
   // Excused days (issue #121). A backup from before them has none, and a
   // restore replaces everything, so it restores none.
   'excused_days',
-  'coach_prescriptions',
 ];
 
 async function _ensureDir(path) {
