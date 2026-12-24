@@ -6,8 +6,8 @@
  * id, so the server wrote it into the day's first: the first workout took
  * the second one's name and exercises, and the set never reached the
  * workout it was for. get_workout showed the first workout's details for
- * the second; log_workout, add_exercise_to_diary and
- * start_workout_from_template always wrote into the first, even with the
+ * the second; log_workout and add_exercise_to_diary
+ * always wrote into the first, even with the
  * second open in the Diary. Reproduced against a real server.
  *
  * These run the real tools (src/lib/aiTools.js) against an in-memory API
@@ -41,8 +41,6 @@ const DAY = daysAgo(3);
 const DAY_BEFORE = daysAgo(4);
 const DAY_AFTER_NEXT = daysAgo(1);
 let rows = [];
-// The program the user follows, in its third week.
-let program = { id: 1, is_active: true, current_week: 3, duration_weeks: 6 };
 const requests = [];
 const live = (date) => rows.filter(r => r.date === date && !r.deleted_at);
 globalThis.__rows = () => rows;
@@ -58,8 +56,6 @@ globalThis.fetch = async (path, init = {}) => {
     return json([{ id: 9, name: 'Dips' }, { id: 8, name: 'Bench Press' }].filter(e => e.name.toLowerCase().includes(q)));
   }
   if (url.pathname === '/api/workout/recent') return json(rows.filter(r => !r.deleted_at));
-  if (url.pathname === '/api/templates/3') return json({ id: 3, program_id: 1, name: 'Leg Day', exercises: [{ exercise_id: 7, exercise_name: 'Squat', target_sets: 2 }] });
-  if (url.pathname === '/api/programs/1') return json(program);
   const m = url.pathname.match(/^\/api\/workout\/(\d{4}-\d{2}-\d{2})$/);
   if (m && method === 'GET') {
     const id = url.searchParams.get('id');
@@ -70,10 +66,10 @@ globalThis.fetch = async (path, init = {}) => {
   if (m && method === 'PUT' && globalThis.__duringPut) { const f = globalThis.__duringPut; globalThis.__duringPut = null; f(body); }
   if (m && method === 'PUT') {
     // As the server: every field is written from the request (a field left
-    // out is cleared), new_session always makes a row.
+    // out is cleared, but for its WOD), new_session always makes a row.
     const target = body.new_session ? null : body.id != null ? rows.find(r => r.id === body.id && r.date === m[1]) : live(m[1])[0];
     // As the server: every exercise and set gets a uuid.
-    const fields = (b) => ({ name: b.name ?? null, exercises: ensureExerciseUuids(b.exercises), notes: b.notes || null, completed: b.completed ? 1 : 0, program_id: b.program_id || null, template_id: b.template_id || null, program_week: b.program_week ?? null });
+    const fields = (b, had = null) => ({ name: b.name ?? null, exercises: ensureExerciseUuids(b.exercises), notes: b.notes || null, completed: b.completed ? 1 : 0, wod: b.wod === undefined ? had?.wod ?? null : b.wod });
     if (target && globalThis.__queueReply) {
       // As a phone with no connection answers: its own copy, queued.
       return json({ workout: { ...target, ...body, exercises: ensureExerciseUuids(body.exercises || []) }, queued: true });
@@ -81,7 +77,7 @@ globalThis.fetch = async (path, init = {}) => {
     if (target) {
       // Exercises as the server merges them, saying-what-changed included.
       const exercises = mergeExercises(target.exercises || [], ensureExerciseUuids(body.exercises || []), [], [], {}, {}, changedUuidsOf(body.changed_uuids)).merged;
-      Object.assign(target, fields(body), { exercises });
+      Object.assign(target, fields(body, target), { exercises });
       return json({ workout: target });
     }
     const made = { id: 100 + rows.length, date: m[1], ...fields(body) };
@@ -202,43 +198,19 @@ test('a day with no workout yet gets a new one', async () => {
   assert.equal(get(store.currentDate), DAY_AFTER_NEXT, 'the tools never move the Diary');
 });
 
-test('a template loaded while the open workout is under way becomes a new workout of the day', async () => {
-  day();
-  open(DAY, 2);
-  const out = await runTool('start_workout_from_template', { template_id: 3, date: DAY });
-  assert.deepEqual(names(1), ['Hip Opener']);
-  assert.deepEqual(names(2), ['Bench Press'], 'Push keeps its own exercises and name');
-  assert.equal(rows.find(r => r.id === 2).name, 'Push');
-  const made = rows.find(r => r.id === out.workout_id);
-  assert.equal(made.name, 'Leg Day');
-  assert.deepEqual(made.exercises.map(e => e.exercise_name), ['Squat']);
-});
-
-test('a template loaded into an empty open workout fills it', async () => {
-  day();
-  rows.push({ id: 3, date: DAY, name: null, notes: 'warm up first', exercises: [] });
-  open(DAY, 3);
-  await runTool('start_workout_from_template', { template_id: 3, date: DAY });
-  const w = rows.find(r => r.id === 3);
-  assert.equal(w.name, 'Leg Day');
-  assert.deepEqual(w.exercises.map(e => e.exercise_name), ['Squat']);
-  assert.equal(w.notes, 'warm up first');
-  assert.equal(rows.length, 3, 'no new workout');
-});
-
-test("a tool's write keeps the workout's notes, finished mark, program and week", async () => {
+test("a tool's write keeps the workout's notes, finished mark and WOD", async () => {
   for (const [tool, args] of [
     ['log_set', { workout_id: 1, exercise_name: 'Hip', weight: 0, reps: 12 }],
     ['add_exercise_to_diary', { exercise_name: 'Dips', date: DAY }],
     ['log_workout', { date: DAY, exercises: [{ name: 'Dips', sets: [{ weight: 0, reps: 10 }] }] }],
   ]) {
     day();
-    Object.assign(rows[0], { notes: 'felt strong', completed: 1, program_id: 1, template_id: 4, program_week: 2 });
+    Object.assign(rows[0], { notes: 'felt strong', completed: 1, wod: { name: 'Fran' } });
     open(DAY, 1);
     await runTool(tool, args);
     const w = rows[0];
-    assert.deepEqual({ notes: w.notes, completed: w.completed, program_id: w.program_id, template_id: w.template_id, program_week: w.program_week },
-      { notes: 'felt strong', completed: 1, program_id: 1, template_id: 4, program_week: 2 }, tool);
+    assert.deepEqual({ notes: w.notes, completed: w.completed, wod: w.wod },
+      { notes: 'felt strong', completed: 1, wod: { name: 'Fran' } }, tool);
   }
 });
 
@@ -267,54 +239,6 @@ test('each write names only the fields it sets, so the server keeps its own for 
     await runTool(tool, args);
     assert.deepEqual(requests.find(r => r.method === 'PUT').changed, changed, tool);
   }
-});
-
-test('a template that starts a new workout opens it, and what Trace logs next goes into it', async () => {
-  day();
-  await store.loadWorkout(DAY);
-  await store.switchSession(DAY, 2);
-  const out = await runTool('start_workout_from_template', { template_id: 3, date: DAY });
-  assert.equal(out.new_workout, true);
-  assert.equal(get(store.currentSessionId), out.workout_id, 'the Diary shows the new workout');
-  await runTool('add_exercise_to_diary', { exercise_name: 'Dips', date: DAY });
-  assert.deepEqual(rows.find(r => r.id === out.workout_id).exercises.map(e => e.exercise_name), ['Squat', 'Dips']);
-  assert.deepEqual(names(2), ['Bench Press'], 'Push untouched');
-});
-
-test('a template filling an empty workout keeps its finished mark and records the plan week, as the Diary does', async () => {
-  day();
-  rows.push({ id: 3, date: DAY, name: null, notes: 'warm up first', completed: 1, exercises: [] });
-  open(DAY, 3);
-  await runTool('start_workout_from_template', { template_id: 3, date: DAY });
-  const w = rows.find(r => r.id === 3);
-  assert.equal(w.completed, 1);
-  assert.equal(w.program_week, 3, 'the week of the program being followed');
-  assert.equal(w.template_id, 3);
-  const made = await runTool('start_workout_from_template', { template_id: 3, date: DAY });
-  assert.equal(rows.find(r => r.id === made.workout_id).program_week, 3, 'a new workout too');
-});
-
-test('a template from a program not being followed records no week', async () => {
-  day();
-  program = { id: 1, is_active: false, current_week: null, duration_weeks: 6 };
-  try {
-    const out = await runTool('start_workout_from_template', { template_id: 3, date: DAY });
-    assert.equal(rows.find(r => r.id === out.workout_id).program_week, null);
-  } finally { program = { id: 1, is_active: true, current_week: 3, duration_weeks: 6 }; }
-});
-
-test('the Diary is told when Trace opens the new workout, so its notes box shows that one', async () => {
-  day();
-  await store.loadWorkout(DAY);
-  await store.switchSession(DAY, 2);
-  opened.length = 0;
-  const out = await runTool('start_workout_from_template', { template_id: 3, date: DAY });
-  assert.deepEqual(opened, [{ date: DAY, id: out.workout_id }]);
-  const { readFileSync } = await import('node:fs');
-  const diary = readFileSync(new URL('../src/routes/Diary.svelte', import.meta.url), 'utf8');
-  assert.match(diary, /window\.addEventListener\('lt:workout-opened', _onWorkoutOpened\);/);
-  assert.match(diary, /window\.removeEventListener\('lt:workout-opened', _onWorkoutOpened\);/);
-  assert.match(diary, /function _onWorkoutOpened\(\) \{\s*\n\s*notes = \$todayLog\?\.notes \|\| '';/);
 });
 
 test("what Trace saves into the open workout shows in the Diary at once, as saved", async () => {
@@ -404,15 +328,12 @@ test("a Diary edit made while Trace marks the workout finished keeps Trace's fin
 });
 
 test('what the Diary did change still goes up', () => {
-  const known = { name: 'Push', notes: null, duration_min: null, completed: 0, template_id: null, program_id: null, program_week: null };
+  const known = { name: 'Push', notes: null, duration_min: null, completed: 0, wod: null };
   const current = { ...known, name: 'Push Heavy', completed: 1 };
   const out = store.detailsToSave({ ...known, notes: 'felt strong' }, current, new Set(['notes']));
   assert.equal(out.notes, 'felt strong');
   assert.equal(out.name, 'Push Heavy');
   assert.equal(out.completed, 1);
-  // A template loaded in the Diary takes the program, its workout and the week together.
-  const t = store.detailsToSave({ ...known, template_id: 3, program_id: 1, program_week: null }, { ...known, program_week: 4 }, new Set(['template_id', 'program_id']));
-  assert.deepEqual([t.template_id, t.program_id, t.program_week], [3, 1, null]);
   // Nothing to compare against: as before, the Diary's value unless it has none.
   assert.equal(store.detailsToSave({ name: null, notes: 'x' }, { name: 'Push', notes: 'y' }, null).name, 'Push');
 });
@@ -422,7 +343,6 @@ test("what Trace saves carries its exercises' and sets' ids, so the Diary's next
     ['add_exercise_to_diary', { exercise_name: 'Dips', date: DAY_AFTER_NEXT }],
     ['log_set', { workout_id: 2, exercise_name: 'Bench', weight: 62.5, reps: 8 }],
     ['log_workout', { date: DAY, exercises: [{ name: 'Dips', sets: [{ weight: 0, reps: 10 }] }] }],
-    ['start_workout_from_template', { template_id: 3, date: DAY_AFTER_NEXT }],
   ]) {
     day();
     open(DAY, 2);

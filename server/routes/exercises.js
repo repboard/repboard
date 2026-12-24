@@ -5,7 +5,7 @@ import { wrap } from '../logger.js';
 import { requireAuth, uid, userMgmtActive } from '../middleware/auth.js';
 import { visibleExercisesSql } from '../lib/exercise-names.js';
 import { canChangeExercise } from '../lib/exercise-owner.js';
-import { exerciseUsable } from '../lib/program-access.js';
+import { exerciseUsable } from '../lib/exercise-access.js';
 import { foldText } from '../lib/search-text.js';
 import { answerGone, createdBefore, rememberCreated, rowForKey } from '../lib/create-keys.js';
 import { applyToBody, deleteLoses, refuseDelete, createdTimes } from '../lib/newer-wins.js';
@@ -131,9 +131,8 @@ router.get('/media-urls', wrap((req, res) => {
 // that exercise's detail page rather than a bare 404 (#49). Callers that
 // want to hide soft-deleted rows filter at their own layer.
 //
-// Only one this account may see: the shared library, its own, one in a
-// program it follows, or one in its own history (exerciseUsable, the rule
-// logging a set uses). Another member's private exercise answers 404, as if
+// Only one this account may see: the shared library, its own, or one in its
+// own history (exerciseUsable, the rule logging a set uses). Another member's private exercise answers 404, as if
 // it didn't exist (an access audit, after cooktrace#110).
 router.get('/:id', wrap((req, res) => {
   const id = parseInt(req.params.id);

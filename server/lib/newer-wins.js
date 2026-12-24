@@ -24,8 +24,7 @@
  * that won with its next pull.
  *
  * A row's updated_at never counts as an edit here: housekeeping moves it (a
- * program deleted under a session, a reorder, a create replayed later than
- * it was made). A row with no stamps at all has no edit to stand against,
+ * create replayed later than it was made). A row with no stamps at all has no edit to stand against,
  * and the edit goes in.
  */
 import {

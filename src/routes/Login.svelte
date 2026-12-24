@@ -283,10 +283,10 @@
       signInProblem.set(null);
     }
     challenge = null;
-    // Native server mode: kick a full sync now so workouts / programs /
+    // Native server mode: kick a full sync now so workouts and
     // body stats land in the local cache before the user reaches the
     // home screen. Without this, the first 30 seconds after login show
-    // empty Diary / Stats / Programs pages while the background timer
+    // empty Diary / Stats pages while the background timer
     // catches up.
     if (isNative && getServerUrl()) {
       try {

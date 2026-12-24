@@ -38,7 +38,7 @@ function claimList(name) {
 
 const EXCLUDED = {
   oauth_state: 'short-lived OIDC CSRF state, not user data',
-  sync_deletions: 'sync bookkeeping: an empty owner means shared (programs, library exercises), so claiming it would hide those deletions from every other user\'s phone',
+  sync_deletions: 'sync bookkeeping: an empty owner means shared (library exercises), so claiming it would hide those deletions from every other user\'s phone',
 };
 
 test('every table that can hold anonymous rows is claimed on first registration', () => {
@@ -49,9 +49,8 @@ test('every table that can hold anonymous rows is claimed on first registration'
 });
 
 test('created_by ownership columns are claimed too', () => {
-  // programs and exercises key ownership on created_by, not user_id, so the
-  // nullable-user_id sweep above cannot see them.
-  assert.match(claimJs, /UPDATE programs SET created_by = \? WHERE created_by IS NULL/);
+  // exercises key ownership on created_by, not user_id, so the nullable-user_id
+  // sweep above cannot see them.
   assert.match(claimJs, /UPDATE exercises SET created_by = \?/);
 });
 
@@ -130,7 +129,6 @@ test('anonymise is the exact inverse of the claim', () => {
   // silently stops being lossless.
   const anon = claimJs.match(/export const anonymizeUserData = db\.transaction\(([\s\S]*?)\n\}\);/)[1];
   assert.match(anon, /for \(const t of CLAIM_NULL\)/);
-  assert.match(anon, /UPDATE programs SET created_by = NULL/);
   assert.match(anon, /UPDATE exercises SET created_by = NULL WHERE created_by = \? AND is_global = 0/);
 });
 

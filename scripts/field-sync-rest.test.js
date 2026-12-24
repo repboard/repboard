@@ -119,17 +119,17 @@ async function mcp(name, args) {
 }
 
 test('a whole form saved elsewhere leaves an older offline edit of another field alone', { skip }, async () => {
-  const p = await ok('POST', '/api/programs', { name: 'Plan A', description: 'first', duration_weeks: 4 });
+  const p = await ok('POST', '/api/exercises', { name: 'Press A', instructions: 'first', category: 'strength' });
   await nextSecond();
-  const phoneAt = iso(Date.now()); // the description, changed offline now
+  const phoneAt = iso(Date.now()); // the instructions, changed offline now
   await nextSecond();
   // The web saves its whole form, the name changed (no headers: made now).
-  await ok('PUT', `/api/programs/${p.id}`, { name: 'Plan B', description: 'first', goal: p.goal, visibility: p.visibility, duration_weeks: 4, advance_mode: p.advance_mode, on_complete: p.on_complete });
+  await ok('PUT', `/api/exercises/${p.id}`, { name: 'Press B', instructions: 'first', category: 'strength', tips: p.tips });
   // The phone's queued edit arrives.
-  await ok('PUT', `/api/programs/${p.id}`, { name: 'Plan A', description: 'changed offline' }, { 'X-Edited-At': phoneAt, 'X-Changed-Fields': 'description' });
-  const now = await ok('GET', `/api/programs/${p.id}`);
-  assert.equal(now.name, 'Plan B', 'the newer rename stays');
-  assert.equal(now.description, 'changed offline', 'nobody else changed the description: the phone\'s edit goes in');
+  await ok('PUT', `/api/exercises/${p.id}`, { name: 'Press A', instructions: 'changed offline' }, { 'X-Edited-At': phoneAt, 'X-Changed-Fields': 'instructions' });
+  const now = await ok('GET', `/api/exercises/${p.id}`);
+  assert.equal(now.name, 'Press B', 'the newer rename stays');
+  assert.equal(now.instructions, 'changed offline', 'nobody else changed the instructions: the phone\'s edit goes in');
 });
 
 // A change queued in this browser, as offline-api.js queues it.
@@ -179,31 +179,31 @@ test('an edit queued by an older app and one queued after, sent as one, keep the
 });
 
 test('push: a row older than the server\'s updated_at still changes the fields nobody else did', { skip }, async () => {
-  const p = await ok('POST', '/api/programs', { name: 'Core', description: 'one', duration_weeks: 4 });
-  const copy = (await pullAll()).programs.find((r) => r.id === p.id);
+  const p = await ok('POST', '/api/exercises', { name: 'Core', instructions: 'one' });
+  const copy = (await pullAll()).exercises.find((r) => r.id === p.id);
   await nextSecond();
   const phoneAt = iso(Date.now());
   await nextSecond();
-  await ok('PUT', `/api/programs/${p.id}`, { name: 'Core (web)' }, { 'X-Changed-Fields': 'name' });
-  await ok('POST', '/api/sync/push', { programs: [{ client_id: 5, server_id: p.id, name: copy.name, description: 'two (phone)', goal: copy.goal, visibility: copy.visibility, duration_weeks: copy.duration_weeks, advance_mode: copy.advance_mode, on_complete: copy.on_complete, updated_at: phoneAt, changed_fields: ['description'] }] });
-  const now = await ok('GET', `/api/programs/${p.id}`);
+  await ok('PUT', `/api/exercises/${p.id}`, { name: 'Core (web)' }, { 'X-Changed-Fields': 'name' });
+  await ok('POST', '/api/sync/push', { exercises: [{ ...copy, client_id: 5, server_id: p.id, instructions: 'two (phone)', updated_at: phoneAt, changed_fields: ['instructions'] }] });
+  const now = await ok('GET', `/api/exercises/${p.id}`);
   assert.equal(now.name, 'Core (web)');
-  assert.equal(now.description, 'two (phone)', 'the description changed only on the phone');
+  assert.equal(now.instructions, 'two (phone)', 'the instructions changed only on the phone');
 });
 
 test('push: per-field edit times (field_edits) keep a field edited earlier at its own time', { skip }, async () => {
-  const p = await ok('POST', '/api/programs', { name: 'Back', description: 'one', duration_weeks: 4 });
-  const copy = (await pullAll()).programs.find((r) => r.id === p.id);
+  const p = await ok('POST', '/api/exercises', { name: 'Back', instructions: 'one' });
+  const copy = (await pullAll()).exercises.find((r) => r.id === p.id);
   await nextSecond();
   const t1 = iso(Date.now());
   await nextSecond();
-  await ok('PUT', `/api/programs/${p.id}`, { name: 'Back (web)' }, { 'X-Changed-Fields': 'name' });
+  await ok('PUT', `/api/exercises/${p.id}`, { name: 'Back (web)' }, { 'X-Changed-Fields': 'name' });
   await nextSecond();
   const t3 = iso(Date.now());
-  await ok('POST', '/api/sync/push', { programs: [{ client_id: 5, server_id: p.id, name: 'Back (phone)', description: 'two', goal: copy.goal, visibility: copy.visibility, duration_weeks: copy.duration_weeks, advance_mode: copy.advance_mode, on_complete: copy.on_complete, updated_at: t3, changed_fields: ['name', 'description'], field_edits: { name: t1, description: t3 } }] });
-  const now = await ok('GET', `/api/programs/${p.id}`);
+  await ok('POST', '/api/sync/push', { exercises: [{ ...copy, client_id: 5, server_id: p.id, name: 'Back (phone)', instructions: 'two', updated_at: t3, changed_fields: ['name', 'instructions'], field_edits: { name: t1, instructions: t3 } }] });
+  const now = await ok('GET', `/api/exercises/${p.id}`);
   assert.equal(now.name, 'Back (web)', 'the phone renamed it before the web did');
-  assert.equal(now.description, 'two');
+  assert.equal(now.instructions, 'two');
 });
 
 test('a workout save queued before the workout was deleted elsewhere doesn\'t bring it back', { skip }, async () => {
@@ -256,20 +256,19 @@ test('a set logged by MCP after an offline delete keeps the workout', { skip }, 
 
 test('no answer carries field_times', { skip }, async () => {
   const d = DAY();
-  const p = await ok('POST', '/api/programs', { name: 'Leak', duration_weeks: 2 }, { 'X-Edited-At': iso(Date.now()) });
-  await ok('PUT', `/api/programs/${p.id}`, { name: 'Leak 2' });
+  const p = await ok('POST', '/api/exercises', { name: 'Leak' }, { 'X-Edited-At': iso(Date.now()) });
+  await ok('PUT', `/api/exercises/${p.id}`, { name: 'Leak 2' });
   await ok('PUT', `/api/workout/${d}`, { name: 'Leak', exercises: [] });
   await ok('PUT', `/api/body-stats/${d}`, { stats: { weight: 70 } });
   await ok('PUT', '/api/settings', { key: 'units', value: 'kg' });
   const answers = [
     await pullAll(),
-    await ok('GET', `/api/programs/${p.id}`),
-    await ok('GET', '/api/programs'),
+    await ok('GET', `/api/exercises/${p.id}`),
     await ok('GET', `/api/workout/${d}`),
     await ok('GET', `/api/body-stats/${d}`),
     await ok('GET', '/api/body-stats/range?start=2000-01-01&end=2100-01-01'),
     await ok('GET', '/api/exercises'),
-    await ok('PUT', `/api/programs/${p.id}`, { name: 'Leak 3' }),
+    await ok('PUT', `/api/exercises/${p.id}`, { name: 'Leak 3' }),
     await ok('PUT', `/api/workout/${d}`, { name: 'Leak 2', exercises: [] }),
   ];
   for (const a of answers) assert.ok(!JSON.stringify(a).includes('field_times'), JSON.stringify(a).slice(0, 300));
@@ -303,11 +302,11 @@ test('push: a row that leaves fields out leaves them as they are, older or newer
     const row = (await pullAll()).workout_log.find((x) => x.id === id);
     assert.deepEqual({ name: row.name, notes: row.notes, duration_min: row.duration_min, completed: row.completed }, { name: 'Legs', notes: 'heavy', duration_min: 50, completed: 1 }, `pushed ${when ? 'older' : 'now'}`);
   }
-  const p = await ok('POST', '/api/programs', { name: 'Partial', description: 'keep me', duration_weeks: 3 });
-  const r = await call('POST', '/api/sync/push', { programs: [{ client_id: 2, server_id: p.id, description: 'pushed', updated_at: iso(Date.now()) }] });
+  const p = await ok('POST', '/api/exercises', { name: 'Partial', instructions: 'keep me', category: 'strength' });
+  const r = await call('POST', '/api/sync/push', { exercises: [{ client_id: 2, server_id: p.id, instructions: 'pushed', updated_at: iso(Date.now()) }] });
   assert.equal(r.status, 200, JSON.stringify(r.data).slice(0, 200));
-  const after = await ok('GET', `/api/programs/${p.id}`);
-  assert.deepEqual([after.name, after.description, after.duration_weeks], ['Partial', 'pushed', 3]);
+  const after = await ok('GET', `/api/exercises/${p.id}`);
+  assert.deepEqual([after.name, after.instructions, after.category], ['Partial', 'pushed', 'strength']);
 });
 
 test('a save made now brings back a workout deleted in the same second', { skip }, async () => {

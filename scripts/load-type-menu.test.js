@@ -18,7 +18,6 @@ import test from 'node:test';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const menu = read('../src/components/ui/LoadTypeMenu.svelte');
-const editor = read('../src/routes/WorkoutEditor.svelte');
 const card = read('../src/components/diary/ExerciseCard.svelte');
 
 test('the menu is positioned from the trigger, not from a CSS offset', () => {
@@ -67,47 +66,23 @@ test('a book fold moves it sideways, since it carries its own width', () => {
 });
 
 test('the chooser exists once, and every caller uses it', () => {
-  for (const [name, src] of [['WorkoutEditor', editor], ['ExerciseCard', card]]) {
+  for (const [name, src] of [['ExerciseCard', card]]) {
     assert.match(src, /import LoadTypeMenu from/, `${name} imports the shared menu`);
     assert.doesNotMatch(src, /class="load-menu"/, `${name} has no copy of the markup`);
     assert.doesNotMatch(src, /\.load-menu\s*\{/, `${name} has no copy of the styles`);
   }
 });
 
-test('the editor keeps one menu for every row, and tells it which chip was clicked', () => {
-  // One instance for the whole list: a menu per row is what made this two
-  // copies in the first place, and a single `bind:this` trigger cannot work
-  // when one component owns every chip on the page.
-  assert.equal(editor.match(/<LoadTypeMenu/g)?.length, 1);
-  assert.match(editor, /loadMenuAnchor = e\.currentTarget\.getBoundingClientRect\(\)/);
-  assert.equal(editor.match(/\{\(e\) => toggleLoadMenu\(e, idx\)\}/g)?.length, 2, 'both the standalone and the superset chip');
-});
-
 test('picking still writes to the exercise that was clicked', () => {
-  assert.match(editor, /on:pickLoad=\{\(e\) => pickLoadType\(loadMenuIdx, e\.detail\)\}/);
-  assert.match(editor, /on:pickSetType=\{\(e\) => pickSetType\(loadMenuIdx, e\.detail\)\}/);
   assert.match(card, /on:pickLoad=\{\(e\) => pickLoadType\(e\.detail\)\}/);
   assert.match(card, /on:pickSetType=\{\(e\) => pickSetType\(e\.detail\)\}/);
-});
-
-test('a choice made in the editor reaches the save, not just the chip', () => {
-  // `exercises` is derived from template.exercises, and save() sends
-  // template.exercises. These two functions assigned the derived array, so
-  // the chip changed, the payload did not, and the choice was gone on the
-  // next visit. Every other edit in the file already went through commit().
-  for (const fn of ['pickSetType', 'pickLoadType']) {
-    const body = editor.slice(editor.indexOf(`function ${fn}(idx, next)`));
-    const end = body.indexOf('\n  }');
-    assert.match(body.slice(0, end), /commit\(updated\)/, `${fn} commits to template.exercises`);
-    assert.doesNotMatch(body.slice(0, end), /\n\s*exercises = updated;/, `${fn} does not assign the derived array`);
-  }
 });
 
 test('the backdrop and the back button still close it', () => {
   assert.match(menu, /class="ltm-backdrop" on:click\|stopPropagation=\{close\}/);
   assert.match(menu, /use:closeOnBack=\{close\}/);
-  for (const [name, src] of [['WorkoutEditor', editor], ['ExerciseCard', card]]) {
-    assert.match(src, /on:close=\{\(\) => (loadMenuIdx = null|loadMenuOpen = false)\}/, `${name} handles close`);
+  for (const [name, src] of [['ExerciseCard', card]]) {
+    assert.match(src, /on:close=\{\(\) => (loadMenuOpen = false)\}/, `${name} handles close`);
   }
 });
 

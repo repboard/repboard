@@ -8,6 +8,9 @@ log rather than a training tool.
 This plan covers that gap. Items are grouped by the release they belong in, with the
 cheap, visible ones first so each release has something a user notices on day one.
 
+RepBoard has no programs, so the items that extended them (named progression
+schemes, planned deloads, rescheduling a session, sharing a routine) are gone.
+
 Status key: `[ ]` not started, `[~]` in progress, `[x]` done.
 
 ---
@@ -238,64 +241,10 @@ This is the headline. It is the difference between a log and something that tell
 you what to lift next, and it is the single biggest functional gap against other
 self-hosted trackers.
 
-### [ ] 7. Named progression schemes
-
-**Today:** `server/lib/programWeek.js` resolves which week of a program you are on
-(`advance_mode` of `sessions` or `calendar`, plus an `on_complete` policy), and
-template weeks carry explicit per-set targets. So progression exists in the sense
-that a program can prescribe week 3 differently from week 1, but the targets are
-authored by hand. Nothing computes a next weight from what you actually lifted, and
-nothing reacts to a missed rep.
-
-**Design:** a progression rule attached to a program, overridable per exercise,
-evaluated when a session opens.
-
-Rules to support, each a pure function in a new `server/lib/progression.js` with a
-client twin (the phone must compute the same targets offline, same parity test
-pattern as `muscle-load.js`):
-
-- **Linear.** Add a fixed increment per session or per week. Configurable
-  increment per exercise, defaulting by equipment (barbell 2.5 kg, dumbbell 2 kg,
-  machine 5 kg, or the pound equivalents).
-- **Double progression.** A visible rep range with both bounds editable. Reps climb
-  within the range at a fixed weight; hitting the top of the range on every set
-  advances the weight and resets to the bottom.
-- **Greyskull LP.** Last set is AMRAP. Beating a rep threshold gives a double
-  increment, hitting the target gives a single, missing it holds. Three consecutive
-  misses trigger a 10 percent reset.
-- **Time progression.** For timed sets: add seconds per session, same shape as
-  linear.
-- **Reps progression.** For bodyweight exercises: add reps to a ceiling, then add a
-  set, then advise loading or a harder variation.
-
-**Stall handling:** a consecutive-miss counter per exercise. On the rule's stall
-threshold, apply its deload (percentage or absolute) and say so in the UI. Store the
-counter derived from history rather than as state, so it cannot drift out of sync
-across devices. This matters: a stored counter is one more thing the merge layer
-would have to reconcile.
-
-**Explained targets.** Every prescribed number carries a short reason string:
-"+2.5 kg, you hit 3x5 last time", "same weight, 4 of 5 reps last session",
-"deload 10 percent after three misses". Compute it alongside the target in the same
-function, not in the UI, so MCP, the REST API and Trace all get the same sentence.
-
-**Data model:**
-
-- `programs.progression_rule` (TEXT, JSON: `{type, increment, rep_range, stall_threshold, deload_pct}`)
-- Per-exercise override inside the existing template exercise JSON, so no schema
-  change there.
-- Nothing stored per session. Targets are derived from history at open time, which
-  keeps offline and online identical and avoids a migration.
-
-**Effort:** 2 to 3 weeks including tests. The rules themselves are a few days; the
-parity, the offline path, the UI for configuring them and the explanations are the
-rest.
-
 ### [ ] 7b. Round targets to the weights you own
 
 **Today:** nothing knows what weights someone has. The progression nudge in
-`ExerciseCard` adds a flat 5 lb or 2.5 kg, and item 7's linear rule would add a
-fixed increment per equipment type. For anyone training at home that is often a
+`ExerciseCard` adds a flat 5 lb or 2.5 kg, which is the same for every exercise. For anyone training at home that is often a
 weight they cannot pick up: with 20, 25 and 35 lb dumbbells, "+5 lb" from 25 asks
 for a 30 that is not on the rack. Asked for by a user comparing LiftTrace with
 Fitbod and Hevy, which both let you say which weights you have.
@@ -320,21 +269,12 @@ Only exercises whose equipment is dumbbell, kettlebell or barbell are touched.
 Machines, cables and bodyweight keep their increments. An empty inventory means
 exactly today's behavior, so nothing changes for anyone who never fills it in.
 
-Snapping is a pure function in the same `progression.js` pair as item 7, so the
+Snapping is a pure function, the same file on the server and the phone, so the
 phone computes identical targets offline. Unit switching (item 11b) has to convert
 the inventory along with everything else, or a switch from lb to kg would leave a
 rack of 35 kg dumbbells.
 
-**Effort:** 2 days on top of item 7.
-
-### [ ] 8. Planned deloads
-
-Once rules exist: a flag on a program or a single week marking it excluded from
-progression. Its sessions open with the authored targets, count in history and
-statistics, and are skipped when the engine looks back for the baseline to
-progress from.
-
-**Effort:** 2 days on top of the engine.
+**Effort:** 2 days.
 
 ### [ ] 9. Muscle map: Balance, Fatigue and Strength
 
@@ -407,27 +347,7 @@ term fix and a bigger migration; the prompt is the honest short term one.
 **Effort:** 2 days for the prompt and conversion, more if we decide to store a
 canonical unit instead.
 
-### [ ] 11c. Reschedule a planned session
-
-**Today:** a program prescribes a day. Miss it and there is no way to move it without
-editing the program.
-
-**Design:** move a planned session to another date from the Diary or the program
-view, without touching the program itself. It lands as a one-off override on the
-assignment rather than a change to the shared program, so an athlete rescheduling
-their own week never edits a coach's plan.
-
-**Effort:** 2 to 3 days, mostly in how the override is stored and synced.
-
 ## Ongoing, not release-gated
-
-### [ ] 12. Share a routine as a file, and print it
-
-Export a program or template as a small JSON file (no workouts, no body data),
-import merging rather than overwriting, plus a print stylesheet that produces a
-clean one page PDF through the browser's own print dialog. No new dependency.
-
-**Effort:** 2 days.
 
 ### [ ] 13. OpenAPI spec for `/api/v1`
 
@@ -622,10 +542,9 @@ CookTrace and NoteTrace get the same treatment and most of the work carries over
 |---|---|
 | 1.4 | Week start setting, wake lock, bodyweight exercises, bar weight, past workout logging, heatmap shading, rest timer in the shade, alarm-stream rest cue |
 | 1.4.x | Static demo for LiftTrace on GitHub Pages (pilot), lazy locales, OpenAPI spec, My Equipment |
-| 1.5 | Progression engine, rounding to the weights you own, planned deloads, muscle map modes, RIR, drop sets, unit conversion, rescheduling |
-| Later | Passkeys, routine sharing and print, demos for the other three apps |
+| 1.5 | Progression engine, rounding to the weights you own, muscle map modes, RIR, drop sets, unit conversion |
+| Later | Passkeys, demos for the other three apps |
 
 The 1.4 items are deliberately all small and independent, so any of them can drop
 without blocking a release. The 1.5 items are one coherent theme and should go out
-together, since a progression engine without explained targets or deloads is half a
-feature.
+together, since a progression engine without explained targets is half a feature.

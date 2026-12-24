@@ -344,7 +344,6 @@ router.delete('/me', requireAuth, wrap((req, res) => {
   deleteSetMediaForUser(id);
   db.prepare('DELETE FROM workout_log WHERE user_id = ?').run(id);
   db.prepare('DELETE FROM body_stats_log WHERE user_id = ?').run(id);
-  db.prepare('DELETE FROM program_assignments WHERE assigned_to = ?').run(id);
   db.prepare('DELETE FROM ai_chat_history WHERE user_id = ?').run(id);
   db.prepare('DELETE FROM user_settings WHERE user_id = ?').run(id);
   // Tables with no FK to users(id) do not cascade — clear this user's rows.
@@ -364,7 +363,6 @@ router.delete('/users/:id', requireAuth, requireAdmin, wrap((req, res) => {
   deleteSetMediaForUser(id);
   db.prepare('DELETE FROM workout_log WHERE user_id = ?').run(id);
   db.prepare('DELETE FROM body_stats_log WHERE user_id = ?').run(id);
-  db.prepare('DELETE FROM program_assignments WHERE assigned_to = ?').run(id);
   db.prepare('DELETE FROM ai_chat_history WHERE user_id = ?').run(id);
   db.prepare('DELETE FROM user_settings WHERE user_id = ?').run(id);
   // Tables with no FK to users(id) do not cascade — clear this user's rows.

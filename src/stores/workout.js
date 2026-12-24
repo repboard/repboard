@@ -5,7 +5,6 @@ import { ensureExerciseUuids, diffTombstones } from '../lib/workout-uuid.js';
 
 export const currentDate  = writable(localDateStr());
 export const todayLog     = writable(null);    // full workout log entry for currentDate
-export const activeProgram = writable(null);   // user's active program
 // Issue #76: a date can have more than one session. todaySessions holds
 // every session logged that date (for a session-switcher UI);
 // currentSessionId is the id of whichever one is currently loaded into
@@ -58,9 +57,7 @@ let _editSeq = 0;
 // would otherwise change this too and read as no change at all.
 let _shown = null;
 todayLog.subscribe(v => { _shown = v ? JSON.parse(JSON.stringify(v)) : null; });
-const _DETAILS = ['name', 'notes', 'duration_min', 'completed', 'template_id', 'program_id', 'program_week', 'wod'];
-// The program, its workout and the week go together, as on the server.
-const _PROGRAM = ['template_id', 'program_id', 'program_week'];
+const _DETAILS = ['name', 'notes', 'duration_min', 'completed', 'wod'];
 const _same = (a, b) => {
   const n = (v) => (v === undefined || v === '' ? null : typeof v === 'boolean' ? (v ? 1 : 0)
     : typeof v === 'object' && v !== null ? JSON.stringify(v) : v); // the WOD is an object
@@ -131,15 +128,11 @@ export function detailsToSave(client, current, edited) {
       name: client.name ?? current.name,
       notes: client.notes ?? current.notes,
       duration_min: client.duration_min ?? current.duration_min,
-      template_id: client.template_id ?? current.template_id,
-      program_id: client.program_id ?? current.program_id,
-      program_week: client.program_week ?? current.program_week,
       wod: client.wod ?? current.wod,
     };
   }
-  const program = _PROGRAM.some(f => edited.has(f));
   const out = {};
-  for (const f of _DETAILS) out[f] = (_PROGRAM.includes(f) ? program : edited.has(f)) ? client[f] : current[f];
+  for (const f of _DETAILS) out[f] = edited.has(f) ? client[f] : current[f];
   return out;
 }
 
@@ -384,7 +377,7 @@ export async function deleteSession(dateStr, sessionId = null) {
 /** Start a genuinely new session on `dateStr` rather than continuing
  *  whatever's currently loaded into todayLog (issue #76). Bypasses the
  *  debounced saveWorkout/merge machinery — this is a deliberate,
- *  one-off action like loadTemplate, not rapid-fire typing. */
+ *  one-off action like Load Workout, not rapid-fire typing. */
 export async function startNewSession(dateStr, seedEntry = {}) {
   // Bump _epoch first (issue #86, see the declaration below saveWorkout).
   // Symptom without this: Clear Workout (or any edit) schedules a save
@@ -419,8 +412,8 @@ export async function startNewSession(dateStr, seedEntry = {}) {
  *  diary stale-cache race (NT #81): if the cached `todayLog` was
  *  loaded before another device wrote, the full-row PUT echoes back
  *  the stale state and wipes whatever the other device added.
- *  Refetching first means metadata fields (name, notes, duration_min,
- *  template_id, program_id) survive when the client didn't explicitly
+ *  Refetching first means metadata fields (name, notes, duration_min)
+ *  survive when the client didn't explicitly
  *  set them. `exercises[]` is treated as authoritative on the client
  *  side because it's the field the user actively edits in this
  *  session; cross-device exercise editing on the same date in the
@@ -566,7 +559,7 @@ export function saveWorkout(dateStr, entry) {
   // runs again inside `_mergeAndSave` on every save (debounce fire,
   // flushWorkoutSave on visibilitychange / pause / pagehide) and generates
   // fresh random uuids for any set that didn't already have one — e.g. sets
-  // just built from a template's set_specs, or sets just added via the "+"
+  // just built from a loaded workout, or sets just added via the "+"
   // button. On the second save the client sends different uuids for the
   // same physical sets; if the tombstone diff ever misses (empty snapshot
   // after a lifecycle roundtrip), the server-side per-uuid merge treats
@@ -666,7 +659,6 @@ export function resetWorkoutState() {
   todayLog.set(null);
   todaySessions.set([]);
   currentSessionId.set(null);
-  activeProgram.set(null);
 }
 
 /** Derived: count of completed sets today */
@@ -675,15 +667,3 @@ export const completedSetsToday = derived(todayLog, ($log) => {
   return $log.exercises.reduce((sum, ex) =>
     sum + (ex.sets?.filter(s => s.completed).length || 0), 0);
 });
-
-/** Load the user's active program */
-// quiet: read again after a sync; a read that fails keeps the program shown.
-export async function loadActiveProgram({ quiet = false } = {}) {
-  try {
-    const programs = await LtApi.getPrograms();
-    const active = programs.find(p => p.is_active);
-    activeProgram.set(active || null);
-  } catch {
-    if (!quiet) activeProgram.set(null);
-  }
-}

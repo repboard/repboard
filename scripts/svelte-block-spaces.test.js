@@ -109,13 +109,3 @@ test('no component writes a space Svelte drops next to the text around it', () =
   }
   assert.deepEqual(bad, [], "write the space as {' '} so it shows");
 });
-
-test("the Diary's program week reads from the translations", () => {
-  const diary = readFileSync(join(ROOT, 'src/routes/Diary.svelte'), 'utf8');
-  assert.doesNotMatch(diary, /Week \{\$todayLog/, 'no English week label left in the Diary');
-  assert.doesNotMatch(diary, /\}-week program/);
-  assert.equal(diary.match(/\$_\('programs\.week_of', \{ values: \{ week: \$todayLog\.program_week, total: \$todayLog\.program_duration_weeks \} \}\)/g)?.length, 2);
-  const en = JSON.parse(readFileSync(join(ROOT, 'src/i18n/en.json'), 'utf8'));
-  assert.equal(en.programs.week_of, 'Week {week} of {total}');
-  assert.equal(en.workout_editor.week, 'Week {n}');
-});

@@ -21,21 +21,6 @@ async function web(who, method, path, body) {
   return t ? JSON.parse(t) : null;
 }
 
-// Put another account's program on the phone account, in the server's own
-// database: no route does it (a LiftTrace server's database may hold one).
-const { DatabaseSync } = await import('node:sqlite');
-function assign(programId, { active = true, remove = false } = {}) {
-  const d = new DatabaseSync(process.env.LT_SERVER_DB);
-  const user = Number(process.env.LT_PHONE_USER);
-  try {
-    d.exec('PRAGMA busy_timeout = 5000');
-    if (remove) return void d.prepare('DELETE FROM program_assignments WHERE program_id = ? AND assigned_to = ?').run(programId, user);
-    if (active) d.prepare('UPDATE program_assignments SET active = 0 WHERE assigned_to = ?').run(user);
-    d.prepare(`INSERT INTO program_assignments (program_id, assigned_to, assigned_by, active) VALUES (?, ?, ?, ?)
-      ON CONFLICT(program_id, assigned_to) DO UPDATE SET active = excluded.active`).run(programId, user, Number(process.env.LT_OTHER_USER), active ? 1 : 0);
-  } finally { d.close(); }
-}
-
 // A browser-ish global scope for the app's modules.
 globalThis.__offline = false;
 // The WebView's own fetch reaches the server from the app's origin, under
@@ -95,6 +80,19 @@ async function syncNow() {
   return r;
 }
 const names = rows => rows.map(r => r.name);
+// The exercises a workout on the phone names, by their rows here (null: none).
+const exerciseNames = async (workout) => {
+  const w = (await q(`SELECT exercises FROM workout_log WHERE name = ?`, [workout]))[0];
+  const out = [];
+  for (const x of JSON.parse(w?.exercises || '[]')) out.push((await q(`SELECT name FROM exercises WHERE id = ?`, [x.exercise_id]))[0]?.name ?? null);
+  return out;
+};
+// How many times a workout on the phone names an exercise that isn't there.
+const danglingExercises = async () => (await q(`SELECT COUNT(*) AS n FROM workout_log w, json_each(w.exercises) e
+  WHERE NOT EXISTS (SELECT 1 FROM exercises x WHERE x.id = json_extract(e.value, '$.exercise_id'))`))[0].n;
+// The server's sessions of a date that use the exercise.
+const sessionsUsing = async (date, id) => ((await web('phone', 'GET', `/api/workout/${date}/sessions`)).sessions || [])
+  .filter(w => id != null && w.exercises.some(x => x.exercise_id === id)).map(w => w.name);
 // An ntfy title as ntfy reads it: plain, or RFC 2047 (=?UTF-8?B?...?=).
 function _decodeTitle(v) {
   if (v == null) return undefined;
@@ -129,106 +127,28 @@ const scenarios = {
     globalThis.Date = R;
     return out;
   },
-  // Excused days pause a calendar program (issue #121), the dated case from
-  // scripts/fixtures/program-week-cases.mjs through the phone's own copy of
-  // the plan-week rule, standalone: no server, so api-native answers.
-  async programPauseStandalone() {
-    const { datedCase } = await import('../fixtures/program-week-cases.mjs');
-    const { dbRun } = await import('../../src/lib/db-native.js');
+  // A LiftTrace phone backup, whose workouts name their program: the workouts
+  // and exercises come in whole, the programs don't.
+  async liftTraceBackup() {
     process.env.LT_SERVER = '';
-    const today = new Date().toLocaleDateString('sv-SE');
-    const D = datedCase(today);
-    const lift = [{ uuid: 'e1', exercise_id: 1, exercise_name: 'Squat', sets: [{ uuid: 's1', weight: 60, reps: 5, completed: true }] }];
-    const p = await api.createProgram({ name: 'Block', duration_weeks: 4, advance_mode: 'calendar' });
-    await api.setActiveProgram(p.id);
-    await dbRun(`UPDATE program_assignments SET start_date = ? WHERE program_id = ?`, [D.start, p.id]);
-    const now = async () => {
-      const list = (await api.getPrograms()).find(x => x.id === p.id);
-      const one = await api.getProgram(p.id);
-      return { list: { week: list.current_week, pausedDays: list.paused_days }, one: { week: one.current_week, pausedDays: one.paused_days } };
+    const { importBackup } = await import('../../src/lib/local-backup.js');
+    const sets = [{ uuid: 's1', reps: 5, weight: 100, completed: true }];
+    await api.saveWorkout('2026-01-01', { name: 'Here Before', exercises: [] });
+    await importBackup(JSON.stringify({ app: 'lifttrace', version: 2, tables: {
+      programs: [{ id: 5, name: 'Block', goal: 'general', visibility: 'private', duration_weeks: 4 }],
+      workout_templates: [{ id: 9, program_id: 5, name: 'Leg Day', exercises: '[]' }],
+      program_assignments: [{ id: 1, program_id: 5, assigned_to: 1, active: 1 }],
+      exercises: [{ id: 70, name: 'Belt Squat', source: 'custom', is_global: 0, created_by: 1 }],
+      workout_log: [{ id: 3, user_id: 1, date: '2026-04-01', name: 'Leg Day', template_id: 9, program_id: 5, program_week: 2, completed: 1, sync_state: 'pending',
+        exercises: JSON.stringify([{ uuid: 'e1', exercise_id: 70, exercise_name: 'Belt Squat', sets }]) }],
+    } }));
+    const w = (await api.getWorkout('2026-04-01')).workout;
+    return {
+      workouts: names(await q(`SELECT name FROM workout_log`)),
+      workout: { name: w.name, completed: !!w.completed, exercise: w.exercises[0].exercise_id, sets: w.exercises[0].sets.map(s => [s.reps, s.weight, s.completed]) },
+      exercise: (await api.getExercise(70))?.name,
+      tables: names(await q(`SELECT name FROM sqlite_master WHERE name IN ('programs', 'workout_templates', 'program_assignments')`)),
     };
-    const out = { before: await now() };
-    for (const [k, d] of Object.entries(D.excused)) await api.saveExcusedDay(d, { reason: k === 'ahead' ? 'appointment' : 'injury' });
-    await api.saveWorkout(D.excused.trained, { name: 'W', exercises: lift });
-    out.excused = await now();
-    await api.removeExcusedDay(D.excused.start);
-    await api.saveWorkout(D.excused.counted, { name: 'W', exercises: lift });
-    out.undone = await now();
-    await api.saveExcusedDay(today, { reason: 'illness' });
-    await api.saveExcusedDay(new Date(Date.parse(`${today}T00:00:00Z`) - 2 * 864e5).toISOString().slice(0, 10), { reason: 'illness' });
-    out.beforePin = await now();
-    await api.setProgramWeekCursor(p.id, 2);
-    out.pinned = await now();
-    // A one-week program's card: calendar days since it was started, not
-    // 24-hour blocks (23:59:59 seven days ago, in this device's zone).
-    const one = await api.createProgram({ name: 'One Week', duration_weeks: 1 });
-    await api.setActiveProgram(one.id);
-    const ago = new Date(Date.parse(`${today}T00:00:00Z`) - 7 * 864e5).toISOString().slice(0, 10);
-    await dbRun(`UPDATE program_assignments SET assigned_at = ? WHERE program_id = ?`, [new Date(`${ago}T23:59:59`).toISOString(), one.id]);
-    out.oneWeek = (await api.getPrograms()).find(x => x.id === one.id).weeks_active;
-    return out;
-  },
-  // Connected: the plan comes from the server, an excuse made offline
-  // pauses it at once on the phone, and the server says the same once it
-  // goes up.
-  async programPauseConnected() {
-    const la = await import('../../src/lib/local-account.js');
-    const athlete = { id: Number(process.env.LT_PHONE_USER) };
-    const today = new Date().toLocaleDateString('sv-SE');
-    const tz = encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone);
-    me();
-    await la.prepareLocalAccount(athlete, { confirm: async () => true });
-    const p = await web('phone', 'POST', '/api/programs', { name: 'Server Block', duration_weeks: 4, advance_mode: 'calendar' });
-    await web('phone', 'POST', `/api/programs/${p.id}/activate`);
-    await syncNow();
-    const local = async () => {
-      const list = (await api.getPrograms()).find(x => x.name === 'Server Block');
-      const one = await api.getProgram(list.id);
-      return [list.current_week, list.paused_days, one.current_week, one.paused_days];
-    };
-    const out = { before: await local() };
-    offline(true);
-    await api.saveExcusedDay(today, { reason: 'illness' });
-    out.offline = await local();
-    offline(false);
-    await syncNow();
-    const srv = await web('phone', 'GET', `/api/programs/${p.id}?tz=${tz}`);
-    out.server = [srv.current_week, srv.paused_days];
-    out.synced = await local();
-    return out;
-  },
-  // Without accounts (issue #121): the server's start for the program
-  // followed comes down with the pull, so a calendar program moves on the
-  // phone as on the server, and an excuse made offline pauses it at once.
-  async soloStart() {
-    const id = Number(process.env.LT_PROGRAM);
-    await syncNow();
-    const read = async () => {
-      const list = (await api.getPrograms()).find(x => x.id === id);
-      const one = await api.getProgram(id);
-      return [list.current_week, list.paused_days, one.current_week, one.paused_days];
-    };
-    const row = (await q(`SELECT start_date, assigned_at FROM program_assignments WHERE active = 1`, []))[0];
-    const card = (await api.getPrograms()).find(x => x.id === id);
-    const out = { row, synced: await read(), weeksActive: card.weeks_active };
-    await syncNow();
-    out.quiet = (await q(`SELECT start_date FROM program_assignments WHERE active = 1`, []))[0].start_date === row.start_date;
-    offline(true);
-    await api.saveExcusedDay(new Date().toLocaleDateString('sv-SE'), { reason: 'illness' });
-    out.offline = await read();
-    offline(false);
-    await syncNow();
-    out.serverPaused = (await web('other', 'GET', `/api/programs/${id}?tz=UTC`)).paused_days;
-    // Stopped and started again here: it starts now, not from the server's
-    // old start (as the server does once the change goes up).
-    offline(true);
-    await api.deactivateProgram();
-    await api.setActiveProgram(id);
-    out.restarted = { start: (await q(`SELECT start_date FROM program_assignments WHERE active = 1`, []))[0].start_date, week: (await api.getProgram(id)).current_week };
-    offline(false);
-    await syncNow();
-    out.restartedServer = (await web('other', 'GET', `/api/programs/${id}?tz=UTC`)).current_week;
-    return out;
   },
   // The phone's zone goes up with its pull (issue #121).
   async zoneOnPull() {
@@ -236,8 +156,6 @@ const scenarios = {
     await syncNow();
     return { zone: Intl.DateTimeFormat().resolvedOptions().timeZone };
   },
-  // Rows made offline (a plan, a day in it, an exercise, a workout using all
-  // three) while another account takes the server ids the phone would use.
   // Excused days (issue #121), connected: an online save lands in the phone's
   // copy; offline, excusing, editing and removing show at once and go up
   // when the connection is back; changes and removals from the web arrive;
@@ -572,7 +490,7 @@ const scenarios = {
   // offline, had changed it: the phone pulls while that change is still
   // waiting to go up (the server answering 503 for it), so the pull leaves
   // the key alone. Once it goes up (and loses to the reset), the reset still
-  // reaches the phone, which holds no workouts, programs or exercises of its
+  // reaches the phone, which holds no workouts or exercises of its
   // own (so a full pull of it says no deletions).
   async settingsResetWhileQueued() {
     me();
@@ -606,7 +524,7 @@ const scenarios = {
   // the reset: the floor it keeps for the skipped reset is over an hour old
   // (moved back here, as the clocks can't be), so it's let go for a full
   // pull once the change has gone up. That full pull, of a phone holding no
-  // workouts, programs or exercises, must still say what was deleted.
+  // workouts or exercises, must still say what was deleted.
   async settingsResetLongAgo() {
     me();
     const events = new EventTarget();
@@ -675,71 +593,61 @@ const scenarios = {
     await syncNow();
     return { before, after: get(st.restDuration) };
   },
+  // Rows made offline (two exercises, and a workout using both) while another
+  // account takes the server ids the phone would use.
   async offlineIds() {
     // What stores/auth.js keeps for the signed-in account (not account 1).
     me();
     await syncNow();
     offline(true);
-    const plan = await api.createProgram({ name: 'Phone Plan' });
-    const day = await api.createTemplate({ program_id: plan.id, name: 'Phone Day', exercises: [] });
     const ex = await api.createExercise({ name: 'Phone Curl' });
-    const madeBy = { program: plan.created_by, exercise: ex.created_by };
-    await api.saveWorkout('2026-10-05', { name: 'Phone Session', program_id: plan.id, template_id: day.id,
-      exercises: [{ exercise_id: ex.id, name: 'Phone Curl', sets: [{ reps: 5, weight: 50 }] }] });
-    await api.reorderTemplates(plan.id, [day.id]);
+    const press = await api.createExercise({ name: 'Phone Press' });
+    const madeBy = ex.created_by;
+    const w0 = (await api.saveWorkout('2026-10-05', { name: 'Phone Session', exercises: [
+      { exercise_id: ex.id, name: 'Phone Curl', sets: [{ reps: 5, weight: 50 }] },
+      { exercise_id: press.id, name: 'Phone Press', sets: [{ reps: 5, weight: 40 }] },
+    ] })).workout;
     for (let i = 0; i < 4; i++) {
-      const p = await web('other', 'POST', '/api/programs', { name: 'Other Plan ' + i });
-      await web('other', 'POST', '/api/templates', { program_id: p.id, name: 'Other Day ' + i });
       await web('other', 'POST', '/api/exercises', { name: 'Other Ex ' + i });
+      await web('other', 'PUT', `/api/workout/2026-10-0${i + 1}`, { name: 'Other Session ' + i, exercises: [] });
     }
-    const deviceIds = [plan.id, day.id, ex.id];
+    const deviceIds = [ex.id, press.id, w0.id];
     offline(false);
     await syncNow();
-    const progs = await web('phone', 'GET', '/api/programs');
-    const serverPlan = progs.find(p => p.name === 'Phone Plan');
-    const full = serverPlan && await web('phone', 'GET', `/api/programs/${serverPlan.id}`);
     const w = (await web('phone', 'GET', '/api/workout/2026-10-05')).workout;
     const exs = await web('phone', 'GET', '/api/exercises');
-    const pulled = (await q(`SELECT created_by FROM programs WHERE name = 'Phone Plan'`))[0];
+    const serverEx = exs.find(e => e.name === 'Phone Curl');
+    const pulled = (await q(`SELECT created_by FROM exercises WHERE name = 'Phone Curl'`))[0];
     return {
-      deviceIds, madeBy, pulledMadeBy: pulled?.created_by ?? null, serverMadeBy: serverPlan?.created_by ?? null,
-      serverPlans: progs.filter(p => p.name.startsWith('Phone')).length,
-      serverDay: full?.templates?.map(t => t.name) || [],
-      workout: w && {
-        program: progs.find(p => p.id === w.program_id)?.name ?? null,
-        template: full?.templates?.find(t => t.id === w.template_id)?.name ?? null,
-        exercise: exs.find(e => e.id === w.exercises?.[0]?.exercise_id)?.name ?? null,
-      },
-      phonePlans: names(await q(`SELECT name FROM programs WHERE name LIKE 'Phone%'`)),
-      phoneDeviceRows: (await q(`SELECT (SELECT COUNT(*) FROM programs WHERE id < 0) + (SELECT COUNT(*) FROM workout_templates WHERE id < 0)
-        + (SELECT COUNT(*) FROM exercises WHERE id < 0) + (SELECT COUNT(*) FROM workout_log WHERE id < 0) AS n`))[0].n,
+      deviceIds, madeBy, pulledMadeBy: pulled?.created_by ?? null, serverMadeBy: serverEx?.created_by ?? null,
+      serverExercises: exs.filter(e => e.name.startsWith('Phone')).map(e => e.name).sort(),
+      workout: w && { name: w.name, exercises: w.exercises.map(x => exs.find(e => e.id === x.exercise_id)?.name ?? null) },
+      phoneExercises: names(await q(`SELECT name FROM exercises WHERE name LIKE 'Phone%' ORDER BY name`)),
+      phoneDeviceRows: (await q(`SELECT (SELECT COUNT(*) FROM exercises WHERE id < 0) + (SELECT COUNT(*) FROM workout_log WHERE id < 0) AS n`))[0].n,
       queue: (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n,
-      staleIdOpens: (await api.getProgram(plan.id))?.name ?? null,
+      staleIdOpens: (await api.getExercise(ex.id))?.name ?? null,
       refused,
     };
   },
 
-  // A plan made offline must not take the id of one the web makes meanwhile.
+  // An exercise made offline must not take the id of one the web makes meanwhile.
   async collide() {
-    await web('phone', 'POST', '/api/programs', { name: 'Web Plan' });
+    await web('phone', 'POST', '/api/exercises', { name: 'Web Lift' });
     await syncNow();
     offline(true);
-    await api.createProgram({ name: 'Phone Plan' });
-    await web('phone', 'POST', '/api/programs', { name: 'Web Plan 2' });
+    await api.createExercise({ name: 'Phone Lift' });
+    await web('phone', 'POST', '/api/exercises', { name: 'Web Lift 2' });
     offline(false);
     await syncNow();
-    return { phone: names(await api.getPrograms()).filter(n => /Web|Phone/.test(n)).sort() };
+    return { phone: names(await api.getExercises()).filter(n => /^(Web|Phone) /.test(n)).sort() };
   },
 
-  // An offline edit, then a later edit on the web.
   // A sync with nothing new says so, and a page reading right after it
   // (local-first reads start a sync of their own) doesn't start another;
-  // a change on the web is a change. LT_SOLO: a server without accounts,
-  // following a program, which sends it with every pull.
+  // a change on the web is a change.
   async idleQuiet() {
     me();
-    const p = await web('phone', 'POST', '/api/programs', { name: 'Quiet Plan' });
-    if (process.env.LT_SOLO) await web('phone', 'POST', `/api/programs/${p.id}/activate`, {});
+    await web('phone', 'POST', '/api/exercises', { name: 'Quiet Lift' });
     // The cursor is to the second: rows from the second of the last pull
     // come again, so the quiet sync is a moment after.
     await syncNow(); await later(1200); await syncNow(); await later(1200);
@@ -750,12 +658,12 @@ const scenarios = {
     await syncNow();
     const quiet = events.at(-1)?.changed;
     const before = pulls.length;
-    await api.getPrograms(); await later(500);
+    await api.getExercises(); await later(500);
     const kicked = pulls.length - before;
-    await web('phone', 'POST', '/api/programs', { name: 'Another Plan' });
+    await web('phone', 'POST', '/api/exercises', { name: 'Another Lift' });
     await syncNow();
     globalThis.__fetchHook = null;
-    return { quiet, kicked, changed: events.at(-1)?.changed, assignments: (await q(`SELECT COUNT(*) AS n FROM program_assignments`, []))[0].n };
+    return { quiet, kicked, changed: events.at(-1)?.changed };
   },
 
   // Every pull says which kinds of rows it changed on the phone
@@ -765,8 +673,6 @@ const scenarios = {
   async syncKinds() {
     me();
     const today = new Date().toISOString().slice(0, 10);
-    const plan = await web('phone', 'POST', '/api/programs', { name: 'Kinds Plan' });
-    await web('phone', 'POST', '/api/templates', { program_id: plan.id, name: 'Kinds Day' });
     const ex = await web('phone', 'POST', '/api/exercises', { name: 'Kinds Ex' });
     await web('phone', 'PUT', `/api/workout/${today}`, { name: 'Kinds Day', exercises: [{ exercise_name: 'Kinds Ex', sets: [{ weight: 50, reps: 5, completed: true }] }] });
     await syncNow(); await later(1200); await syncNow(); await later(1200);
@@ -785,18 +691,12 @@ const scenarios = {
     out.idle = await told();
     await web('phone', 'PUT', `/api/exercises/${ex.id}`, { name: 'Kinds Ex renamed' });
     out.exercise = await told();
-    await web('phone', 'PUT', `/api/programs/${plan.id}`, { name: 'Kinds Plan renamed' });
-    out.program = await told();
-    const day = await web('phone', 'POST', '/api/templates', { program_id: plan.id, name: 'Second Day' });
-    out.day = await told();
-    await web('phone', 'DELETE', `/api/templates/${day.id}`);
-    out.dayDeleted = await told();
     await web('phone', 'PUT', `/api/workout/${today}`, { name: 'Kinds Day', exercises: [{ exercise_name: 'Kinds Ex', sets: [{ weight: 55, reps: 5, completed: true }] }] });
     out.workout = await told();
     await web('phone', 'PUT', `/api/body-stats/${today}`, { stats: { weight: 80 } });
     out.bodyStats = await told();
-    await web('phone', 'DELETE', `/api/programs/${plan.id}`);
-    out.programDeleted = await told();
+    await web('phone', 'DELETE', `/api/exercises/${ex.id}`);
+    out.exerciseDeleted = await told();
     out.idleAgain = await told();
     out.idleAgain2 = await told();
     out.idleAgain3 = await told();
@@ -804,70 +704,56 @@ const scenarios = {
     return out;
   },
 
+  // An offline edit, then a later edit on the web.
   async editThenWeb() {
-    const p = await web('phone', 'POST', '/api/programs', { name: 'Web Plan' });
+    const D = '2026-10-05';
     const ex = await web('phone', 'POST', '/api/exercises', { name: 'Web Ex' });
+    const w = (await web('phone', 'PUT', `/api/workout/${D}`, { name: 'Web Session', exercises: [] })).workout;
     await syncNow();
     offline(true);
-    await api.updateProgram(p.id, { name: 'Renamed offline' });
     await api.updateExercise(ex.id, { name: 'Ex renamed offline' });
+    await api.saveWorkout(D, { id: w.id, name: 'Renamed offline', exercises: [] });
     offline(false);
     await syncNow();
-    await web('phone', 'PUT', `/api/programs/${p.id}`, { name: 'Renamed on the web' });
     await web('phone', 'PUT', `/api/exercises/${ex.id}`, { name: 'Ex renamed on the web' });
+    await web('phone', 'PUT', `/api/workout/${D}`, { id: w.id, name: 'Renamed on the web', exercises: [] });
     await syncNow();
-    return { program: (await api.getProgram(p.id))?.name, exercise: (await api.getExercise(ex.id))?.name };
+    return { exercise: (await api.getExercise(ex.id))?.name, workout: names(await q(`SELECT name FROM workout_log WHERE id = ?`, [w.id])) };
   },
 
-  // Deletes on the web, and what older servers sent every phone.
+  // Deletes on the web leave the phone.
   async deletes() {
-    const keep = await web('phone', 'POST', '/api/programs', { name: 'Keep Plan' });
-    const gone = await web('phone', 'POST', '/api/programs', { name: 'Gone Plan' });
-    const day = await web('phone', 'POST', '/api/templates', { program_id: keep.id, name: 'Gone Day' });
+    await web('phone', 'POST', '/api/exercises', { name: 'Keep Ex' });
     const ex = await web('phone', 'POST', '/api/exercises', { name: 'Gone Ex' });
+    await web('phone', 'PUT', '/api/workout/2026-10-01', { name: 'Keep Session', exercises: [] });
+    const w = (await web('phone', 'PUT', '/api/workout/2026-10-02', { name: 'Gone Session', exercises: [] })).workout;
     await web('phone', 'POST', '/api/ai/history', { role: 'user', content: 'hello' });
     await web('phone', 'PUT', '/api/settings', { key: 'weightUnit', value: 'lb' });
-    const coach = await web('other', 'POST', '/api/programs', { name: 'Coach Plan' });
-    await web('other', 'POST', '/api/templates', { program_id: coach.id, name: 'Coach Day' });
-    assign(coach.id);
-    const priv = await web('other', 'POST', '/api/programs', { name: 'Other Private' });
+    await web('other', 'POST', '/api/exercises', { name: 'Other Private' });
     await syncNow();
-    // An older server sent every account's days to every phone.
-    await q(`INSERT INTO programs (id, name, created_by) VALUES (?, 'Other Private', 1)`, [priv.id]);
-    await q(`INSERT INTO workout_templates (id, program_id, name) VALUES (?, ?, 'Other Private Day')`, [priv.id * 1000, priv.id]);
-    const before = { programs: names(await q(`SELECT name FROM programs WHERE created_by IS NOT NULL ORDER BY name`)),
-      chat: (await q(`SELECT COUNT(*) AS n FROM ai_chat_history`))[0].n };
-    await web('phone', 'DELETE', `/api/programs/${gone.id}`);
-    await web('phone', 'DELETE', `/api/templates/${day.id}`);
-    await web('phone', 'DELETE', `/api/exercises/${ex.id}`);
-    await web('phone', 'DELETE', '/api/ai/history');
-    await web('phone', 'DELETE', '/api/settings');
-    assign(coach.id, { remove: true });
-    await syncNow();
-    return {
-      before,
-      programs: names(await q(`SELECT name FROM programs WHERE created_by IS NOT NULL ORDER BY name`)),
-      days: names(await q(`SELECT name FROM workout_templates WHERE name LIKE 'Gone%' OR name LIKE 'Coach%' OR name LIKE 'Other%'`)),
-      exercises: names(await q(`SELECT name FROM exercises WHERE name LIKE 'Gone%'`)),
-      assignments: (await q(`SELECT COUNT(*) AS n FROM program_assignments`))[0].n,
+    const read = async () => ({
+      exercises: names(await q(`SELECT name FROM exercises WHERE created_by IS NOT NULL ORDER BY name`)),
+      workouts: names(await q(`SELECT name FROM workout_log WHERE deleted_at IS NULL ORDER BY name`)),
       chat: (await q(`SELECT COUNT(*) AS n FROM ai_chat_history`))[0].n,
       weightUnit: (await q(`SELECT value FROM user_settings WHERE key = 'weightUnit'`))[0]?.value ?? null,
-    };
+    });
+    const before = await read();
+    await web('phone', 'DELETE', `/api/exercises/${ex.id}`);
+    await web('phone', 'DELETE', `/api/workout/2026-10-02?id=${w.id}`);
+    await web('phone', 'DELETE', '/api/ai/history');
+    await web('phone', 'DELETE', '/api/settings');
+    await syncNow();
+    return { before, after: await read() };
   },
 
   // Queued writes the server refuses.
   async refused() {
-    const coach = await web('other', 'POST', '/api/programs', { name: 'Coach Plan' });
-    const coachDay = await web('other', 'POST', '/api/templates', { program_id: coach.id, name: 'Coach Day' });
-    assign(coach.id);
-    const mine = await web('phone', 'POST', '/api/programs', { name: 'My Plan' });
+    const mine = await web('phone', 'POST', '/api/exercises', { name: 'My Curl' });
     await syncNow();
     offline(true);
-    await api.updateTemplate(coachDay.id, { name: 'Changed by the athlete' });
-    const bad = await api.createProgram({ name: '' });
-    await api.createTemplate({ program_id: bad.id, name: 'Day in a refused plan', exercises: [] });
-    await api.updateProgram(mine.id, { name: 'Renamed offline' });
-    await web('phone', 'DELETE', `/api/programs/${mine.id}`);
+    await api.createExercise({ name: '' });
+    await api.updateExercise(mine.id, { name: 'Renamed offline' });
+    await web('phone', 'DELETE', `/api/exercises/${mine.id}`);
     offline(false);
     const r = await syncNow();
     await syncNow();
@@ -879,24 +765,16 @@ const scenarios = {
     return {
       ok: r.ok && !reported.length,
       refused: reported,
-      coachDay: (await q(`SELECT name FROM workout_templates WHERE id = ?`, [coachDay.id]))[0]?.name,
-      programs: names(await q(`SELECT name FROM programs WHERE created_by IS NOT NULL ORDER BY name`)),
-      orphanDay: (await q(`SELECT COUNT(*) AS n FROM workout_templates WHERE name = 'Day in a refused plan'`))[0].n,
+      exercises: names(await q(`SELECT name FROM exercises WHERE created_by IS NOT NULL ORDER BY name`)),
       queue: (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n,
     };
   },
 
   // A second sync while the first is still sending.
   async overlap() {
-    const x = await web('other', 'POST', '/api/programs', { name: 'Plan X' });
-    const y = await web('other', 'POST', '/api/programs', { name: 'Plan Y' });
-    assign(x.id, { active: false });
-    assign(y.id, { active: false });
     await syncNow();
     offline(true);
-    await api.setActiveProgram(x.id);
-    await later(1100);   // the coach's change lands a second later on the server
-    assign(y.id);
+    await api.createExercise({ name: 'Phone Row' });
     offline(false);
     const timeline = [];
     let writing = 0;
@@ -907,10 +785,10 @@ const scenarios = {
     const first = syncRaw();
     await until(() => writing > 0, 'the first sync to be sending');
     await syncRaw();
-    const active = names(await q(`SELECT p.name FROM program_assignments a JOIN programs p ON p.id = a.program_id WHERE a.active = 1`));
+    const rows = (await q(`SELECT name, id > 0 AS server FROM exercises WHERE name = 'Phone Row'`)).map(r => `${r.name} ${r.server ? 'server' : 'own'}`);
     await first;
     globalThis.__slowWrites = null;
-    return { timeline, activeAfterSecond: active, listed: (await api.getPrograms()).filter(p => p.is_active).map(p => p.name) };
+    return { timeline, afterSecond: rows, listed: names(await api.getExercises()).filter(n => n === 'Phone Row') };
   },
 
   // A server without user accounts: Delete all custom exercises on the web,
@@ -970,43 +848,35 @@ const scenarios = {
     me();
     const srv = process.env.LT_SERVER;
     process.env.LT_SERVER = '';
-    const a = await api.createProgram({ name: 'Standalone Plan' });
-    await api.createTemplate({ program_id: a.id, name: 'Standalone Day', exercises: [] });
-    const b = await api.createProgram({ name: 'Fails To Upload' });
-    await api.createTemplate({ program_id: b.id, name: 'Day Of Failed Upload', exercises: [] });
-    await api.saveWorkout('2026-10-01', { name: 'Standalone Workout', program_id: a.id, exercises: [] });
+    const a = await api.createExercise({ name: 'Standalone Curl' });
+    const b = await api.createExercise({ name: 'Fails To Upload' });
+    await api.saveWorkout('2026-10-01', { name: 'Standalone Workout', exercises: [a, b].map(e => ({ exercise_id: e.id, name: e.name, sets: [{ reps: 5, weight: 20 }] })) });
     process.env.LT_SERVER = srv;
-    globalThis.__fetchHook = (u, i) => (String(u).endsWith('/api/programs') && i?.method === 'POST' && String(i.body).includes('Fails To Upload'))
+    globalThis.__fetchHook = (u, i) => (String(u).endsWith('/api/exercises') && i?.method === 'POST' && String(i.body).includes('Fails To Upload'))
       ? Promise.resolve(new Response(JSON.stringify({ error: 'boom' }), { status: 500 })) : null;
     const { uploadLocalToServer } = await import('../../src/lib/migrate.js');
     await uploadLocalToServer();
     globalThis.__fetchHook = null;
     await syncNow(); await syncNow();
     return {
-      programs: names(await q(`SELECT name FROM programs WHERE name IN ('Standalone Plan', 'Fails To Upload') ORDER BY name`)),
-      workoutProgram: (await q(`SELECT p.name FROM workout_log w LEFT JOIN programs p ON p.id = w.program_id WHERE w.name = 'Standalone Workout'`)).map(r => r.name),
+      exercises: names(await q(`SELECT name FROM exercises WHERE name IN ('Standalone Curl', 'Fails To Upload') ORDER BY name`)),
+      workoutExercises: await exerciseNames('Standalone Workout'),
     };
   },
 
   // Back online before the sync: a logged workout using an exercise made
-  // offline, and a program workout added to a program made offline.
+  // offline.
   async beforeFlush() {
     me();
     await syncNow();
     offline(true);
     const ex = await api.createExercise({ name: 'Phone Curl' });
-    const plan = await api.createProgram({ name: 'Phone Plan' });
     offline(false);
     await api.saveWorkout('2026-10-05', { name: 'S', exercises: [{ uuid: 'e1', exercise_id: ex.id, name: 'Phone Curl', sets: [] }] });
-    let day; try { day = await api.createTemplate({ program_id: plan.id, name: 'Day added online', exercises: [] }); } catch (e) { day = 'error ' + e.message; }
     await syncNow(); await syncNow();
     const exs = await web('phone', 'GET', '/api/exercises');
-    const progs = await web('phone', 'GET', '/api/programs');
-    const sp = progs.find(p => p.name === 'Phone Plan');
     return {
-      dayError: typeof day === 'string' ? day : null,
       workoutExercise: (await web('phone', 'GET', '/api/workout/2026-10-05')).workout?.exercises?.[0]?.exercise_id === exs.find(e => e.name === 'Phone Curl')?.id,
-      serverDays: sp ? (await web('phone', 'GET', `/api/programs/${sp.id}`)).templates.map(t => t.name) : [],
       refused,
     };
   },
@@ -1053,12 +923,12 @@ const scenarios = {
   async lostAnswer() {
     await syncNow();
     offline(true);
-    await api.createProgram({ name: 'Phone Plan' });
+    await api.createExercise({ name: 'Phone Curl' });
     await api.createCardio({ date: '2026-10-05', activity: 'Phone Row', duration_min: 20 });
     offline(false);
     let drop = 2;
     globalThis.__httpHook = async (method, o) => {
-      if (drop > 0 && method === 'POST' && /\/api\/(programs|cardio)$/.test(o.url)) {
+      if (drop > 0 && method === 'POST' && /\/api\/(exercises|cardio)$/.test(o.url)) {
         drop--;
         await realFetch(o.url, { method, headers: o.headers, body: JSON.stringify(o.data) });
         throw new TypeError('Failed to fetch');
@@ -1069,7 +939,7 @@ const scenarios = {
     globalThis.__httpHook = null;
     await syncNow();
     return {
-      serverPlans: (await web('phone', 'GET', '/api/programs')).filter(p => p.name === 'Phone Plan').length,
+      serverExercises: (await web('phone', 'GET', '/api/exercises')).filter(p => p.name === 'Phone Curl').length,
       serverCardio: (await web('phone', 'GET', '/api/cardio')).filter(c => c.activity === 'Phone Row').length,
       queue: (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n,
     };
@@ -1104,54 +974,38 @@ const scenarios = {
     };
   },
 
-  // Following a program on a server without user accounts.
-  async soloActive() {
-    await syncNow();
-    const progs = await api.getPrograms();
-    const p1 = progs.find(p => p.name === 'Push / Pull / Legs'), p2 = progs.find(p => p.name === 'Upper / Lower');
-    const active = async () => (await api.getPrograms()).filter(p => p.is_active).map(p => p.name);
-    offline(true);
-    await api.setActiveProgram(p1.id);
-    offline(false);
-    await syncNow(); await syncNow();
-    const afterSync = await active();
-    await web('other', 'POST', `/api/programs/${p2.id}/activate`);
-    await syncNow();
-    const afterWeb = await active();
-    return { afterSync, afterWeb };
-  },
-
   // Rows a pull skips for a queued write are asked for again.
   async skippedRows() {
-    const x = await web('other', 'POST', '/api/programs', { name: 'Plan X', duration_weeks: 4 });
-    assign(x.id);
+    const x = await web('phone', 'POST', '/api/exercises', { name: 'Lift X', category: 'legs' });
     await syncNow();
     offline(true);
-    await api.setProgramWeekCursor(x.id, 2);
+    await api.updateExercise(x.id, { name: 'Lift X renamed' });
     offline(false);
-    globalThis.__httpHook = async (method, o) => (method === 'POST' && o.url.includes('/week-cursor')) ? { status: 503, data: { error: 'busy' } } : null;
-    const z = await web('other', 'POST', '/api/programs', { name: 'Plan Z' });
-    assign(z.id, { active: false });
-    await later(2100);   // the next pull's watermark lands past Z's second
+    globalThis.__httpHook = async (method, o) => (method === 'PUT' && o.url.includes('/api/exercises/')) ? { status: 503, data: { error: 'busy' } } : null;
+    await web('phone', 'PUT', `/api/exercises/${x.id}`, { name: 'Lift X', category: 'back' });
+    await web('phone', 'POST', '/api/exercises', { name: 'Lift Z' });
+    await later(2100);   // the next pull's watermark lands past both
     await syncNow();
+    const read = async () => (await q(`SELECT name, category FROM exercises WHERE name LIKE 'Lift %' ORDER BY name`)).map(r => `${r.name} ${r.category ?? '-'}`);
+    const whileWaiting = await read();
     globalThis.__httpHook = null;
     await later(1100);
     await syncNow(); await syncNow();
-    return { assigned: names(await q(`SELECT p.name FROM program_assignments a JOIN programs p ON p.id = a.program_id ORDER BY p.name`)) };
+    return { whileWaiting, after: await read() };
   },
 
   // A sync that shares a waiting round gets the same answer; deleting what
   // the web already deleted is quiet.
   async rounds() {
-    const p = await web('phone', 'POST', '/api/programs', { name: 'Doomed' });
-    const r = await web('phone', 'POST', '/api/programs', { name: 'Renamed Gone' });
+    const p = await web('phone', 'POST', '/api/exercises', { name: 'Doomed' });
+    const r = await web('phone', 'POST', '/api/exercises', { name: 'Renamed Gone' });
     await syncNow();
     offline(true);
-    await api.deleteProgram(p.id);
-    await api.updateProgram(r.id, { name: 'Renamed offline' });
+    await api.deleteExercise(p.id);
+    await api.updateExercise(r.id, { name: 'Renamed offline' });
     offline(false);
-    await web('phone', 'DELETE', `/api/programs/${p.id}`);
-    await web('phone', 'DELETE', `/api/programs/${r.id}`);
+    await web('phone', 'DELETE', `/api/exercises/${p.id}`);
+    await web('phone', 'DELETE', `/api/exercises/${r.id}`);
     globalThis.__httpHook = async (method) => { if (method !== 'GET') await later(300); return null; };
     const first = syncRaw();
     await until(async () => (await sync.getSyncStatus()).flushing, 'the first sync to be sending');
@@ -1167,9 +1021,9 @@ const scenarios = {
   // Replace with server deletes this phone's data.
   async download() {
     process.env.LT_SERVER = '';
-    await api.createProgram({ name: 'Standalone Plan' });
+    await api.createExercise({ name: 'Standalone Lift' });
     await api.saveWorkout('2026-10-01', { name: 'Standalone Workout', exercises: [] });
-    const count = async () => (await q(`SELECT (SELECT COUNT(*) FROM programs) + (SELECT COUNT(*) FROM workout_log) AS n`))[0].n;
+    const count = async () => (await q(`SELECT (SELECT COUNT(*) FROM exercises WHERE is_global = 0) + (SELECT COUNT(*) FROM workout_log) AS n`))[0].n;
     const before = await count();
     const dbn = await import('../../src/lib/db-native.js');
     await dbn.destroyLocalDb();
@@ -1259,65 +1113,44 @@ const scenarios = {
     };
   },
 
-  // A program and a workout day edited on the phone offline
-  // while a third-party client deleted them on the server (POST
-  // /api/sync/push with deleted_at): an edit made before the delete is
-  // answered as gone (410) and the phone drops the row; one made after it
-  // brings the row back, and an edited day brings its program with it.
+  // Workouts edited on the phone offline while a third-party client deleted
+  // them on the server (POST /api/sync/push with deleted_at): an edit made
+  // before the delete is answered as gone (410) and the phone drops the row;
+  // one made after it brings the row back.
   async rowsDeletedElsewhere() {
     me();
-    const deleteOnServer = async (table, id) => {
+    const mk = async (name, date) => (await web('phone', 'PUT', `/api/workout/${date}`, { name, exercises: [] })).workout;
+    const deleteOnServer = async (w) => {
       const at = new Date().toISOString();
-      await web('phone', 'POST', '/api/sync/push', { [table]: [{ client_id: 1, server_id: id, deleted_at: at, updated_at: at }] });
+      await web('phone', 'POST', '/api/sync/push', { workout_log: [{ client_id: 1, server_id: w.id, date: w.date, deleted_at: at, updated_at: at }] });
     };
-    const serverRow = async (table, id) => {
+    const serverRow = async (w) => {
       const pull = await web('phone', 'GET', '/api/sync/pull?since=1970-01-01T00:00:00.000Z');
-      const row = pull[table].find(r => r.id === id);
+      const row = pull.workout_log.find(r => r.id === w.id);
       return row ? { deleted: !!row.deleted_at, name: row.name } : null;
     };
-    const mk = async (name) => {
-      const program = await web('phone', 'POST', '/api/programs', { name: `${name} Plan` });
-      const day = await web('phone', 'POST', '/api/templates', { program_id: program.id, name: `${name} Day` });
-      return { program, day };
-    };
-    const older = await mk('Older'), newer = await mk('Newer'), viaDay = await mk('ViaDay');
+    const phone = async (w) => (await q(`SELECT name FROM workout_log WHERE id = ? AND deleted_at IS NULL`, [w.id]))[0]?.name ?? null;
+    const older = await mk('Older', '2026-10-01'), newer = await mk('Newer', '2026-10-02');
     await syncNow();
-    const held = await q(`SELECT COUNT(*) AS n FROM programs WHERE name LIKE '%Plan'`, []);
-    // Edited on the phone offline first; the rows are deleted after that.
+    const held = [await phone(older), await phone(newer)];
+    // Edited on the phone offline first; deleted after that.
     await later(1100);
     offline(true);
-    await api.updateProgram(older.program.id, { name: 'Older Plan edited' });
-    await api.updateTemplate(older.day.id, { name: 'Older Day edited' });
+    await api.saveWorkout(older.date, { id: older.id, name: 'Older edited', exercises: [] });
     offline(false);
     await later(1100);
-    await deleteOnServer('programs', older.program.id);
-    await deleteOnServer('workout_templates', older.day.id);
+    await deleteOnServer(older);
     // Deleted first, edited on the phone after, offline.
-    await deleteOnServer('programs', newer.program.id);
-    await deleteOnServer('workout_templates', newer.day.id);
-    await deleteOnServer('programs', viaDay.program.id);
+    await deleteOnServer(newer);
     await later(1100);
     offline(true);
-    await api.updateProgram(newer.program.id, { name: 'Newer Plan edited' });
-    await api.updateTemplate(newer.day.id, { name: 'Newer Day edited' });
-    await api.updateTemplate(viaDay.day.id, { name: 'ViaDay Day edited' });
+    await api.saveWorkout(newer.date, { id: newer.id, name: 'Newer edited', exercises: [] });
     offline(false);
     await syncNow(); await syncNow();
-    const phone = async (table, id) => (await q(`SELECT name FROM ${table} WHERE id = ? AND deleted_at IS NULL`, [id]))[0]?.name ?? null;
     return {
-      held: held[0].n,
-      older: {
-        phone: [await phone('programs', older.program.id), await phone('workout_templates', older.day.id)],
-        server: [await serverRow('programs', older.program.id), await serverRow('workout_templates', older.day.id)],
-      },
-      newer: {
-        phone: [await phone('programs', newer.program.id), await phone('workout_templates', newer.day.id)],
-        server: [await serverRow('programs', newer.program.id), await serverRow('workout_templates', newer.day.id)],
-      },
-      viaDay: {
-        phone: [await phone('programs', viaDay.program.id), await phone('workout_templates', viaDay.day.id)],
-        server: [await serverRow('programs', viaDay.program.id), await serverRow('workout_templates', viaDay.day.id)],
-      },
+      held,
+      older: { phone: await phone(older), server: await serverRow(older) },
+      newer: { phone: await phone(newer), server: await serverRow(newer) },
       refused,
     };
   },
@@ -1327,40 +1160,41 @@ const scenarios = {
   async movedRows() {
     me();
     await web('phone', 'PUT', '/api/workout/2026-09-01', { name: 'Server Row', exercises: [] });
-    await web('phone', 'POST', '/api/programs', { name: 'Web Plan' });
+    await web('phone', 'POST', '/api/exercises', { name: 'Web Lift' });
     await later(1100);   // made on the phone later than the server's rows
     const srv = process.env.LT_SERVER;
     process.env.LT_SERVER = '';
     await api.saveWorkout('2026-10-01', { name: 'Local Only', notes: 'precious', exercises: [{ uuid: 'x1', name: 'Curl', sets: [{ uuid: 'y1', reps: 10 }] }] });
     await api.saveWorkout('2026-10-03', { name: 'Local Untouched', exercises: [] });
-    for (let i = 0; i < 3; i++) await api.createProgram({ name: 'Filler ' + i });
-    const lp = await api.createProgram({ name: 'Local Plan' });
-    await api.createTemplate({ program_id: lp.id, name: 'Local Day 1', exercises: [] });
+    for (let i = 0; i < 3; i++) await api.createExercise({ name: 'Filler ' + i });
+    await api.createExercise({ name: 'Local Lift' });
     process.env.LT_SERVER = srv;
     await syncNow();
     const moved = (await q(`SELECT id FROM workout_log WHERE name = 'Local Only'`))[0];
-    const movedPlan = (await q(`SELECT id FROM programs WHERE name = 'Local Plan'`))[0];
+    const movedLift = (await q(`SELECT id FROM exercises WHERE name = 'Local Lift'`))[0];
     // Written to after reconnecting, and an offline session on the date of
     // another row only this phone has.
     await api.saveWorkout('2026-10-01', { id: moved.id, name: 'Local Only edited', notes: 'precious', exercises: [{ uuid: 'x1', name: 'Curl', sets: [{ uuid: 'y1', reps: 12 }] }] });
-    await api.createTemplate({ program_id: movedPlan.id, name: 'Local Day 2', exercises: [] });
+    await api.updateExercise(movedLift.id, { name: 'Local Lift edited' });
+    await api.saveWorkout('2026-10-04', { name: 'Uses Local Lift', exercises: [{ uuid: 'z1', exercise_id: movedLift.id, name: 'Local Lift edited', sets: [{ uuid: 'z2', reps: 3 }] }] });
     offline(true);
     await api.saveWorkout('2026-10-03', { new_session: true, name: 'Offline Session', exercises: [] });
     offline(false);
     await syncNow(); await syncNow();
-    const sp = (await web('phone', 'GET', '/api/programs')).find(p => p.name === 'Local Plan');
+    const lifts = (await web('phone', 'GET', '/api/exercises')).filter(e => e.name.startsWith('Local Lift'));
     return {
-      movedIds: [moved.id < 0, movedPlan.id < 0],
+      movedIds: [moved.id < 0, movedLift.id < 0],
       server01: (await web('phone', 'GET', '/api/workout/2026-10-01/sessions')).sessions.map(w => `${w.name} ${w.notes} ${w.exercises[0]?.sets?.[0]?.reps}`),
-      serverPlanDays: sp ? (await web('phone', 'GET', `/api/programs/${sp.id}`)).templates.map(t => t.name).sort() : null,
+      serverLifts: names(lifts),
+      workoutPointsToIt: (await web('phone', 'GET', '/api/workout/2026-10-04')).workout?.exercises?.[0]?.exercise_id === lifts[0]?.id,
       phone03: names(await q(`SELECT name FROM workout_log WHERE date = '2026-10-03' ORDER BY name`)),
-      phoneDays: names(await q(`SELECT name FROM workout_templates WHERE name LIKE 'Local Day%' ORDER BY name`)),
+      phoneLifts: names(await q(`SELECT name FROM exercises WHERE name LIKE 'Local Lift%'`)),
       refused,
     };
   },
 
   // Upload: two sessions on one day stay two, the server's own workout that
-  // day is untouched, body stats go up, the program being followed stays.
+  // day is untouched, body stats go up.
   async uploadSessions() {
     me();
     await web('phone', 'PUT', '/api/workout/2026-10-02', { name: 'Web Session', notes: 'web notes', duration_min: 45, exercises: [] });
@@ -1371,9 +1205,6 @@ const scenarios = {
     await api.saveWorkout('2026-10-01', { new_session: true, name: 'Evening', notes: 'PM', exercises: [{ uuid: 'b1', name: 'Bench', sets: [{ uuid: 's2', reps: 8 }] }] });
     await api.saveWorkout('2026-10-02', { name: 'Phone 2nd', exercises: [] });
     await api.saveBodyStats('2026-10-01', { stats: { waist: 81 } });
-    const p = await api.createProgram({ name: 'Standalone Plan', duration_weeks: 4 });
-    await api.setActiveProgram(p.id);
-    await api.setProgramWeekCursor(p.id, 2);
     process.env.LT_SERVER = srv;
     const { uploadLocalToServer } = await import('../../src/lib/migrate.js');
     const sum = await uploadLocalToServer();
@@ -1381,15 +1212,11 @@ const scenarios = {
     await syncNow(); await syncNow();
     const s1 = (await web('phone', 'GET', '/api/workout/2026-10-01/sessions')).sessions;
     const s2 = (await web('phone', 'GET', '/api/workout/2026-10-02/sessions')).sessions;
-    const progs = await web('phone', 'GET', '/api/programs');
-    const active = progs.find(x => x.is_active);
     return {
       errors: sum.errors.length + again.errors.length,
       server01: s1.map(w => `${w.name} ${w.notes}`).sort(),
       server02: s2.map(w => `${w.name} ${w.notes ?? ''} ${w.duration_min ?? ''}`.trim()).sort(),
       body01: (await web('phone', 'GET', '/api/body-stats/2026-10-01')).stats?.stats,
-      serverActive: active ? `${active.name} week ${active.current_week ?? '?'}` : null,
-      phoneActive: (await api.getPrograms()).filter(x => x.is_active).map(x => x.name),
       phoneSessions: (await q(`SELECT COUNT(*) AS n FROM workout_log WHERE date IN ('2026-10-01', '2026-10-02')`))[0].n,
     };
   },
@@ -1400,11 +1227,11 @@ const scenarios = {
     me();
     await syncNow();
     offline(true);
-    await api.createProgram({ name: 'Made Then Deleted' });
+    await api.createExercise({ name: 'Made Then Deleted' });
     offline(false);
     let drop = 1;
     globalThis.__httpHook = async (method, o) => {
-      if (drop > 0 && method === 'POST' && o.url.endsWith('/api/programs')) {
+      if (drop > 0 && method === 'POST' && o.url.endsWith('/api/exercises')) {
         drop--;
         await realFetch(o.url, { method, headers: o.headers, body: JSON.stringify(o.data) });
         throw new TypeError('Failed to fetch');
@@ -1413,33 +1240,33 @@ const scenarios = {
     };
     await syncRaw();
     globalThis.__httpHook = null;
-    const made = (await web('phone', 'GET', '/api/programs')).find(p => p.name === 'Made Then Deleted');
-    await web('phone', 'DELETE', `/api/programs/${made.id}`);
+    const made = (await web('phone', 'GET', '/api/exercises')).find(p => p.name === 'Made Then Deleted');
+    await web('phone', 'DELETE', `/api/exercises/${made.id}`);
     await syncNow(); await syncNow();
     const afterReplay = {
-      server: (await web('phone', 'GET', '/api/programs')).filter(p => p.name === 'Made Then Deleted').length,
-      phone: (await q(`SELECT COUNT(*) AS n FROM programs WHERE name = 'Made Then Deleted'`))[0].n,
+      server: (await web('phone', 'GET', '/api/exercises')).filter(p => p.name === 'Made Then Deleted').length,
+      phone: (await q(`SELECT COUNT(*) AS n FROM exercises WHERE name = 'Made Then Deleted'`))[0].n,
       queue: (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n, refused: refused.length,
     };
     // Online, with the answer lost on the way back.
     let lose = 1;
-    globalThis.__fetchHook = (u, i) => (lose > 0 && String(u).endsWith('/api/programs') && i?.method === 'POST')
+    globalThis.__fetchHook = (u, i) => (lose > 0 && String(u).endsWith('/api/exercises') && i?.method === 'POST')
       ? (lose--, realFetch(u, i).then(() => { throw new TypeError('Failed to fetch'); })) : null;
-    await api.createProgram({ name: 'Online Lost Answer' });
+    await api.createExercise({ name: 'Online Lost Answer' });
     globalThis.__fetchHook = null;
     await syncNow(); await syncNow();
-    return { afterReplay, onlineCopies: (await web('phone', 'GET', '/api/programs')).filter(p => p.name === 'Online Lost Answer').length };
+    return { afterReplay, onlineCopies: (await web('phone', 'GET', '/api/exercises')).filter(p => p.name === 'Online Lost Answer').length };
   },
 
   // A write the server keeps failing doesn't make every pull bigger.
   async floorAges() {
     me();
-    const p = await web('phone', 'POST', '/api/programs', { name: 'P' });
+    const p = await web('phone', 'POST', '/api/exercises', { name: 'P' });
     await syncNow();
     offline(true);
-    await api.updateProgram(p.id, { name: 'P renamed' });
+    await api.updateExercise(p.id, { name: 'P renamed' });
     offline(false);
-    globalThis.__httpHook = async (method, o) => (method === 'PUT' && o.url.includes('/api/programs/')) ? { status: 503, data: { error: 'busy' } } : null;
+    globalThis.__httpHook = async (method, o) => (method === 'PUT' && o.url.includes('/api/exercises/')) ? { status: 503, data: { error: 'busy' } } : null;
     await syncNow();
     const db = await import('../../src/lib/db-native.js');
     const last = await db.getSyncMeta('last_server_time');
@@ -1454,7 +1281,7 @@ const scenarios = {
     globalThis.__httpHook = null;
     await syncNow();
     return { oldFloor: old, whileFailing, sinceAfterDrained: asked.at(-1), laterAfter: await db.getSyncMeta('full_pull_when_drained'),
-      server: (await web('phone', 'GET', '/api/programs')).find(x => x.id === p.id)?.name };
+      server: (await web('phone', 'GET', '/api/exercises')).find(x => x.id === p.id)?.name };
   },
 
   // Another account signs in on this phone (local-account.js): with the
@@ -1468,10 +1295,10 @@ const scenarios = {
     globalThis.__httpHook = async (method, o) => { if (method !== 'GET') seen.push({ path: o.url.replace(/^https?:\/\/[^/]+/, ''), auth: o.headers?.Authorization || '' }); return null; };
     signIn(tokens.phone, athlete);
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
-    await web('phone', 'POST', '/api/programs', { name: 'Athlete Synced' });
+    await web('phone', 'POST', '/api/exercises', { name: 'Athlete Synced' });
     await syncNow();
     offline(true);
-    await api.createProgram({ name: 'Athlete Offline' });
+    await api.createExercise({ name: 'Athlete Offline' });
     offline(false);
     // The coach signs in on this phone. Before the app has checked, a sync
     // refuses: the copy is the athlete's.
@@ -1480,7 +1307,7 @@ const scenarios = {
     // Asked, and says keep: the sign-in is undone, nothing is cleared.
     let asked = null;
     const kept = await la.prepareLocalAccount(coach, { confirm: async n => { asked = n; return false; } });
-    const afterKeep = names(await q(`SELECT name FROM programs WHERE name LIKE 'Athlete%' ORDER BY name`));
+    const afterKeep = names(await q(`SELECT name FROM exercises WHERE name LIKE 'Athlete%' ORDER BY name`));
     // The athlete signs back in: no question, the waiting change goes up.
     signIn(tokens.phone, athlete);
     let askedAthlete = null;
@@ -1489,15 +1316,15 @@ const scenarios = {
     // The athlete makes another change offline; the coach signs in and
     // discards it.
     offline(true);
-    await api.createProgram({ name: 'Athlete Discarded' });
+    await api.createExercise({ name: 'Athlete Discarded' });
     offline(false);
     signIn(tokens.other, coach);
     let askedAgain = null;
     const discarded = await la.prepareLocalAccount(coach, { confirm: async n => { askedAgain = n; return true; } });
     await syncNow();
-    const coachPhone = names(await q(`SELECT name FROM programs WHERE name LIKE 'Athlete%' OR name LIKE 'Coach%' ORDER BY name`));
+    const coachPhone = names(await q(`SELECT name FROM exercises WHERE name LIKE 'Athlete%' OR name LIKE 'Coach%' ORDER BY name`));
     // Now the coach has nothing waiting; the athlete signs in: no question.
-    await web('other', 'POST', '/api/programs', { name: 'Coach Plan' });
+    await web('other', 'POST', '/api/exercises', { name: 'Coach Lift' });
     await syncNow();
     signIn(tokens.phone, athlete);
     let askedClean = null;
@@ -1510,10 +1337,10 @@ const scenarios = {
       keep: { kept, asked, afterKeep },
       back: { back, askedAthlete },
       discard: { discarded, askedAgain, coachPhone },
-      clean: { clean, askedClean, athletePhone: names(await q(`SELECT name FROM programs WHERE name LIKE 'Athlete%' OR name LIKE 'Coach%' ORDER BY name`)) },
-      athleteServer: (await web('phone', 'GET', '/api/programs')).filter(p => p.name.startsWith('Athlete')).map(p => p.name).sort(),
-      coachServer: (await web('other', 'GET', '/api/programs')).filter(p => p.name.startsWith('Athlete')).map(p => p.name),
-      athleteWritesUnderCoach: seen.filter(x => x.auth === coachAuth && /programs/.test(x.path)).length,
+      clean: { clean, askedClean, athletePhone: names(await q(`SELECT name FROM exercises WHERE name LIKE 'Athlete%' OR name LIKE 'Coach%' ORDER BY name`)) },
+      athleteServer: (await web('phone', 'GET', '/api/exercises')).filter(p => p.name.startsWith('Athlete')).map(p => p.name).sort(),
+      coachServer: (await web('other', 'GET', '/api/exercises')).filter(p => p.name.startsWith('Athlete')).map(p => p.name),
+      athleteWritesUnderCoach: seen.filter(x => x.auth === coachAuth && /exercises/.test(x.path)).length,
     };
   },
 
@@ -1526,7 +1353,7 @@ const scenarios = {
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
     await syncNow();
     offline(true);
-    await api.createProgram({ name: 'Made Before Moving' });
+    await api.createExercise({ name: 'Made Before Moving' });
     // Opened with no connection: the server's id is the one seen before.
     let askedOffline = null;
     const offlineOk = await la.prepareLocalAccount(athlete, { confirm: async n => { askedOffline = n; return false; } });
@@ -1537,7 +1364,7 @@ const scenarios = {
     const ok = await la.prepareLocalAccount(athlete, { confirm: async n => { asked = n; return false; } });
     await syncNow();
     return { offlineOk, askedOffline, ok, asked,
-      server: (await web('phone', 'GET', '/api/programs')).filter(p => p.name === 'Made Before Moving').length };
+      server: (await web('phone', 'GET', '/api/exercises')).filter(p => p.name === 'Made Before Moving').length };
   },
 
   // A session that has expired: the app opens on the cached account (its
@@ -1552,7 +1379,7 @@ const scenarios = {
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
     await syncNow();
     offline(true);
-    await api.createProgram({ name: 'Waiting Through Expiry' });
+    await api.createExercise({ name: 'Waiting Through Expiry' });
     offline(false);
     platform.setAuthToken(tokens.expired);
     currentUser.set(athlete);
@@ -1568,7 +1395,7 @@ const scenarios = {
     const ok2 = await la.prepareLocalAccount(athlete, { confirm: async n => { asked2 = n; return false; } });
     await syncNow();
     return { ok, asked, signedOut: !user, queuedAfter401: queued, ok2, asked2,
-      server: (await web('phone', 'GET', '/api/programs')).filter(p => p.name === 'Waiting Through Expiry').length };
+      server: (await web('phone', 'GET', '/api/exercises')).filter(p => p.name === 'Waiting Through Expiry').length };
   },
 
   // Signing out part way through a sync never sends the rest under the
@@ -1581,12 +1408,12 @@ const scenarios = {
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
     await syncNow();
     offline(true);
-    for (let i = 0; i < 4; i++) await api.createProgram({ name: 'Mid ' + i });
+    for (let i = 0; i < 4; i++) await api.createExercise({ name: 'Mid ' + i });
     offline(false);
     const auths = [];
     let switched = false;
     globalThis.__httpHook = async (method, o) => {
-      if (method === 'POST' && o.url.endsWith('/api/programs')) {
+      if (method === 'POST' && o.url.endsWith('/api/exercises')) {
         auths.push(o.headers?.Authorization || '');
         if (!switched) { switched = true; platform.setAuthToken(tokens.other); localStorage.setItem('wl:userId', process.env.LT_OTHER_USER); }
       }
@@ -1595,7 +1422,7 @@ const scenarios = {
     await syncRaw();
     globalThis.__httpHook = null;
     return { sent: auths.length, allAthlete: auths.every(a => a === `Bearer ${tokens.phone}`),
-      coachServer: (await web('other', 'GET', '/api/programs')).filter(p => p.name.startsWith('Mid ')).length };
+      coachServer: (await web('other', 'GET', '/api/exercises')).filter(p => p.name.startsWith('Mid ')).length };
   },
 
   // Disconnect, use the phone on its own, then sign in as another account:
@@ -1610,13 +1437,13 @@ const scenarios = {
     await la.setLocalOwner();
     const srv = process.env.LT_SERVER;
     process.env.LT_SERVER = '';
-    await api.createProgram({ name: 'Made On Its Own' });
+    await api.createExercise({ name: 'Made On Its Own' });
     process.env.LT_SERVER = srv;
     platform.setAuthToken(tokens.other);
     localStorage.setItem('wl:userId', process.env.LT_OTHER_USER);
     let asked = null;
     const ok = await la.prepareLocalAccount(coach, { confirm: async n => { asked = n; return false; } });
-    return { ok, asked, kept: names(await q(`SELECT name FROM programs WHERE name = 'Made On Its Own'`)) };
+    return { ok, asked, kept: names(await q(`SELECT name FROM exercises WHERE name = 'Made On Its Own'`)) };
   },
 
   // Settings: Disconnect sends what's queued first and asks about what
@@ -1630,7 +1457,7 @@ const scenarios = {
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
     await syncNow();
     offline(true);
-    await api.createProgram({ name: 'Queued Before Disconnect' });
+    await api.createExercise({ name: 'Queued Before Disconnect' });
     // Disconnect with no connection: can't send, so it asks; saying no stops it.
     let asked = null;
     const stopped = await la.settleQueuedChanges('disconnect', { ask: async n => { asked = n; return false; } });
@@ -1640,20 +1467,20 @@ const scenarios = {
     let asked2 = null;
     const went = await la.settleQueuedChanges('disconnect', { ask: async n => { asked2 = n; return false; } });
     await la.setLocalOwner();
-    const onServer = (await web('phone', 'GET', '/api/programs')).filter(p => p.name === 'Queued Before Disconnect').length;
+    const onServer = (await web('phone', 'GET', '/api/exercises')).filter(p => p.name === 'Queued Before Disconnect').length;
     // Local mode: the phone's own data, plus a write an older version left queued.
     const srv = process.env.LT_SERVER;
     process.env.LT_SERVER = '';
-    await api.createProgram({ name: 'Standalone Before Download' });
-    await sync.enqueueWrite('POST', '/api/programs', { name: 'Left In Queue' });
+    await api.createExercise({ name: 'Standalone Before Download' });
+    await sync.enqueueWrite('POST', '/api/exercises', { name: 'Left In Queue' });
     // Settings > connect as the coach > Download.
     process.env.LT_SERVER = srv;
     platform.setAuthToken(tokens.other);
     localStorage.setItem('wl:userId', process.env.LT_OTHER_USER);
-    await web('other', 'POST', '/api/programs', { name: 'Coach Server Plan' });
+    await web('other', 'POST', '/api/exercises', { name: 'Coach Server Lift' });
     let asked3 = null;
     const declined = await la.settleQueuedChanges('download', { send: false, ask: async n => { asked3 = n; return false; } });
-    const stillThere = names(await q(`SELECT name FROM programs WHERE name = 'Standalone Before Download'`));
+    const stillThere = names(await q(`SELECT name FROM exercises WHERE name = 'Standalone Before Download'`));
     const go = await la.settleQueuedChanges('download', { send: false, ask: async () => true });
     await la.claimForServer(process.env.LT_SERVER, coach.id, { clear: true });
     let asked4 = null;
@@ -1662,9 +1489,9 @@ const scenarios = {
     return {
       disconnect: { stopped, asked, queueKept, went, asked2, onServer },
       download: { declined, asked3, stillThere, go, signIn, asked4,
-        phone: names(await q(`SELECT name FROM programs WHERE name IN ('Standalone Before Download', 'Coach Server Plan', 'Queued Before Disconnect') ORDER BY name`)),
+        phone: names(await q(`SELECT name FROM exercises WHERE name IN ('Standalone Before Download', 'Coach Server Lift', 'Queued Before Disconnect') ORDER BY name`)),
         queue: (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n,
-        leftSent: (await web('other', 'GET', '/api/programs')).filter(p => p.name === 'Left In Queue').length },
+        leftSent: (await web('other', 'GET', '/api/exercises')).filter(p => p.name === 'Left In Queue').length },
     };
   },
 
@@ -1737,10 +1564,10 @@ const scenarios = {
     const dbn = await import('../../src/lib/db-native.js');
     const athlete = { id: Number(process.env.LT_PHONE_USER) }, coach = { id: Number(process.env.LT_OTHER_USER) };
     await web('phone', 'PUT', '/api/workout/2026-09-01', { name: 'Athlete Session', exercises: [] });
-    await web('phone', 'POST', '/api/programs', { name: 'Athlete Plan' });
+    await web('phone', 'POST', '/api/exercises', { name: 'Athlete Lift' });
     await web('phone', 'PUT', '/api/settings', { key: 'gotifyToken', value: 'athlete-secret' });
     await web('other', 'PUT', '/api/workout/2026-09-02', { name: 'Coach Session', exercises: [] });
-    await web('other', 'POST', '/api/programs', { name: 'Coach Plan' });
+    await web('other', 'POST', '/api/exercises', { name: 'Coach Lift' });
     me();
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
     let release;
@@ -1769,7 +1596,7 @@ const scenarios = {
     globalThis.__httpHook = null;
     const afterRace = {
       workouts: names(await q(`SELECT name FROM workout_log ORDER BY name`)),
-      programs: names(await q(`SELECT name FROM programs WHERE name LIKE '%Plan' ORDER BY name`)),
+      exercises: names(await q(`SELECT name FROM exercises WHERE name IN ('Athlete Lift', 'Coach Lift') ORDER BY name`)),
       setting: (await q(`SELECT value FROM user_settings WHERE key = 'gotifyToken'`)).length,
       fullPull: await dbn.getSyncMeta('full_pull'),
     };
@@ -1778,7 +1605,7 @@ const scenarios = {
       switched, quick: switchMs < 10000, r1: { ok: r1.ok, reason: r1.reason ?? r1.pull?.reason ?? null }, afterRace,
       coachPhone: {
         workouts: names(await q(`SELECT name FROM workout_log ORDER BY name`)),
-        programs: names(await q(`SELECT name FROM programs WHERE name LIKE '%Plan' ORDER BY name`)),
+        exercises: names(await q(`SELECT name FROM exercises WHERE name IN ('Athlete Lift', 'Coach Lift') ORDER BY name`)),
         setting: (await q(`SELECT value FROM user_settings WHERE key = 'gotifyToken'`)).length,
       },
     };
@@ -1798,8 +1625,7 @@ const scenarios = {
       if (!r.ok) throw new Error(`${method} ${path} ${r.status} ${t.slice(0, 120)}`);
       return t ? JSON.parse(t) : null;
     };
-    const plan = await web('phone', 'POST', '/api/programs', { name: 'A Plan' });
-    await web('phone', 'POST', '/api/templates', { program_id: plan.id, name: 'A Day', exercises: [] });
+    await web('phone', 'POST', '/api/exercises', { name: 'A Lift' });
     await web('phone', 'PUT', '/api/workout/2026-08-01', { name: 'A Session', exercises: [{ uuid: 'e1', name: 'Squat', sets: [{ uuid: 's1', reps: 5, weight: 100 }] }] });
     await web('phone', 'PUT', '/api/body-stats/2026-08-01', { stats: { weight: 80 } });
     me();
@@ -1812,7 +1638,7 @@ const scenarios = {
     platform.setAuthToken(null);
     const afterDisconnect = {
       workouts: (await q(`SELECT name, id < 0 AS own FROM workout_log ORDER BY name`)).map(r => `${r.name} ${r.own ? 'own' : 'server'}`),
-      programs: names(await q(`SELECT name FROM programs WHERE name LIKE 'A %' ORDER BY name`)),
+      exercises: names(await q(`SELECT name FROM exercises WHERE name = 'A Lift'`)),
     };
     await api.saveWorkout('2026-08-05', { name: 'Local Session', exercises: [] });
     // Settings > connect to server B > Upload.
@@ -1826,21 +1652,19 @@ const scenarios = {
     await syncNow(); await syncNow();
     const onB = [];
     for (const d of ['2026-08-01', '2026-08-05']) onB.push(...((await webB('GET', `/api/workout/${d}/sessions`)).sessions || []).map(s => s.name));
-    const bPlan = (await webB('GET', '/api/programs')).find(p => p.name === 'A Plan');
     return {
       afterDisconnect,
-      counts: { w: counts.workouts, p: counts.programs, t: counts.templates, b: counts.bodyStats },
-      uploaded: { w: sum.success.workouts, p: sum.success.programs, t: sum.success.templates, b: sum.success.bodyStats },
+      counts: { w: counts.workouts, e: counts.customExercises, b: counts.bodyStats },
+      uploaded: { w: sum.success.workouts, e: sum.success.customExercises, b: sum.success.bodyStats },
       errors: sum.errors.length,
       onB: {
         workouts: onB.sort(),
-        days: bPlan ? (await webB('GET', `/api/programs/${bPlan.id}`)).templates.map(t => t.name) : [],
+        exercises: names(await webB('GET', '/api/exercises')).filter(n => n === 'A Lift'),
         weight: (await webB('GET', '/api/body-stats/2026-08-01')).stats?.stats?.weight ?? null,
       },
       phone: {
         workouts: names(await q(`SELECT name FROM workout_log ORDER BY name`)),
-        programs: names(await q(`SELECT name FROM programs WHERE name LIKE 'A %' ORDER BY name`)),
-        days: names(await q(`SELECT name FROM workout_templates WHERE name = 'A Day'`)),
+        exercises: names(await q(`SELECT name FROM exercises WHERE name = 'A Lift'`)),
       },
     };
   },
@@ -1873,64 +1697,64 @@ const scenarios = {
     await la.claimForServer(srv, Number(process.env.LT_PHONE_USER), { clear: false });
     await syncNow();
     const localOnly = (await q(`SELECT name, sync_state FROM workout_log WHERE name = 'Local Keep'`)).map(r => `${r.name} ${r.sync_state}`);
-    // A server program edited here while its change can't go up yet; on the
+    // A server exercise edited here while its change can't go up yet; on the
     // web it is deleted meanwhile. And a workout edited the same way.
-    const plan = await web('phone', 'POST', '/api/programs', { name: 'Edited Here' });
+    const ex = await web('phone', 'POST', '/api/exercises', { name: 'Edited Here' });
     const w = (await web('phone', 'PUT', '/api/workout/2026-07-10', { name: 'Edited Session', exercises: [] })).workout;
     await syncNow();
     globalThis.__httpHook = async (method, o) => (method === 'PUT' ? { status: 503, data: { error: 'busy' } } : null);
     offline(true);
-    await api.updateProgram(plan.id, { name: 'Edited Here, renamed' });
+    await api.updateExercise(ex.id, { name: 'Edited Here, renamed' });
     await api.saveWorkout('2026-07-10', { id: w.id, name: 'Edited Session, renamed', exercises: [] });
     offline(false);
-    await web('phone', 'DELETE', `/api/programs/${plan.id}`);
+    await web('phone', 'DELETE', `/api/exercises/${ex.id}`);
     await web('phone', 'DELETE', `/api/workout/2026-07-10?id=${w.id}`);
     await syncRaw();   // the changes can't go up; the pull brings the deletions
     globalThis.__httpHook = null;
     return {
       localIds, uploadErrors: sum.errors.length, localOnly,
       whileWaiting: {
-        program: names(await q(`SELECT name FROM programs WHERE id = ?`, [plan.id])),
+        exercise: names(await q(`SELECT name FROM exercises WHERE id = ?`, [ex.id])),
         workout: names(await q(`SELECT name FROM workout_log WHERE id = ?`, [w.id])),
       },
     };
   },
 
-  // A copy an earlier version kept: a program it made offline (its create
+  // A copy an earlier version kept: an exercise it made offline (its create
   // queued without saying which row), a server row it edited offline (left
   // marked changed), and a row made before connecting under a number the
   // server also uses for another of this account's rows.
   async legacyUpgrade() {
     const dbn = await import('../../src/lib/db-native.js');
     me();
-    await web('phone', 'POST', '/api/programs', { name: 'Server Plan One' });
-    const two = await web('phone', 'POST', '/api/programs', { name: 'Server Plan Two' });
-    const three = await web('phone', 'POST', '/api/programs', { name: 'Server Plan Three' });
-    await web('phone', 'POST', '/api/programs', { name: 'Already Up' });
+    await web('phone', 'POST', '/api/exercises', { name: 'Server Lift One' });
+    const two = await web('phone', 'POST', '/api/exercises', { name: 'Server Lift Two' });
+    const three = await web('phone', 'POST', '/api/exercises', { name: 'Server Lift Three' });
+    await web('phone', 'POST', '/api/exercises', { name: 'Already Up' });
     await syncNow();
     // Back to what the earlier version left: no owner tag, ids not sorted out.
     await dbn.dbRun(`DELETE FROM sync_meta WHERE key IN ('account', 'local_ids')`, []);
-    const next = ((await q(`SELECT MAX(id) AS m FROM programs`))[0].m || 0) + 1;
-    await dbn.dbRun(`INSERT INTO programs (id, name, goal, created_by, visibility, duration_weeks, advance_mode, on_complete, created_at, updated_at, sync_state)
-      VALUES (?, 'Legacy Plan', 'general', ?, 'private', 1, 'sessions', 'hold', '2026-10-01T10:00:00.000Z', '2026-10-01T10:00:00.000Z', 'pending')`, [next, Number(process.env.LT_PHONE_USER)]);
-    await sync.enqueueWrite('POST', '/api/programs', { name: 'Legacy Plan' });
-    await dbn.dbRun(`UPDATE programs SET name = 'Server Plan One', sync_state = 'pending' WHERE name = 'Server Plan One'`, []);
-    await dbn.dbRun(`UPDATE programs SET name = 'Phone Only Plan', created_at = '2020-01-01T00:00:00.000Z', sync_state = 'pending' WHERE id = ?`, [two.id]);
+    const next = ((await q(`SELECT MAX(id) AS m FROM exercises`))[0].m || 0) + 1;
+    await dbn.dbRun(`INSERT INTO exercises (id, name, source, is_global, created_by, created_at, updated_at, sync_state)
+      VALUES (?, 'Legacy Lift', 'custom', 0, ?, '2026-10-01T10:00:00.000Z', '2026-10-01T10:00:00.000Z', 'pending')`, [next, Number(process.env.LT_PHONE_USER)]);
+    await sync.enqueueWrite('POST', '/api/exercises', { name: 'Legacy Lift' });
+    await dbn.dbRun(`UPDATE exercises SET name = 'Server Lift One', sync_state = 'pending' WHERE name = 'Server Lift One'`, []);
+    await dbn.dbRun(`UPDATE exercises SET name = 'Phone Only Lift', created_at = '2020-01-01T00:00:00.000Z', sync_state = 'pending' WHERE id = ?`, [two.id]);
     // A row with no time it was made, under a number the server uses: not
     // taken for the server's row.
-    await dbn.dbRun(`UPDATE programs SET name = 'No Time Plan', created_at = NULL, sync_state = 'pending' WHERE id = ?`, [three.id]);
-    // A program made offline whose create went up (the earlier version never
+    await dbn.dbRun(`UPDATE exercises SET name = 'No Time Lift', created_at = NULL, sync_state = 'pending' WHERE id = ?`, [three.id]);
+    // An exercise made offline whose create went up (the earlier version never
     // learned the server's id): the server's "Already Up" is that row.
-    const upId = ((await q(`SELECT MAX(id) AS m FROM programs`))[0].m || 0) + 1;
-    await dbn.dbRun(`INSERT INTO programs (id, name, description, goal, created_by, visibility, duration_weeks, advance_mode, on_complete, created_at, updated_at, sync_state)
-      VALUES (?, 'Already Up', NULL, 'general', ?, 'private', 1, 'sessions', 'hold', '2026-09-01T10:00:00.000Z', '2026-09-01T10:00:00.000Z', 'pending')`, [upId, Number(process.env.LT_PHONE_USER)]);
+    const upId = ((await q(`SELECT MAX(id) AS m FROM exercises`))[0].m || 0) + 1;
+    await dbn.dbRun(`INSERT INTO exercises (id, name, source, is_global, created_by, created_at, updated_at, sync_state)
+      VALUES (?, 'Already Up', 'custom', 0, ?, '2026-09-01T10:00:00.000Z', '2026-09-01T10:00:00.000Z', 'pending')`, [upId, Number(process.env.LT_PHONE_USER)]);
     await syncNow(); await syncNow();
-    const phone = await q(`SELECT id, name, sync_state FROM programs WHERE name IN ('Legacy Plan', 'Server Plan One', 'Server Plan Two', 'Phone Only Plan', 'Server Plan Three', 'No Time Plan', 'Already Up') ORDER BY name`);
-    const server = (await web('phone', 'GET', '/api/programs')).map(p => p.name);
+    const phone = await q(`SELECT id, name, sync_state FROM exercises WHERE name IN ('Legacy Lift', 'Server Lift One', 'Server Lift Two', 'Phone Only Lift', 'Server Lift Three', 'No Time Lift', 'Already Up') ORDER BY name`);
+    const server = (await web('phone', 'GET', '/api/exercises')).map(p => p.name);
     return {
       phone: phone.map(r => `${r.name} ${r.id > 0 ? 'server' : 'own'} ${r.sync_state}`),
-      serverLegacy: server.filter(n => n === 'Legacy Plan').length,
-      serverTwo: server.filter(n => n === 'Server Plan Two').length,
+      serverLegacy: server.filter(n => n === 'Legacy Lift').length,
+      serverTwo: server.filter(n => n === 'Server Lift Two').length,
       serverUp: server.filter(n => n === 'Already Up').length,
       flag: await dbn.getSyncMeta('local_ids'),
       refused,
@@ -2008,11 +1832,11 @@ const scenarios = {
     me();
     await syncNow();
     offline(true);
-    await api.createProgram({ name: 'Phone Plan' });
+    await api.createExercise({ name: 'Phone Lift' });
     offline(false);
     let drop = 1;
     globalThis.__httpHook = async (method, o) => {
-      if (drop > 0 && method === 'POST' && /\/api\/programs$/.test(o.url)) {
+      if (drop > 0 && method === 'POST' && /\/api\/exercises$/.test(o.url)) {
         drop--;
         await realFetch(o.url, { method, headers: o.headers, body: JSON.stringify(o.data) });
         throw new TypeError('Failed to fetch');
@@ -2021,14 +1845,14 @@ const scenarios = {
     };
     await syncRaw();
     globalThis.__httpHook = null;
-    const pulled = (await q(`SELECT id FROM programs WHERE name = 'Phone Plan' AND id > 0`))[0];
+    const pulled = (await q(`SELECT id FROM exercises WHERE name = 'Phone Lift' AND id > 0`))[0];
     offline(true);
-    await api.updateProgram(pulled.id, { name: 'Phone Plan edited' });
+    await api.updateExercise(pulled.id, { name: 'Phone Lift edited' });
     offline(false);
     await syncNow(); await syncNow();
     return {
-      phone: names(await q(`SELECT name FROM programs WHERE name LIKE 'Phone Plan%' ORDER BY name`)),
-      server: (await web('phone', 'GET', '/api/programs')).filter(p => p.name.startsWith('Phone Plan')).map(p => p.name),
+      phone: names(await q(`SELECT name FROM exercises WHERE name LIKE 'Phone Lift%' ORDER BY name`)),
+      server: (await web('phone', 'GET', '/api/exercises')).filter(p => p.name.startsWith('Phone Lift')).map(p => p.name),
       queue: (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n,
     };
   },
@@ -2089,8 +1913,7 @@ const scenarios = {
     const la = await import('../../src/lib/local-account.js');
     const srv = process.env.LT_SERVER;
     const athlete = { id: Number(process.env.LT_PHONE_USER) };
-    const plan = await web('phone', 'POST', '/api/programs', { name: 'S Plan' });
-    await web('phone', 'POST', '/api/templates', { program_id: plan.id, name: 'S Day', exercises: [] });
+    await web('phone', 'POST', '/api/exercises', { name: 'S Lift' });
     const curl = await web('phone', 'POST', '/api/exercises', { name: 'S Curl' });
     await web('phone', 'PUT', '/api/workout/2026-08-01', { name: 'S Session', exercises: [{ uuid: 'e1', exercise_id: curl.id, name: 'S Curl', sets: [{ uuid: 's1', reps: 5, weight: 100 }] }] });
     await web('phone', 'PUT', '/api/workout/2026-08-02', { name: 'B Session', exercises: [{ uuid: 'e2', name: 'Bench', sets: [{ uuid: 's2', reps: 5, weight: 60 }] }] });
@@ -2102,8 +1925,8 @@ const scenarios = {
     await la.setLocalOwner();
     process.env.LT_SERVER = '';
     platform.setAuthToken(null);
-    const own = (await q(`SELECT id FROM programs WHERE name = 'S Plan'`))[0];
-    await api.updateProgram(own.id, { name: 'S Plan renamed here' });
+    const own = (await q(`SELECT id FROM exercises WHERE name = 'S Lift'`))[0];
+    await api.updateExercise(own.id, { name: 'S Lift renamed here' });
     await api.saveWorkout('2026-08-05', { name: 'Offline Session', exercises: [] });
     await api.createCardio({ date: '2026-08-05', activity: 'Phone Row', duration_min: 25 });
     process.env.LT_SERVER = srv;
@@ -2116,19 +1939,17 @@ const scenarios = {
     await syncNow(); await syncNow();
     const sess = [];
     for (const d of ['2026-08-01', '2026-08-02', '2026-08-05']) sess.push(...((await web('phone', 'GET', `/api/workout/${d}/sessions`)).sessions || []).map(s => s.name));
-    const progs = (await web('phone', 'GET', '/api/programs')).filter(p => p.name.startsWith('S Plan'));
     return {
-      counts: { w: counts.workouts, p: counts.programs, c: counts.cardio },
-      uploaded: { w: sum.success.workouts, p: sum.success.programs, c: sum.success.cardio }, errors: sum.errors.length,
+      counts: { w: counts.workouts, e: counts.customExercises, c: counts.cardio },
+      uploaded: { w: sum.success.workouts, e: sum.success.customExercises, c: sum.success.cardio }, errors: sum.errors.length,
       server: {
-        sessions: sess.sort(), plans: progs.map(p => p.name),
-        days: progs[0] ? (await web('phone', 'GET', `/api/programs/${progs[0].id}`)).templates.map(t => t.name) : [],
+        sessions: sess.sort(), lifts: names(await web('phone', 'GET', '/api/exercises')).filter(n => n.startsWith('S Lift')),
         curls: (await web('phone', 'GET', '/api/exercises')).filter(e => e.name === 'S Curl').length,
         cardio: (await web('phone', 'GET', '/api/cardio')).map(c => c.activity).sort(),
       },
       phone: {
         sessions: names(await q(`SELECT name FROM workout_log ORDER BY name`)),
-        plans: (await q(`SELECT name, id > 0 AS server FROM programs WHERE name LIKE 'S Plan%'`)).map(r => `${r.name} ${r.server ? 'server' : 'own'}`),
+        lifts: (await q(`SELECT name, id > 0 AS server FROM exercises WHERE name LIKE 'S Lift%'`)).map(r => `${r.name} ${r.server ? 'server' : 'own'}`),
         curlRef: (await q(`SELECT exercises FROM workout_log WHERE name = 'S Session'`)).map(r => JSON.parse(r.exercises)[0]?.exercise_id === curl.id),
       },
       queue: (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n,
@@ -2142,24 +1963,25 @@ const scenarios = {
     const la = await import('../../src/lib/local-account.js');
     const dbn = await import('../../src/lib/db-native.js');
     const athlete = { id: Number(process.env.LT_PHONE_USER) };
-    const plan = await web('phone', 'POST', '/api/programs', { name: 'K Plan' });
-    for (let i = 0; i < 3; i++) await web('phone', 'POST', '/api/templates', { program_id: plan.id, name: 'K Day ' + i, exercises: [] });
-    for (let d = 1; d <= 4; d++) await web('phone', 'PUT', `/api/workout/2026-03-0${d}`, { name: 'K' + d, program_id: plan.id, exercises: [] });
+    const lifts = [];
+    for (let i = 0; i < 4; i++) lifts.push(await web('phone', 'POST', '/api/exercises', { name: 'K Lift ' + i }));
+    for (let d = 1; d <= 4; d++) {
+      await web('phone', 'PUT', `/api/workout/2026-03-0${d}`, { name: 'K' + d, exercises: lifts.map(e => ({ uuid: `k${d}-${e.id}`, exercise_id: e.id, name: e.name, sets: [] })) });
+    }
     me();
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
     await syncNow();
     const state = async () => ({
-      plans: (await q(`SELECT id, name FROM programs WHERE name LIKE 'K Plan%'`)).map(r => `${r.name} ${r.id > 0 ? 'server' : 'own'}`),
-      orphanDays: (await q(`SELECT COUNT(*) AS n FROM workout_templates t WHERE t.name LIKE 'K Day%' AND NOT EXISTS (SELECT 1 FROM programs p WHERE p.id = t.program_id)`))[0].n,
-      danglingWorkouts: (await q(`SELECT COUNT(*) AS n FROM workout_log w WHERE w.program_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM programs p WHERE p.id = w.program_id)`))[0].n,
-      ownRows: (await q(`SELECT (SELECT COUNT(*) FROM programs WHERE id < 0) + (SELECT COUNT(*) FROM workout_templates WHERE id < 0) + (SELECT COUNT(*) FROM workout_log WHERE id < 0) AS n`))[0].n,
+      lifts: (await q(`SELECT id, name FROM exercises WHERE name LIKE 'K Lift%' ORDER BY name`)).map(r => `${r.name} ${r.id > 0 ? 'server' : 'own'}`),
+      dangling: await danglingExercises(),
+      ownRows: (await q(`SELECT (SELECT COUNT(*) FROM exercises WHERE id < 0) + (SELECT COUNT(*) FROM workout_log WHERE id < 0) AS n`))[0].n,
       owner: JSON.parse(await dbn.getSyncMeta('account') || 'null')?.u ?? null,
       origins: (await q(`SELECT COUNT(*) AS n FROM row_origin`).catch(() => [{ n: null }]))[0].n,
     });
     const points = {
       first: (sql) => /^INSERT INTO id_remap/.test(sql),
-      days: (sql) => /^UPDATE workout_templates SET program_id/.test(sql),
-      ids: (sql) => /^UPDATE programs SET id/.test(sql),
+      refs: (sql) => /^UPDATE workout_log SET exercises/.test(sql),
+      ids: (sql) => /^UPDATE exercises SET id/.test(sql),
       tag: (sql, n) => /^INSERT OR REPLACE INTO sync_meta/.test(sql) && n > 5,
     };
     const killed = {};
@@ -2171,14 +1993,14 @@ const scenarios = {
       await syncNow();
       killed[at] = { err, ...(await state()) };
     }
-    // Still connected: a rename goes to the server's plan, once.
-    const p = (await q(`SELECT id FROM programs WHERE name = 'K Plan'`))[0];
-    await api.updateProgram(p.id, { name: 'K Plan renamed' });
+    // Still connected: a rename goes to the server's exercise, once.
+    const p = (await q(`SELECT id FROM exercises WHERE name = 'K Lift 0'`))[0];
+    await api.updateExercise(p.id, { name: 'K Lift 0 renamed' });
     await syncNow();
     await la.setLocalOwner();
     return {
       killed, after: await state(),
-      server: (await web('phone', 'GET', '/api/programs')).filter(x => x.name.startsWith('K Plan')).map(x => x.name),
+      server: names(await web('phone', 'GET', '/api/exercises')).filter(n => n.startsWith('K Lift')).sort(),
     };
   },
 
@@ -2188,31 +2010,29 @@ const scenarios = {
     const gen = await import('../../src/lib/account-gen.js');
     const athlete = { id: Number(process.env.LT_PHONE_USER) };
     const ps = [];
-    for (let i = 0; i < 4; i++) {
-      ps.push(await web('phone', 'POST', '/api/programs', { name: 'P' + i }));
-      for (let j = 0; j < 2; j++) await web('phone', 'POST', '/api/templates', { program_id: ps[i].id, name: `P${i} D${j}`, exercises: [] });
-    }
-    for (let d = 1; d <= 9; d++) await web('phone', 'PUT', `/api/workout/2026-05-0${d}`, { name: 'W' + d, program_id: ps[0].id, exercises: [] });
+    for (let i = 0; i < 4; i++) ps.push(await web('phone', 'POST', '/api/exercises', { name: 'P' + i }));
+    for (let d = 1; d <= 9; d++) await web('phone', 'PUT', `/api/workout/2026-05-0${d}`, { name: 'W' + d, exercises: ps.map(e => ({ uuid: `w${d}-${e.id}`, exercise_id: e.id, name: e.name, sets: [] })) });
     me();
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
     await syncNow();
-    await web('phone', 'PUT', `/api/programs/${ps[0].id}`, { name: 'P0 renamed on the web' });
+    await web('phone', 'PUT', `/api/exercises/${ps[0].id}`, { name: 'P0 renamed on the web' });
     await la.settleQueuedChanges('disconnect', { ask: async () => true });
     globalThis.__dbJitter = 8;
     const disc = la.setLocalOwner();
-    await until(async () => gen.copyMoving?.() || (await q(`SELECT 1 FROM programs WHERE id < 0`)).length, 'Disconnect to start');
+    await until(async () => gen.copyMoving?.() || (await q(`SELECT 1 FROM exercises WHERE id < 0`)).length, 'Disconnect to start');
     const poll = await sync.fullSync(true, true);
     await disc;
     globalThis.__dbJitter = 0;
     return {
       poll: { ok: poll.ok, reason: poll.reason ?? null },
-      programs: (await q(`SELECT name, id < 0 AS own FROM programs WHERE name LIKE 'P%' ORDER BY name`)).map(r => `${r.name} ${r.own ? 'own' : 'server'}`),
-      serverRows: (await q(`SELECT (SELECT COUNT(*) FROM programs WHERE id > 0 AND name LIKE 'P%') + (SELECT COUNT(*) FROM workout_log WHERE id > 0) AS n`))[0].n,
+      exercises: (await q(`SELECT name, id < 0 AS own FROM exercises WHERE name GLOB 'P[0-9]*' ORDER BY name`)).map(r => `${r.name} ${r.own ? 'own' : 'server'}`),
+      serverRows: (await q(`SELECT (SELECT COUNT(*) FROM exercises WHERE id > 0 AND name GLOB 'P[0-9]*') + (SELECT COUNT(*) FROM workout_log WHERE id > 0) AS n`))[0].n,
+      dangling: await danglingExercises(),
     };
   },
 
   // Disconnect on a big account: how many statements, and every reference
-  // follows (workouts, program workouts).
+  // follows (every workout's exercises).
   async bigDisconnect() {
     const la = await import('../../src/lib/local-account.js');
     const dbn = await import('../../src/lib/db-native.js');
@@ -2222,14 +2042,10 @@ const scenarios = {
     await syncNow();
     const N = 1500, E = 40;
     for (let i = 1; i <= E; i++) await dbn.dbRun(`INSERT INTO exercises (id, name, source, is_global, sync_state, created_by) VALUES (?, ?, 'custom', 0, 'clean', ?)`, [100000 + i, 'Big Ex ' + i, athlete.id]);
-    for (let p = 1; p <= 15; p++) {
-      await dbn.dbRun(`INSERT INTO programs (id, name, created_by, visibility, sync_state) VALUES (?, ?, ?, 'private', 'clean')`, [5000 + p, 'Big P' + p, athlete.id]);
-      for (let d = 1; d <= 5; d++) await dbn.dbRun(`INSERT INTO workout_templates (id, program_id, name, exercises, sync_state) VALUES (?, ?, ?, ?, 'clean')`, [50000 + p * 10 + d, 5000 + p, 'D' + d, JSON.stringify([{ exercise_id: 100001 + d, sets: 3 }])]);
-    }
     for (let i = 0; i < N; i++) {
       const date = new Date(Date.UTC(2020, 0, 1) + i * 86400000).toISOString().slice(0, 10);
       const exs = [0, 1, 2, 3, 4, 5].map(k => ({ exercise_id: 100001 + ((i + k) % E), uuid: `u${i}-${k}`, sets: [{ uuid: `s${i}-${k}`, reps: 5, weight: 100 + k }] }));
-      await dbn.dbRun(`INSERT INTO workout_log (id, user_id, date, name, exercises, program_id, template_id, sync_state, created_at) VALUES (?, 1, ?, ?, ?, ?, ?, 'clean', ?)`, [200000 + i, date, 'BW' + i, JSON.stringify(exs), 5001, 50011, date]);
+      await dbn.dbRun(`INSERT INTO workout_log (id, user_id, date, name, exercises, sync_state, created_at) VALUES (?, 1, ?, ?, ?, 'clean', ?)`, [200000 + i, date, 'BW' + i, JSON.stringify(exs), date]);
       if (i % 3 === 0) await dbn.dbRun(`INSERT INTO body_stats_log (id, user_id, date, stats, sync_state) VALUES (?, 1, ?, '{"weight":80}', 'clean')`, [300000 + i, date]);
     }
     await dbn.dbRun(`INSERT INTO user_settings (user_id, key, value) VALUES (1, 'favoriteExercises', '[100001,100002]')`, []);
@@ -2239,13 +2055,11 @@ const scenarios = {
     const ms = Date.now() - t0;
     const stats = globalThis.__dbStats;
     const ex1 = (await q(`SELECT id FROM exercises WHERE name = 'Big Ex 1'`))[0].id;
-    const p1 = (await q(`SELECT id FROM programs WHERE name = 'Big P1'`))[0].id;
-    const d11 = (await q(`SELECT id FROM workout_templates WHERE program_id = ? AND name = 'D1'`, [p1]))[0].id;
     const w0 = (await q(`SELECT * FROM workout_log WHERE name = 'BW0'`))[0];
     return {
       rows: N, calls: stats.calls, statements: stats.statements, ms,
-      own: (await q(`SELECT (SELECT COUNT(*) FROM workout_log WHERE id > 0) + (SELECT COUNT(*) FROM programs WHERE id > 0 AND name LIKE 'Big%') + (SELECT COUNT(*) FROM exercises WHERE id > 0 AND is_global = 0) AS n`))[0].n === 0,
-      workoutRefs: w0.program_id === p1 && w0.template_id === d11 && JSON.parse(w0.exercises)[0].exercise_id === ex1,
+      own: (await q(`SELECT (SELECT COUNT(*) FROM workout_log WHERE id > 0) + (SELECT COUNT(*) FROM exercises WHERE id > 0 AND is_global = 0) AS n`))[0].n === 0,
+      workoutRefs: JSON.parse(w0.exercises)[0].exercise_id === ex1 && (await danglingExercises()) === 0,
       favorites: JSON.parse((await q(`SELECT value FROM user_settings WHERE key = 'favoriteExercises'`))[0].value).includes(ex1),
       unchangedSets: JSON.parse(w0.exercises)[0].sets[0].weight === 100,
     };
@@ -2266,10 +2080,9 @@ const scenarios = {
       process.env.LT_SERVER = '';
       platform.setAuthToken(null);
       for (let i = 0; i < 3; i++) {
-        const p = await api.createProgram({ name: `G${round}${i}` });
+        const e = await api.createExercise({ name: `G${round}${i}` });
         for (let j = 0; j < 3; j++) {
-          const d = await api.createTemplate({ program_id: p.id, name: `G${round}${i} D${j}`, exercises: [] });
-          await api.saveWorkout(`2026-04-${10 + i * 3 + j}`, { name: `GW${round}${i}${j}`, program_id: p.id, template_id: d.id, exercises: [] });
+          await api.saveWorkout(`2026-04-${10 + i * 3 + j}`, { name: `GW${round}${i}${j}`, exercises: [{ uuid: `g${i}${j}`, exercise_id: e.id, name: e.name, sets: [] }] });
         }
       }
       process.env.LT_SERVER = srv;
@@ -2279,10 +2092,9 @@ const scenarios = {
       await Promise.all([la.prepareLocalAccount(athlete, { confirm: async () => true }), la.localDataIsThisAccount()]);
       globalThis.__dbJitter = 0;
       rounds.push({
-        own: (await q(`SELECT COUNT(*) AS n FROM programs WHERE name LIKE 'G%' AND id < 0`))[0].n,
-        orphanDays: (await q(`SELECT COUNT(*) AS n FROM workout_templates t WHERE name LIKE 'G%' AND NOT EXISTS (SELECT 1 FROM programs p WHERE p.id = t.program_id)`))[0].n,
-        danglingProgram: (await q(`SELECT COUNT(*) AS n FROM workout_log w WHERE w.program_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM programs p WHERE p.id = w.program_id)`))[0].n,
-        danglingDay: (await q(`SELECT COUNT(*) AS n FROM workout_log w WHERE w.template_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM workout_templates t WHERE t.id = w.template_id)`))[0].n,
+        own: (await q(`SELECT COUNT(*) AS n FROM exercises WHERE name GLOB 'G[0-9]*' AND id < 0`))[0].n,
+        workouts: (await q(`SELECT COUNT(*) AS n FROM workout_log WHERE id < 0`))[0].n,
+        dangling: await danglingExercises(),
       });
     }
     return rounds;
@@ -2319,59 +2131,34 @@ const scenarios = {
   },
 
   // A copy from an earlier version: the server's "Push" edited offline (its
-  // edit queued), and a new "Push" made offline with a day.
+  // edit queued), and a new "Push" made offline with a workout using it.
   async legacySameName() {
     const dbn = await import('../../src/lib/db-native.js');
     me();
-    const push = await web('phone', 'POST', '/api/programs', { name: 'Push' });
-    await web('phone', 'POST', '/api/templates', { program_id: push.id, name: 'Server Push Day' });
+    const push = await web('phone', 'POST', '/api/exercises', { name: 'Push' });
     await syncNow();
     await dbn.dbRun(`DELETE FROM sync_meta WHERE key IN ('account', 'local_ids')`, []);
-    await dbn.dbRun(`UPDATE programs SET description = 'edited offline', sync_state = 'pending' WHERE id = ?`, [push.id]);
-    await sync.enqueueWrite('PUT', `/api/programs/${push.id}`, { name: 'Push', description: 'edited offline' });
-    const next = ((await q(`SELECT MAX(id) AS m FROM programs`))[0].m || 0) + 1;
-    await dbn.dbRun(`INSERT INTO programs (id, name, goal, created_by, visibility, duration_weeks, advance_mode, on_complete, created_at, updated_at, sync_state)
-      VALUES (?, 'Push', 'general', ?, 'private', 1, 'sessions', 'hold', '2026-10-01T10:00:00.000Z', '2026-10-01T10:00:00.000Z', 'pending')`, [next, Number(process.env.LT_PHONE_USER)]);
-    await sync.enqueueWrite('POST', '/api/programs', { name: 'Push' });
-    const tnext = ((await q(`SELECT MAX(id) AS m FROM workout_templates`))[0].m || 0) + 1;
-    await dbn.dbRun(`INSERT INTO workout_templates (id, program_id, name, exercises, created_at, updated_at, sync_state) VALUES (?, ?, 'New Push Day', '[]', '2026-10-01T10:00:01.000Z', '2026-10-01T10:00:01.000Z', 'pending')`, [tnext, next]);
-    await sync.enqueueWrite('POST', '/api/templates', { program_id: next, name: 'New Push Day', exercises: [] });
+    await dbn.dbRun(`UPDATE exercises SET instructions = 'edited offline', sync_state = 'pending' WHERE id = ?`, [push.id]);
+    await sync.enqueueWrite('PUT', `/api/exercises/${push.id}`, { name: 'Push', instructions: 'edited offline' });
+    const next = ((await q(`SELECT MAX(id) AS m FROM exercises`))[0].m || 0) + 1;
+    await dbn.dbRun(`INSERT INTO exercises (id, name, source, is_global, created_by, created_at, updated_at, sync_state)
+      VALUES (?, 'Push', 'custom', 0, ?, '2026-10-01T10:00:00.000Z', '2026-10-01T10:00:00.000Z', 'pending')`, [next, Number(process.env.LT_PHONE_USER)]);
+    await sync.enqueueWrite('POST', '/api/exercises', { name: 'Push' });
+    const uses = [{ uuid: 'p1', exercise_id: next, name: 'Push', sets: [{ uuid: 'p2', reps: 5 }] }];
+    const wnext = ((await q(`SELECT MAX(id) AS m FROM workout_log`))[0].m || 0) + 1;
+    await dbn.dbRun(`INSERT INTO workout_log (id, user_id, date, name, exercises, created_at, updated_at, sync_state)
+      VALUES (?, 1, '2026-10-01', 'New Push Session', ?, '2026-10-01T10:00:01.000Z', '2026-10-01T10:00:01.000Z', 'pending')`, [wnext, JSON.stringify(uses)]);
+    const qid = await sync.enqueueWrite('PUT', '/api/workout/2026-10-01', { name: 'New Push Session', exercises: uses });
+    await sync.noteQueuedLocalId(qid, wnext);
     await syncNow(); await syncNow();
-    const sp = (await web('phone', 'GET', '/api/programs')).filter(p => p.name === 'Push');
-    const server = [];
-    for (const p of sp) { const f = await web('phone', 'GET', `/api/programs/${p.id}`); server.push(`${p.description || '-'} [${f.templates.map(t => t.name).join(',')}]`); }
-    const phone = [];
-    for (const p of await q(`SELECT id, description FROM programs WHERE name = 'Push'`)) phone.push(`${p.description || '-'} [${(await q(`SELECT name FROM workout_templates WHERE program_id = ?`, [p.id])).map(t => t.name).join(',')}]`);
-    return { server: server.sort(), phone: phone.sort(), queue: (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n, refused };
-  },
-
-  // Upload where one program workout fails: it goes up later, no copy is
-  // left twice on the phone.
-  async uploadPartialDay() {
-    const platform = await import('./platform.mjs');
-    const la = await import('../../src/lib/local-account.js');
-    const srv = process.env.LT_SERVER;
-    process.env.LT_SERVER = '';
-    platform.setAuthToken(null);
-    const p = await api.createProgram({ name: 'U Plan' });
-    await api.createTemplate({ program_id: p.id, name: 'U D1', exercises: [] });
-    await api.createTemplate({ program_id: p.id, name: 'U D2', exercises: [] });
-    process.env.LT_SERVER = srv;
-    platform.setAuthToken(tokens.phone);
-    me();
-    globalThis.__fetchHook = (u, i) => (/\/api\/templates$/.test(String(u)) && i?.method === 'POST' && String(i.body).includes('U D2'))
-      ? Promise.resolve(new Response(JSON.stringify({ error: 'boom' }), { status: 500 })) : null;
-    const { uploadLocalToServer } = await import('../../src/lib/migrate.js');
-    const sum = await uploadLocalToServer();
-    globalThis.__fetchHook = null;
-    await la.claimForServer(srv, Number(process.env.LT_PHONE_USER), { clear: false });
-    await syncNow(); await syncNow();
-    const sp = (await web('phone', 'GET', '/api/programs')).filter(x => x.name === 'U Plan');
+    // Each "Push" by its instructions, and which of them the workout uses.
+    const told = (rows, list) => ({ push: rows.map(r => r.instructions || '-').sort(), uses: list.map(x => { const e = rows.find(r => r.id === x.exercise_id); return e ? e.instructions || '-' : 'neither'; }) });
+    const onServer = (await web('phone', 'GET', '/api/exercises')).filter(e => e.name === 'Push');
+    const here = await q(`SELECT id, instructions FROM exercises WHERE name = 'Push'`);
     return {
-      errors: sum.errors.map(e => e.name),
-      server: { plans: sp.length, days: sp[0] ? (await web('phone', 'GET', `/api/programs/${sp[0].id}`)).templates.map(t => t.name).sort() : [] },
-      phone: { plans: (await q(`SELECT COUNT(*) AS n FROM programs WHERE name = 'U Plan'`))[0].n, days: names(await q(`SELECT name FROM workout_templates WHERE name LIKE 'U D%' ORDER BY name`)) },
-      queue: (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n,
+      server: told(onServer, (await web('phone', 'GET', '/api/workout/2026-10-01')).workout?.exercises || []),
+      phone: told(here, (await q(`SELECT exercises FROM workout_log WHERE name = 'New Push Session'`)).flatMap(r => JSON.parse(r.exercises))),
+      queue: (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n, refused,
     };
   },
 
@@ -2387,7 +2174,7 @@ const scenarios = {
     const bUser = { id: Number(process.env.LT_B_USER) };
     me();
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
-    await web('phone', 'POST', '/api/programs', { name: 'A Private Plan' });
+    await web('phone', 'POST', '/api/exercises', { name: 'A Private Lift' });
     await syncNow();
     offline(true);
     await api.saveWorkout('2026-09-01', { name: 'A Offline Session', exercises: [] });
@@ -2411,7 +2198,7 @@ const scenarios = {
     const different = {
       sameIds: bUser.id === athlete.id, early, ok, askedServer, askedDiscard,
       onB: ((await r.json()).sessions || []).map(s => s.name),
-      phoneShowsA: names(await q(`SELECT name FROM programs WHERE name = 'A Private Plan'`)),
+      phoneShowsA: names(await q(`SELECT name FROM exercises WHERE name = 'A Private Lift'`)),
     };
     // A copy kept by an earlier version (no tag): tagged at startup as the
     // account last signed in here, so another account doesn't get it.
@@ -2423,7 +2210,7 @@ const scenarios = {
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
     await syncNow();
     offline(true);
-    await api.createProgram({ name: 'Athlete Waiting' });
+    await api.createExercise({ name: 'Athlete Waiting' });
     offline(false);
     await dbn.dbRun(`DELETE FROM sync_meta WHERE key IN ('account', 'local_ids')`, []);
     const tagged = (await la.tagLegacyCopy?.()) ?? false;
@@ -2431,7 +2218,7 @@ const scenarios = {
     localStorage.setItem('wl:userId', process.env.LT_OTHER_USER);
     let askedCoach = null;
     const coachOk = await la.prepareLocalAccount({ id: Number(process.env.LT_OTHER_USER) }, { confirm: async n => { askedCoach = n; return false; } });
-    return { different, legacy: { tagged, coachOk, askedCoach, kept: names(await q(`SELECT name FROM programs WHERE name = 'Athlete Waiting'`)) } };
+    return { different, legacy: { tagged, coachOk, askedCoach, kept: names(await q(`SELECT name FROM exercises WHERE name = 'Athlete Waiting'`)) } };
   },
 
   // Signing out: a setting changed just before goes up under the account,
@@ -2474,8 +2261,8 @@ const scenarios = {
     const la = await import('../../src/lib/local-account.js');
     const { CapacitorHttp } = await import('@capacitor/core');
     const coach = { id: Number(process.env.LT_OTHER_USER) }, athlete = { id: Number(process.env.LT_PHONE_USER) };
-    await web('other', 'POST', '/api/programs', { name: 'Coach Private' });
-    await web('phone', 'POST', '/api/programs', { name: 'Athlete Own' });
+    await web('other', 'POST', '/api/exercises', { name: 'Coach Private' });
+    await web('phone', 'POST', '/api/exercises', { name: 'Athlete Own' });
     // Another host's cookie (a sign-in gate in front of the server).
     const { CapacitorCookies } = await import('@capacitor/core');
     await CapacitorCookies.setCookie({ url: 'https://gate.example', key: 'gate_session', value: 'keep-me' });
@@ -2487,14 +2274,14 @@ const scenarios = {
     localStorage.setItem('wl:userId', String(coach.id));
     await la.prepareLocalAccount(coach, { confirm: async () => true });
     await syncNow();
-    const coachSees = names(await q(`SELECT name FROM programs WHERE name IN ('Coach Private', 'Athlete Own') ORDER BY name`));
+    const coachSees = names(await q(`SELECT name FROM exercises WHERE name IN ('Coach Private', 'Athlete Own') ORDER BY name`));
     // The athlete signs in on the same phone.
     platform.setAuthToken(tokens.phone);
     localStorage.setItem('wl:userId', String(athlete.id));
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
     await syncNow(); await syncNow();
     return {
-      coachSees, athleteSees: names(await q(`SELECT name FROM programs WHERE name IN ('Coach Private', 'Athlete Own') ORDER BY name`)),
+      coachSees, athleteSees: names(await q(`SELECT name FROM exercises WHERE name IN ('Coach Private', 'Athlete Own') ORDER BY name`)),
       cookies: {
         server: await CapacitorCookies.getCookies({ url: server }),
         app: await CapacitorCookies.getCookies({ url: 'https://app.lifttrace.local' }),
@@ -2507,8 +2294,6 @@ const scenarios = {
   // newer edit of each field stays, on the server and on the phone.
   async newerWins() {
     me();
-    const plan = await web('phone', 'POST', '/api/programs', { name: 'NW Plan', description: 'first' });
-    const day = await web('phone', 'POST', '/api/templates', { program_id: plan.id, name: 'NW Day', exercises: [] });
     const ex = await web('phone', 'POST', '/api/exercises', { name: 'NW Curl' });
     const w = (await web('phone', 'PUT', '/api/workout/2026-09-01', { name: 'NW Session', notes: 'n0', exercises: [{ uuid: 'e1', name: 'Squat', sets: [{ uuid: 's1', reps: 5 }] }] })).workout;
     await web('phone', 'PUT', '/api/body-stats/2026-09-01', { stats: { weight: 80, waist: 90 } });
@@ -2516,26 +2301,20 @@ const scenarios = {
     await syncNow();
     // Offline on the phone (earlier) ...
     offline(true);
-    await api.updateProgram(plan.id, { name: 'Phone Rename', goal: 'strength' });
-    await api.updateTemplate(day.id, { name: 'Phone Day', exercises: [] });
     await api.updateExercise(ex.id, { name: 'Phone Curl', category: 'arms' });
     await api.saveWorkout('2026-09-01', { id: w.id, name: 'Phone Session', notes: 'n0', exercises: [{ uuid: 'e1', name: 'Squat', sets: [{ uuid: 's1', reps: 5 }, { uuid: 's2', reps: 6 }] }] });
     await api.saveBodyStats('2026-09-01', { stats: { weight: 79, waist: 90 } });
     await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: 'weeklyWorkoutGoal', value: 4 }) });
     await later(1100);
     // ... then the web, later.
-    await web('phone', 'PUT', `/api/programs/${plan.id}`, { name: 'Web Rename' });
-    await web('phone', 'PUT', `/api/templates/${day.id}`, { name: 'Web Day' });
     await web('phone', 'PUT', `/api/exercises/${ex.id}`, { name: 'Web Curl' });
     await web('phone', 'PUT', '/api/workout/2026-09-01', { id: w.id, name: 'Web Session', notes: 'n0', exercises: [{ uuid: 'e1', name: 'Squat', sets: [{ uuid: 's1', reps: 5 }] }] });
     await web('phone', 'PUT', '/api/body-stats/2026-09-01', { stats: { weight: 81 } });
     await web('phone', 'PUT', '/api/settings', { key: 'weeklyWorkoutGoal', value: 5 });
     offline(false);
     await syncNow(); await syncNow();
-    const sp = await web('phone', 'GET', `/api/programs/${plan.id}`);
     const sw = (await web('phone', 'GET', `/api/workout/2026-09-01?id=${w.id}`)).workout;
     const server = {
-      program: `${sp.name} ${sp.goal}`, day: (await web('phone', 'GET', `/api/templates/${day.id}`)).name,
       exercise: (await web('phone', 'GET', '/api/exercises')).filter(e => e.id === ex.id).map(e => `${e.name} ${e.category}`)[0],
       workout: `${sw.name} sets:${sw.exercises[0].sets.length}`,
       body: (await web('phone', 'GET', '/api/body-stats/2026-09-01')).stats?.stats,
@@ -2543,43 +2322,41 @@ const scenarios = {
     };
     const pw = (await q(`SELECT name, exercises FROM workout_log WHERE id = ?`, [w.id]))[0];
     const phone = {
-      program: (await q(`SELECT name, goal FROM programs WHERE id = ?`, [plan.id])).map(r => `${r.name} ${r.goal}`)[0],
-      day: (await q(`SELECT name FROM workout_templates WHERE id = ?`, [day.id]))[0]?.name,
       exercise: (await q(`SELECT name, category FROM exercises WHERE id = ?`, [ex.id])).map(r => `${r.name} ${r.category}`)[0],
       workout: pw ? `${pw.name} sets:${JSON.parse(pw.exercises)[0].sets.length}` : null,
       body: JSON.parse((await q(`SELECT stats FROM body_stats_log WHERE date = '2026-09-01'`))[0]?.stats || 'null'),
       goal: JSON.parse((await q(`SELECT value FROM user_settings WHERE key = 'weeklyWorkoutGoal'`))[0]?.value ?? 'null'),
     };
     // The other way round: the web first, the phone's offline edit later.
-    await web('phone', 'PUT', `/api/programs/${plan.id}`, { name: 'Web Earlier' });
+    await web('phone', 'PUT', `/api/exercises/${ex.id}`, { name: 'Web Earlier' });
     await syncNow();
     offline(true);
     await later(1100);
-    await api.updateProgram(plan.id, { name: 'Phone Later' });
+    await api.updateExercise(ex.id, { name: 'Phone Later' });
     offline(false);
     await syncNow(); await syncNow();
-    return { server, phone, laterPhone: [(await web('phone', 'GET', `/api/programs/${plan.id}`)).name, (await q(`SELECT name FROM programs WHERE id = ?`, [plan.id]))[0]?.name] };
+    return { server, phone, laterPhone: [(await web('phone', 'GET', `/api/exercises/${ex.id}`)).name, (await q(`SELECT name FROM exercises WHERE id = ?`, [ex.id]))[0]?.name] };
   },
 
-  // A sync runs while a program workout for a phone-only program is half-way
+  // A sync runs while a workout using a phone-only exercise is half-way
   // into the queue (queued, applied here, its row not yet noted on it).
   async queueRace() {
     const platform = await import('./platform.mjs');
     const srv = process.env.LT_SERVER;
     process.env.LT_SERVER = '';
     platform.setAuthToken(null);
-    await api.createProgram({ name: 'QR Plan' });
+    await api.createExercise({ name: 'QR Lift' });
     process.env.LT_SERVER = srv;
     platform.setAuthToken(tokens.phone);
     me();
     await syncNow();
-    const plan = (await q(`SELECT id FROM programs WHERE name = 'QR Plan'`))[0];
+    const ex = (await q(`SELECT id FROM exercises WHERE name = 'QR Lift'`))[0];
     let release, held = false;
     const gate = new Promise(r => { release = r; });
     globalThis.__dbBefore = async (sql, params) => {
       if (!held && /^UPDATE sync_queue SET payload = \? WHERE id = \?$/.test(sql) && String(params?.[0]).includes('"localId"')) { held = true; await gate; }
     };
-    const making = api.createTemplate({ program_id: plan.id, name: 'QR Day', exercises: [] });
+    const making = api.saveWorkout('2026-10-05', { new_session: true, name: 'QR Session', exercises: [{ uuid: 'q1', exercise_id: ex.id, name: 'QR Lift', sets: [] }] });
     await until(() => held, 'the write to be half-way');
     const syncing = sync.fullSync(true, true);
     await later(400);
@@ -2587,10 +2364,10 @@ const scenarios = {
     await making; await syncing;
     globalThis.__dbBefore = null;
     await syncNow(); await syncNow();
-    const sp = (await web('phone', 'GET', '/api/programs')).find(p => p.name === 'QR Plan');
+    const sp = (await web('phone', 'GET', '/api/exercises')).find(p => p.name === 'QR Lift');
     return {
-      server: sp ? (await web('phone', 'GET', `/api/programs/${sp.id}`)).templates.map(t => t.name) : [],
-      phone: names(await q(`SELECT name FROM workout_templates WHERE name = 'QR Day'`)),
+      server: await sessionsUsing('2026-10-05', sp?.id),
+      phone: names(await q(`SELECT name FROM workout_log WHERE name = 'QR Session'`)),
     };
   },
 
@@ -2600,51 +2377,25 @@ const scenarios = {
     me();
     await syncNow();
     offline(true);
-    const gone = await api.createProgram({ name: 'CT Gone' });
+    const gone = await api.createExercise({ name: 'CT Gone' });
     const ex = await api.createExercise({ name: 'CT Gone Curl' });
     const s = (await api.saveWorkout('2026-09-05', { new_session: true, name: 'CT Gone Session', exercises: [] }));
     await later(1100);
-    await api.deleteProgram(gone.id);
+    await api.deleteExercise(gone.id);
     await api.deleteExercise(ex.id);
     const sid = s?.workout?.id ?? s?.id;
     await fetch(`/api/workout/2026-09-05?id=${sid}`, { method: 'DELETE' });
-    const kept = await api.createProgram({ name: 'CT Plan' });
+    const kept = await api.createExercise({ name: 'CT Lift' });
     await later(1100);
-    await api.updateProgram(kept.id, { name: 'CT Plan renamed' });
+    await api.updateExercise(kept.id, { name: 'CT Lift renamed' });
     offline(false);
     await syncRaw(); await syncNow();
     const { get } = await import('svelte/store');
-    const sp = (await web('phone', 'GET', '/api/programs')).filter(p => p.name.startsWith('CT')).map(p => p.name).sort();
+    const sp = (await web('phone', 'GET', '/api/exercises')).filter(p => p.name.startsWith('CT')).map(p => p.name).sort();
     return {
-      server: { programs: sp, curls: (await web('phone', 'GET', '/api/exercises')).filter(e => e.name === 'CT Gone Curl').length,
+      server: { exercises: sp, curls: (await web('phone', 'GET', '/api/exercises')).filter(e => e.name === 'CT Gone Curl').length,
         sessions: ((await web('phone', 'GET', '/api/workout/2026-09-05/sessions')).sessions || []).length },
-      phone: names(await q(`SELECT name FROM programs WHERE name LIKE 'CT%' AND deleted_at IS NULL ORDER BY name`)),
-      refused: (get(sync.syncState).refused || []).map(x => x.what),
-    };
-  },
-
-  // A program and an old session under it, both deleted offline: deleting
-  // the program touches the session on the server (its program link is
-  // cleared), which is no edit, so the session's delete goes too.
-  async deleteProgramThenSession() {
-    me();
-    const plan = await web('phone', 'POST', '/api/programs', { name: 'DP Plan' });
-    await web('phone', 'PUT', '/api/workout/2026-08-20', { name: 'DP Session', program_id: plan.id, exercises: [] });
-    await syncNow();
-    const sid = (await q(`SELECT id FROM workout_log WHERE name = 'DP Session'`))[0].id;
-    offline(true);
-    await api.deleteProgram(plan.id);
-    await fetch(`/api/workout/2026-08-20?id=${sid}`, { method: 'DELETE' });
-    // Back online a while later: the program's delete then touches the
-    // session (its program link cleared) after the session's delete was made.
-    await later(2100);
-    offline(false);
-    await syncRaw(); await syncNow();
-    const { get } = await import('svelte/store');
-    return {
-      server: { plan: (await web('phone', 'GET', '/api/programs')).filter(p => p.name === 'DP Plan').length,
-        sessions: ((await web('phone', 'GET', '/api/workout/2026-08-20/sessions')).sessions || []).map(s => s.name) },
-      phone: names(await q(`SELECT name FROM workout_log WHERE name = 'DP Session' AND deleted_at IS NULL`)),
+      phone: names(await q(`SELECT name FROM exercises WHERE name LIKE 'CT%' AND deleted_at IS NULL ORDER BY name`)),
       refused: (get(sync.syncState).refused || []).map(x => x.what),
     };
   },
@@ -2656,70 +2407,33 @@ const scenarios = {
     const srv = process.env.LT_SERVER;
     process.env.LT_SERVER = '';
     platform.setAuthToken(null);
-    await api.createProgram({ name: 'SQ Plan' });
+    await api.createExercise({ name: 'SQ Lift' });
     process.env.LT_SERVER = srv;
     platform.setAuthToken(tokens.phone);
     me();
     await syncNow();
-    const plan = (await q(`SELECT id FROM programs WHERE name = 'SQ Plan'`))[0];
+    const ex = (await q(`SELECT id FROM exercises WHERE name = 'SQ Lift'`))[0];
     let release, held = false;
     const gate = new Promise(r => { release = r; });
     globalThis.__dbBefore = async (sql, params) => {
       if (!held && /^UPDATE sync_queue SET payload = \? WHERE id = \?$/.test(sql) && String(params?.[0]).includes('"localId"')) { held = true; await gate; }
     };
-    api.createTemplate({ program_id: plan.id, name: 'SQ Day', exercises: [] }).catch(() => {});
+    api.saveWorkout('2026-10-05', { new_session: true, name: 'SQ Session', exercises: [{ uuid: 'q1', exercise_id: ex.id, name: 'SQ Lift', sets: [] }] }).catch(() => {});
     await until(() => held, 'the write to be half-way');
     const t0 = Date.now();
     const first = await sync.fullSync(true, true);
     const second = await sync.fullSync(true, true);
     const ms = Date.now() - t0;
-    const whileStuck = (await web('phone', 'GET', `/api/programs`)).filter(p => p.name === 'SQ Plan').length;
+    const whileStuck = (await web('phone', 'GET', '/api/exercises')).filter(p => p.name === 'SQ Lift').length;
     release();
     await later(300);
     globalThis.__dbBefore = null;
     await syncNow(); await syncNow();
-    const sp = (await web('phone', 'GET', '/api/programs')).find(p => p.name === 'SQ Plan');
+    const sp = (await web('phone', 'GET', '/api/exercises')).find(p => p.name === 'SQ Lift');
     return {
       finished: [first.ok !== undefined, second.ok !== undefined], quick: ms < 30000, whileStuck,
-      days: sp ? (await web('phone', 'GET', `/api/programs/${sp.id}`)).templates.map(t => t.name) : [],
-      phone: names(await q(`SELECT name FROM workout_templates WHERE name = 'SQ Day'`)),
-    };
-  },
-
-  // A program deleted offline while one of its program workouts is edited
-  // on the web later: the edit is newer, so the program and its workouts
-  // stay. Edited first and deleted later, or never edited: the delete goes.
-  async deleteProgramDayEdited() {
-    me();
-    const kept = await web('phone', 'POST', '/api/programs', { name: 'PD Plan' });
-    const day = await web('phone', 'POST', '/api/templates', { program_id: kept.id, name: 'PD Day', exercises: [] });
-    await web('phone', 'POST', '/api/templates', { program_id: kept.id, name: 'PD Other Day', exercises: [] });
-    const earlier = await web('phone', 'POST', '/api/programs', { name: 'PE Plan' });
-    const eday = await web('phone', 'POST', '/api/templates', { program_id: earlier.id, name: 'PE Day', exercises: [] });
-    await web('phone', 'PUT', `/api/templates/${eday.id}`, { name: 'PE Day edited first' });
-    const plain = await web('phone', 'POST', '/api/programs', { name: 'PN Plan' });
-    await web('phone', 'POST', '/api/templates', { program_id: plain.id, name: 'PN Day', exercises: [] });
-    await syncNow();
-    await later(1100);
-    offline(true);
-    await api.deleteProgram(kept.id);
-    await api.deleteProgram(earlier.id);
-    await api.deleteProgram(plain.id);
-    await later(1100);
-    await web('phone', 'PUT', `/api/templates/${day.id}`, { name: 'PD Day edited later' });
-    offline(false);
-    await syncRaw(); await syncNow();
-    const { get } = await import('svelte/store');
-    const sp = (await web('phone', 'GET', '/api/programs')).filter(p => /^P[DEN] Plan/.test(p.name));
-    const days = [];
-    for (const p of sp) days.push(...(await web('phone', 'GET', `/api/programs/${p.id}`)).templates.map(t => t.name));
-    return {
-      server: { programs: sp.map(p => p.name).sort(), days: days.sort() },
-      phone: {
-        programs: names(await q(`SELECT name FROM programs WHERE name LIKE 'P_ Plan' AND deleted_at IS NULL ORDER BY name`)),
-        days: names(await q(`SELECT name FROM workout_templates WHERE name LIKE 'P_ %' AND deleted_at IS NULL ORDER BY name`)),
-      },
-      refused: [...new Set((get(sync.syncState).refused || []).map(x => x.what))].sort(),
+      sessions: await sessionsUsing('2026-10-05', sp?.id),
+      phone: names(await q(`SELECT name FROM workout_log WHERE name = 'SQ Session'`)),
     };
   },
 
@@ -2728,21 +2442,15 @@ const scenarios = {
   // offline later: the delete goes.
   async deleteVsEdit() {
     me();
-    const plan = await web('phone', 'POST', '/api/programs', { name: 'DV Plan' });
-    const day = await web('phone', 'POST', '/api/templates', { program_id: plan.id, name: 'DV Day', exercises: [] });
     const ex = await web('phone', 'POST', '/api/exercises', { name: 'DV Curl' });
     const w = (await web('phone', 'PUT', '/api/workout/2026-09-03', { name: 'DV Session', exercises: [{ uuid: 'e1', name: 'Squat', sets: [{ uuid: 's1', reps: 5 }] }] })).workout;
-    const gone = await web('phone', 'POST', '/api/programs', { name: 'DV Gone' });
+    const gone = await web('phone', 'POST', '/api/exercises', { name: 'DV Gone' });
     await syncNow();
     offline(true);
-    await api.deleteProgram(plan.id);
-    await api.deleteTemplate(day.id);
     await api.deleteExercise(ex.id);
     await fetch(`/api/workout/2026-09-03?id=${w.id}`, { method: 'DELETE' });
-    const phoneWhileOffline = (await q(`SELECT COUNT(*) AS n FROM programs WHERE id = ? AND deleted_at IS NULL`, [plan.id]))[0].n;
+    const phoneWhileOffline = (await q(`SELECT COUNT(*) AS n FROM exercises WHERE id = ? AND deleted_at IS NULL`, [ex.id]))[0].n;
     await later(1100);
-    await web('phone', 'PUT', `/api/programs/${plan.id}`, { name: 'DV Plan edited later' });
-    await web('phone', 'PUT', `/api/templates/${day.id}`, { name: 'DV Day edited later' });
     await web('phone', 'PUT', `/api/exercises/${ex.id}`, { name: 'DV Curl edited later' });
     await web('phone', 'PUT', '/api/workout/2026-09-03', { id: w.id, name: 'DV Session', exercises: [{ uuid: 'e1', name: 'Squat', sets: [{ uuid: 's1', reps: 5 }, { uuid: 's2', reps: 7 }] }] });
     offline(false);
@@ -2752,28 +2460,24 @@ const scenarios = {
     const { get } = await import('svelte/store');
     const reported = [...new Set((get(sync.syncState).refused || []).map(x => x.what))].sort();
     // The other way: edited on the web first, then deleted offline.
-    await web('phone', 'PUT', `/api/programs/${gone.id}`, { name: 'DV Gone edited first' });
+    await web('phone', 'PUT', `/api/exercises/${gone.id}`, { name: 'DV Gone edited first' });
     await syncNow();
     offline(true);
     await later(1100);
-    await api.deleteProgram(gone.id);
+    await api.deleteExercise(gone.id);
     offline(false);
     await syncNow(); await syncNow();
-    const sp = await web('phone', 'GET', '/api/programs');
+    const sp = await web('phone', 'GET', '/api/exercises');
     const sw = ((await web('phone', 'GET', '/api/workout/2026-09-03/sessions')).sessions || []).map(s => `${s.name} sets:${s.exercises[0]?.sets?.length}`);
     return {
       phoneWhileOffline,
       refused: reported,
       server: {
-        programs: sp.filter(p => p.name.startsWith('DV')).map(p => p.name).sort(),
-        day: (await web('phone', 'GET', `/api/templates/${day.id}`).catch(() => null))?.name ?? null,
-        exercise: (await web('phone', 'GET', '/api/exercises')).filter(e => e.id === ex.id).map(e => e.name)[0] ?? null,
+        exercises: names(sp).filter(n => n.startsWith('DV')).sort(),
         sessions: sw,
       },
       phone: {
-        programs: names(await q(`SELECT name FROM programs WHERE name LIKE 'DV%' AND deleted_at IS NULL ORDER BY name`)),
-        day: (await q(`SELECT name FROM workout_templates WHERE id = ? AND deleted_at IS NULL`, [day.id]))[0]?.name ?? null,
-        exercise: (await q(`SELECT name FROM exercises WHERE id = ? AND deleted_at IS NULL`, [ex.id]))[0]?.name ?? null,
+        exercises: names(await q(`SELECT name FROM exercises WHERE name LIKE 'DV%' AND deleted_at IS NULL ORDER BY name`)),
         sessions: (await q(`SELECT name, exercises FROM workout_log WHERE date = '2026-09-03' AND deleted_at IS NULL`)).map(s => `${s.name} sets:${JSON.parse(s.exercises)[0]?.sets?.length}`),
       },
     };
@@ -2793,7 +2497,7 @@ const scenarios = {
     await la.prepareLocalAccount(athlete, { confirm: async () => true });
     await syncNow();
     offline(true);
-    await api.createProgram({ name: 'Queued Before Sign Out' });
+    await api.createExercise({ name: 'Queued Before Sign Out' });
     const t0 = Date.now();
     await auth.logout();
     const ms = Date.now() - t0;
@@ -2805,7 +2509,7 @@ const scenarios = {
     // The connection comes back: nothing goes up for a signed-out account.
     offline(false);
     const sync1 = await syncRaw();
-    const serverWhileOut = (await web('phone', 'GET', '/api/programs')).filter(p => p.name === 'Queued Before Sign Out').length;
+    const serverWhileOut = (await web('phone', 'GET', '/api/exercises')).filter(p => p.name === 'Queued Before Sign Out').length;
     // The athlete signs in again: it goes up then.
     platform.setAuthToken(tokens.phone);
     me();
@@ -2813,42 +2517,42 @@ const scenarios = {
     await syncNow();
     return {
       queue, right, relaunch, sync1: sync1.reason ?? null, serverWhileOut,
-      afterSignIn: (await web('phone', 'GET', '/api/programs')).filter(p => p.name === 'Queued Before Sign Out').length,
+      afterSignIn: (await web('phone', 'GET', '/api/exercises')).filter(p => p.name === 'Queued Before Sign Out').length,
     };
   },
 
-  // A program workout added to a phone-only program while a sync is
-  // creating that program on the server: made once.
+  // A workout using a phone-only exercise saved while a sync is
+  // creating that exercise on the server: made once.
   async createDuringFlush() {
     const platform = await import('./platform.mjs');
     const srv = process.env.LT_SERVER;
     process.env.LT_SERVER = '';
     platform.setAuthToken(null);
-    await api.createProgram({ name: 'Race Plan' });
+    await api.createExercise({ name: 'Race Lift' });
     process.env.LT_SERVER = srv;
     platform.setAuthToken(tokens.phone);
     me();
     await syncNow();
-    const plan = (await q(`SELECT id FROM programs WHERE name = 'Race Plan'`))[0];
+    const ex = (await q(`SELECT id FROM exercises WHERE name = 'Race Lift'`))[0];
     let release, entered = false;
     const held = new Promise(r => { release = r; });
     globalThis.__httpHook = async (method, o) => {
-      if (method === 'POST' && /\/api\/programs$/.test(o.url) && !entered) { entered = true; await held; }
+      if (method === 'POST' && /\/api\/exercises$/.test(o.url) && !entered) { entered = true; await held; }
       return null;
     };
-    await api.updateProgram(plan.id, { name: 'Race Plan renamed' });
+    await api.updateExercise(ex.id, { name: 'Race Lift renamed' });
     const first = sync.fullSync(true, true);
-    await until(() => entered, 'the program to be on its way up');
-    await api.createTemplate({ program_id: plan.id, name: 'Race Day', exercises: [] });
+    await until(() => entered, 'the exercise to be on its way up');
+    await api.saveWorkout('2026-10-05', { new_session: true, name: 'Race Session', exercises: [{ uuid: 'r1', exercise_id: ex.id, name: 'Race Lift', sets: [] }] });
     release();
     await first;
     globalThis.__httpHook = null;
     await syncNow(); await syncNow();
-    const sp = (await web('phone', 'GET', '/api/programs')).filter(p => p.name.startsWith('Race Plan'));
+    const sp = (await web('phone', 'GET', '/api/exercises')).filter(p => p.name.startsWith('Race Lift'));
     return {
-      plans: sp.map(p => p.name),
-      days: sp[0] ? (await web('phone', 'GET', `/api/programs/${sp[0].id}`)).templates.map(t => t.name) : [],
-      phoneDays: names(await q(`SELECT name FROM workout_templates WHERE name = 'Race Day'`)),
+      lifts: sp.map(p => p.name),
+      sessions: await sessionsUsing('2026-10-05', sp[0]?.id),
+      phoneSessions: names(await q(`SELECT name FROM workout_log WHERE name = 'Race Session'`)),
     };
   },
 };
@@ -2857,8 +2561,7 @@ async function reconnectUnknown(answer) {
   const platform = await import('./platform.mjs');
   const la = await import('../../src/lib/local-account.js');
   const athlete = { id: Number(process.env.LT_PHONE_USER) };
-  const plan = await web('phone', 'POST', '/api/programs', { name: 'Q Plan' });
-  await web('phone', 'POST', '/api/templates', { program_id: plan.id, name: 'Q Day', exercises: [] });
+  await web('phone', 'POST', '/api/exercises', { name: 'Q Lift' });
   await web('phone', 'PUT', '/api/workout/2026-08-01', { name: 'Q Session', exercises: [] });
   me();
   await la.prepareLocalAccount(athlete, { confirm: async () => true });
@@ -2883,9 +2586,9 @@ async function reconnectUnknown(answer) {
   globalThis.__fetchHook = null;
   const sessions = ((await web('phone', 'GET', '/api/workout/2026-08-01/sessions')).sessions || []).map(s => s.name);
   return {
-    asked, counts: { w: counts.workouts, p: counts.programs }, uploaded: { w: sum.success.workouts, p: sum.success.programs },
-    server: { sessions, plans: (await web('phone', 'GET', '/api/programs')).filter(p => p.name === 'Q Plan').length },
-    phone: { sessions: names(await q(`SELECT name FROM workout_log ORDER BY name`)), plans: (await q(`SELECT COUNT(*) AS n FROM programs WHERE name = 'Q Plan'`))[0].n },
+    asked, counts: { w: counts.workouts, e: counts.customExercises }, uploaded: { w: sum.success.workouts, e: sum.success.customExercises },
+    server: { sessions, lifts: (await web('phone', 'GET', '/api/exercises')).filter(p => p.name === 'Q Lift').length },
+    phone: { sessions: names(await q(`SELECT name FROM workout_log ORDER BY name`)), lifts: (await q(`SELECT COUNT(*) AS n FROM exercises WHERE name = 'Q Lift'`))[0].n },
   };
 }
 

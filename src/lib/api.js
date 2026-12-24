@@ -1,7 +1,6 @@
 /**
  * api.js — LiftTrace API client
  */
-import { planWeekQuery } from './plan-week-query.js';
 
 async function _json(res) {
   const data = await res.json();
@@ -47,23 +46,6 @@ export const LtApi = {
     fetch('/api/exercises/sources/import', { ...jsonOpts, method: 'POST', body: JSON.stringify({ source, apiKey }) }).then(_json),
   clearExerciseSource:   (source)   =>
     fetch('/api/exercises/sources/clear',  { ...jsonOpts, method: 'POST', body: JSON.stringify({ source }) }).then(_json),
-
-  // ── Programs ───────────────────────────────────────────────────────────
-  getPrograms: () => fetch(`/api/programs${planWeekQuery()}`, opts).then(_json),
-  getProgram: (id) => fetch(`/api/programs/${id}${planWeekQuery()}`, opts).then(_json),
-  createProgram: (data) => fetch('/api/programs', { ...jsonOpts, method: 'POST', body: JSON.stringify(data) }).then(_json),
-  updateProgram: (id, data) => fetch(`/api/programs/${id}`, { ...jsonOpts, method: 'PUT', body: JSON.stringify(data) }).then(_json),
-  deleteProgram: (id) => fetch(`/api/programs/${id}`, { ...opts, method: 'DELETE' }).then(_json),
-  setActiveProgram: (id) => fetch(`/api/programs/${id}/activate`, { ...opts, method: 'POST' }).then(_json),
-  deactivateProgram: () => fetch('/api/programs/deactivate', { ...opts, method: 'POST' }).then(_json),
-  setProgramWeekCursor: (id, week) => fetch(`/api/programs/${id}/week-cursor`, { ...jsonOpts, method: 'POST', body: JSON.stringify({ week }) }).then(_json),
-
-  // ── Workout Templates ──────────────────────────────────────────────────
-  getTemplate: (id) => fetch(`/api/templates/${id}`, opts).then(_json),
-  createTemplate: (data) => fetch('/api/templates', { ...jsonOpts, method: 'POST', body: JSON.stringify(data) }).then(_json),
-  updateTemplate: (id, data) => fetch(`/api/templates/${id}`, { ...jsonOpts, method: 'PUT', body: JSON.stringify(data) }).then(_json),
-  deleteTemplate: (id) => fetch(`/api/templates/${id}`, { ...opts, method: 'DELETE' }).then(_json),
-  reorderTemplates: (programId, ids) => fetch(`/api/programs/${programId}/reorder`, { ...jsonOpts, method: 'PUT', body: JSON.stringify({ ids }) }).then(_json),
 
   // ── Workout Log (diary) ────────────────────────────────────────────────
   // id targets a specific session (issue #76); default fetches session 0 /

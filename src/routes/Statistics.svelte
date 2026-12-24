@@ -1966,7 +1966,7 @@
       min-width: 0;
     }
     /* Banner stays full-viewport-width at wide (matches Diary /
-       Settings / Programs pattern). Grid below aligns to
+       Settings pattern). Grid below aligns to
        its own max-width. */
     /* Top range-bar + metric-bar both hidden on wide — the left
        .stats-metric-rail owns metric navigation and the right
@@ -1997,8 +1997,7 @@
       scrollbar-width: thin;
       scrollbar-color: var(--border) transparent;
     }
-    /* Rail cards — matches the tokens used in Diary rail, Programs
-       preview pane, and ProgramDetail template pane. */
+    /* Rail cards — matches the tokens used in the Diary rail. */
     :global(html:not(.force-mobile-layout)) .stats-body > .stats-rail > .rail-card {
       background: var(--surface-1);
       border: 1px solid var(--border);

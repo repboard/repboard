@@ -11,9 +11,6 @@
     "get_workout": "Opened a workout",
     "get_exercises": "Looked at exercises",
     "get_exercise": "Opened an exercise",
-    "get_programs": "Looked at programs",
-    "get_program": "Opened a program",
-    "get_active_program": "Looked at your active program",
     "get_prs": "Looked at your records",
     "get_body_stats": "Looked at your body stats",
     "get_progress_photos": "Looked at your progress photos",
@@ -24,9 +21,7 @@
     "log_workout": "Logged a workout",
     "add_exercise_to_diary": "Added an exercise",
     "log_set": "Logged a set",
-    "log_body_stat": "Logged a body stat",
-    "start_workout_from_template": "Started a workout",
-    "set_active_program": "Set your active program"
+    "log_body_stat": "Logged a body stat"
   },
   "trace_reply": {
     "stopped_length": "The reply was cut off before the end, so it wasn't used. Try again, or ask for less at once.",
@@ -39,7 +34,6 @@
   "nav": {
     "diary":      "Diary",
     "exercises":  "Exercises",
-    "programs":   "Programs",
     "statistics": "Stats",
     "settings":   "Settings"
   },
@@ -91,9 +85,6 @@
     "diary":           { "title": "Diary" },
     "exercises":       { "title": "Exercises" },
     "exercise_detail": { "title": "Exercise" },
-    "programs":        { "title": "Programs" },
-    "program_detail":  { "title": "Program" },
-    "workout_editor":  { "title": "Workout Editor" },
     "statistics":      { "title": "Statistics" },
     "progress":        { "title": "Progress" },
     "settings":        { "title": "Settings" },
@@ -230,7 +221,6 @@
     },
     "workout_name_placeholder": "Workout name...",
     "tap_to_rename":            "Tap to rename",
-    "week_chip_title":          "Program week this workout was logged in",
     "nav": {
       "previous_day":  "Previous day",
       "next_day":      "Next day",
@@ -296,7 +286,6 @@
       "replace_workout_title":   "Replace workout?",
       "replace_confirm":         "Replace",
       "start_new_session":       "Start a New Session",
-      "replace_template_msg":    "Picking a new template will overwrite your current workout for today.",
       "load_over_msg": "This will overwrite what's in the workout you have open.",
       "reset_timer_title":       "Throw this time away?",
       "reset_timer_msg":         "The timer stops and this session goes back to having no length recorded.",
@@ -477,9 +466,9 @@
     "last_signin":           "last sign-in {date}",
     "danger_zone":           "Danger Zone",
     "delete_account":        "Delete My Account",
-    "delete_account_explainer": "Permanently remove your account and all associated data — workouts, body stats, programs, settings.",
+    "delete_account_explainer": "Permanently remove your account and all associated data — workouts, body stats, settings.",
     "delete_account_title":  "Delete Your Account?",
-    "delete_account_message": "Your workouts, body stats, programs, settings, and AI history will be permanently removed. This cannot be undone.",
+    "delete_account_message": "Your workouts, body stats, settings, and AI history will be permanently removed. This cannot be undone.",
     "delete_account_confirm": "Delete Account",
     "deleting":              "Deleting…",
     "account_deleted":       "Account deleted",
@@ -634,15 +623,6 @@
     "support":         { "section": "Support" },
     "about":           { "section": "About" }
   },
-  "workout_editor_ss": {
-    "add_to_superset":       "Add to Superset",
-    "create_superset":       "Create Superset",
-    "create_hint":           "Select exercises to group with {name}:",
-    "merge_into_superset":   "Merge Into Superset",
-    "join_hint":             "Choose which superset to join:",
-    "create_confirm":        "Create Superset ({count} exercises)",
-    "merge_hint":            "All exercises from both supersets will be combined:"
-  },
   "time_picker": {
     "hour":                  "Hour",
     "minute":                "Minute",
@@ -654,12 +634,12 @@
     "open_source":           "Open source",
     "family_line_prefix":    "Part of the ",
     "family_line_suffix":    " family",
-    "description":           "Track Every Rep — Personal Weightlifting Tracker. RepBoard is a self-hosted workout tracker built for privacy. Your data lives on your server, not in the cloud. Features workout diary, program builder, multi-source exercise library, AI coaching, statistics, and more.",
+    "description":           "Track Every Rep — Personal Weightlifting Tracker. RepBoard is a self-hosted workout tracker built for privacy. Your data lives on your server, not in the cloud. Features workout diary, benchmark workouts, multi-source exercise library, AI coaching, statistics, and more.",
     "feature_self_hosted":   "Self-hosted — your data, your server",
     "feature_pwa":           "PWA — installable on any device",
     "feature_privacy":       "No tracking, no ads, no third-party analytics",
     "disclaimer_heading":    "Disclaimer.",
-    "disclaimer_medical":    "RepBoard is not medical, health, or fitness-professional software. It does not provide medical advice, diagnosis, treatment, or personalized training prescriptions. Exercise library content, Trace AI coaching, program templates, rest-timer guidance, and any analytical output (volume, PRs, frequency, body-weight trends) are for informational and self-tracking purposes only.",
+    "disclaimer_medical":    "RepBoard is not medical, health, or fitness-professional software. It does not provide medical advice, diagnosis, treatment, or personalized training prescriptions. Exercise library content, Trace AI coaching, suggested weights, rest-timer guidance, and any analytical output (volume, PRs, frequency, body-weight trends) are for informational and self-tracking purposes only.",
     "disclaimer_risk":       "Resistance training carries inherent risk of injury. Exercise selection, load, technique, and progression can interact with medical conditions (heart and cardiovascular conditions, high blood pressure, prior surgery, hernias, joint or spinal issues, osteoporosis, pregnancy, connective-tissue disorders, recent injury or rehabilitation status) in ways this app cannot assess. Consult a qualified healthcare professional, certified strength coach, or licensed physical therapist before starting a new training program, returning from injury, or making significant changes to your routine.",
     "disclaimer_ai":         "Trace AI answers can be incorrect or incomplete; treat them as a starting point, not a substitute for human judgment or professional advice. Exercise library data is sourced from public databases (wger, Free Exercise DB, optionally ExerciseDB via RapidAPI) and may contain inaccuracies. Use at your own risk."
   },
@@ -674,13 +654,6 @@
     "report_bug_desc":       "A clear report fixes it for everyone who hits the same thing.",
     "translate":             "Help Translate",
     "translate_desc":        "Make RepBoard usable in your language, on Weblate."
-  },
-  "template_spec": {
-    "auto":                  "Auto",
-    "weight":                "Weight",
-    "reps":                  "Reps",
-    "clear":                 "Clear",
-    "duration": "Time"
   },
   "exercise_card": {
     "load_type":             "Load Type",
@@ -785,6 +758,7 @@
     "tools_unsupported_routed": "The model that answered can't use tools, so nothing was logged or looked up."
   },
   "exercises_page": {
+    "full_details": "Full Details",
     "all_equipment":         "All Equipment",
     "go_to_settings":        "Go to Settings",
     "custom":                "Custom",
@@ -982,7 +956,7 @@
     }
   },
   "settings_webhooks": {
-    "intro": "Outgoing webhooks notify another service the instant something happens in RepBoard: a workout completed, a personal record set, a program week advanced, or a body stat logged. Each webhook fires a signed HTTP POST to a URL you provide.",
+    "intro": "Outgoing webhooks notify another service the instant something happens in RepBoard: a workout completed, a personal record set, or a body stat logged. Each webhook fires a signed HTTP POST to a URL you provide.",
     "disabled_notice": "Webhooks are not enabled on this server. A webhook can still be created, but it won't fire until WEBHOOKS_ENABLED=1 is set.",
     "just_created": {
       "title": "Webhook created:",
@@ -1070,34 +1044,6 @@
     "cancel":                "Cancel",
     "back":                  "Back",
     "amrap":                 "AMRAP"
-  },
-  "programs": {
-    "delete_title":          "Delete program?",
-    "delete_message":        "Deletes the program and all of its workouts. This cannot be undone.",
-    "delete_confirm":        "Delete",
-    "toast_deleted":         "Program deleted",
-    "empty_title":           "No programs yet",
-    "create_program":        "Create Program",
-    "active":                "Active",
-    "new_program":           "New Program",
-    "name":                  "Name",
-    "rename": "Rename",
-    "full_details": "Full Details",
-    "rename_title": "Rename Program",
-    "duplicate": "Duplicate",
-    "set_active": "Set Active",
-    "deactivate": "Deactivate",
-    "actions": "Program Actions",
-    "toast_renamed": "Program renamed",
-    "toast_duplicated": "Program duplicated",
-    "toast_activated": "Program set active",
-    "toast_deactivated": "Program deactivated",
-    "goal":                  "Goal",
-    "cancel":                "Cancel",
-    "week_of": "Week {week} of {total}",
-    "n_week_program": "{n}-week program",
-    "n_weeks": "{n, plural, one {# week} other {# weeks}}",
-    "paused_days": "{count, plural, one {Paused # day for excused days} other {Paused # days for excused days}}"
   },
   "settings_workout_import": {
     "how_to_export":         "How to Export",
@@ -1277,32 +1223,6 @@
       "network_error": "network error"
     }
   },
-  "program_detail": {
-    "toast": {
-      "settings_saved":      "Program settings saved",
-      "set_active":          "Program set as active",
-      "deactivated":         "Program deactivated",
-      "workout_added":       "Workout added",
-      "workout_deleted":     "Workout deleted",
-      "program_deleted":     "Program deleted",
-      "duplicated":          "Program duplicated"
-    },
-    "workouts":              "Workouts",
-    "add_workout":           "Add Workout",
-    "advance_week_by":       "Advance the Week By",
-    "option_sessions":       "Sessions Completed",
-    "past_final_week":       "Past the Final Week",
-    "option_hold":           "Hold on the Final Week",
-    "cancel":                "Cancel",
-    "new_workout":           "New Workout",
-    "name":                  "Name",
-    "confirm": {
-      "delete_workout_title": "Delete workout?",
-      "delete_workout_msg":   "This removes the workout template from this program.",
-      "delete_program_title": "Delete program?",
-      "delete_program_msg":   "Deletes the entire program and all of its workouts. This cannot be undone."
-    }
-  },
   "exercise_editor": {
     "toast": {
       "updated":              "Exercise updated",
@@ -1337,14 +1257,10 @@
     },
     "sets":                    "Sets",
     "exercises":               "Exercises",
-    "active_program":          "Active Program",
-    "tap_pick_workout":        "Tap to pick a workout",
     "last_workout":            "Last Workout",
     "untitled_workout":        "Untitled Workout",
     "exercise_count":          "{count, plural, one {# exercise} other {# exercises}}",
     "notes_ph":                "Workout notes...",
-    "load_workout":            "Load Workout",
-    "auto":                    "Auto",
     "add_menu_title":          "Add",
     "add_exercise_action":     "Add Exercise"
   },
@@ -1409,55 +1325,14 @@
     "cors":                    "Your server answered, but the app can't read its answers: usually a reverse proxy in front of it removed the headers the app needs (CORS). Let the proxy pass RepBoard's Access-Control-Allow-Origin header, or allow https://app.lifttrace.local in its CORS settings."
   },
   "workout_editor": {
-    "gone": "This workout was deleted elsewhere, so your changes here can't be saved.",
-    "toast": {
-      "removed_from_ss":   "Removed from superset",
-      "added_to_ss":       "Added to superset",
-      "ss_created":        "Superset created",
-      "ss_dissolved":      "Superset dissolved",
-      "replaced_with":     "Replaced with {name}",
-      "ss_merged":         "Supersets merged",
-      "saved":             "Workout saved"
-    },
-    "name_ph":             "Workout name",
-    "empty_hint":          "Add exercises to this workout template",
-    "superset":            "Superset",
-    "ss_options":          "Superset Options",
-    "move_up":             "Move Up",
-    "move_down":           "Move Down",
     "load_type":           "Load Type",
-    "view_details":        "View Exercise Details",
-    "options":             "Options",
     "remember_ex":         "Remember for this exercise",
-    "use_uniform":         "Use uniform targets",
-    "sets":                "Sets",
-    "reps":                "Reps",
-    "weight":              "Weight",
-    "tempo":               "Tempo",
-    "notes_ph":            "Notes...",
-    "week":                 "Week {n}",
-    "copy_week":            "Copy Week {from} into Week {to}",
-    "week_matches":         "Week {to} already matches Week {from}",
-    "copy_week_aria":       "Copy this week into the next week",
-    "ex_count":             "{count} exercises",
     "load_bilateral":       "Bilateral",
     "load_paired":          "Per side",
     "load_unilateral":      "Alternating",
     "load_hint_bilateral":  "single load: barbell, machine, both arms move one thing",
     "load_hint_paired":     "both arms work together with separate equal loads: dumbbells, paired cables",
-    "load_hint_unilateral": "one side at a time: single-arm cable row, single-arm DB row",
-    "copy_ex_week":         "Copy this exercise's Week {from} into Week {to}",
-    "copy_ex_week_aria":    "Copy this exercise into Week {to}",
-    "add_set":              "Add set",
-    "reps_ph":              "e.g. 8-12",
-    "weight_ph_lb":         "e.g. 135",
-    "weight_ph_kg":         "e.g. 60",
-    "tempo_ph":             "e.g. 3.1.1",
-    "rest":                 "Rest",
-    "rest_ph":              "e.g. 90",
-    "per_set_link":         "Different weight or reps per set…",
-    "add_exercise":         "Add Exercise",
-    "duration": "Time"
+    "load_hint_unilateral": "one side at a time: single-arm cable row, single-arm DB row"
   },
   "statistics": {
     "tabs": {
@@ -1751,21 +1626,17 @@
       "continue":               "Continue",
       "intro": "You have data on this phone. How should it be handled when connecting?",
       "on_this_phone": "On this phone:",
-      "upload_desc": "Send this phone's workouts, programs, and settings to the server. Existing server data stays.",
+      "upload_desc": "Send this phone's workouts and settings to the server. Existing server data stays.",
       "download_desc": "Replace this phone's data with everything from the server. Local data is discarded.",
       "merge_desc": "Upload phone data to the server AND download server data. Nothing is lost, but duplicates are possible.",
       "unit_workouts": "{count, plural, one {workout} other {workouts}}",
       "unit_body_stats": "{count, plural, one {body stat} other {body stats}}",
-      "unit_programs": "{count, plural, one {program} other {programs}}",
-      "unit_templates": "{count, plural, one {template} other {templates}}",
       "unit_custom_exercises": "{count, plural, one {custom exercise} other {custom exercises}}",
       "unit_settings": "{count, plural, one {setting} other {settings}}",
       "stage": {
         "settings": "settings",
         "workouts": "workouts",
         "body_stats": "body stats",
-        "programs": "programs",
-        "templates": "templates",
         "custom_exercises": "custom exercises",
         "excused_days": "excused days"
       },
@@ -1804,8 +1675,6 @@
       "heading": "Get Set Up",
       "server": "Connect a Server",
       "server_desc": "Sync your workouts across devices.",
-      "program": "Pick a Program",
-      "program_desc": "Start a training plan so the diary suggests today’s workout.",
       "trace": "Set Up Trace",
       "trace_desc": "Connect Claude, GPT, Gemini, or an OpenAI-compatible endpoint.",
       "dismiss": "Dismiss",
@@ -1851,7 +1720,7 @@
       "retention_note_local_plural":  "Keeps the {n} newest auto-backups, manual exports are never pruned."
     },
     "full": {
-      "desc":                   "A complete snapshot of everything: all workout data, programs, exercises, settings, and uploaded images. Saved on the server and available to download or restore at any time.",
+      "desc":                   "A complete snapshot of everything: all workout data, exercises, settings, and uploaded images. Saved on the server and available to download or restore at any time.",
       "working":                "Working…",
       "create":                 "Create Backup",
       "upload_restore":         "Upload & Restore",
@@ -1867,7 +1736,7 @@
       "clear_settings":         "Clear All Settings",
       "clear_settings_desc":    "Resets preferences to defaults. Workout data is kept.",
       "clear_data":             "Clear All Data",
-      "clear_data_desc":        "Deletes all workouts, programs, body stats, and chat history. Cannot be undone."
+      "clear_data_desc":        "Deletes all workouts, body stats, and chat history. Cannot be undone."
     },
     "dialogs": {
       "restore_title":          "Restore Backup?",
@@ -1879,7 +1748,7 @@
       "delete_backup_msg":      "This backup file will be permanently removed from the server.",
       "delete_backup_confirm":  "Delete",
       "clear_data_title":       "Clear All Data?",
-      "clear_data_msg":         "This will permanently delete all your workouts, programs, body stats, personal records, and chat history. Settings and exercises will be kept. This cannot be undone.",
+      "clear_data_msg":         "This will permanently delete all your workouts, body stats, personal records, and chat history. Settings and exercises will be kept. This cannot be undone.",
       "clear_data_confirm":     "Clear All Data",
       "clear_settings_title":   "Clear All Settings?",
       "clear_settings_msg":     "This will reset all preferences (appearance, units, notifications, integrations) back to their defaults. Your workout data will not be touched.",
@@ -2085,7 +1954,6 @@
     "start_page":          "Start Page",
     "start_diary":         "Diary",
     "start_exercises":     "Exercises",
-    "start_programs":      "Programs",
     "start_statistics":    "Statistics",
     "start_settings":      "Settings",
     "reduce_motion":       "Reduce Motion",
@@ -2157,9 +2025,9 @@
       "confirm_remove":        "Confirm Before Removing",
       "confirm_remove_desc":   "Ask before removing an exercise or superset from the diary",
       "warmups":               "Auto-Generate Warm-Up Sets",
-      "warmups_desc":          "When a template loads with target weights, prepend bar / 50% / 70% / 85% warm-ups. You can always add or remove them per-exercise.",
+      "warmups_desc":          "When a past workout loads without warm-ups of its own, prepend bar / 50% / 70% / 85% warm-ups. You can always add or remove them per-exercise.",
       "rpe":                   "Track RPE per Set",
-      "rpe_desc":              "Log Rate of Perceived Exertion (6–10 scale) on each completed set. Useful for autoregulated programs.",
+      "rpe_desc":              "Log Rate of Perceived Exertion (6–10 scale) on each completed set. Useful for autoregulated training.",
       "weight_step":           "Weight Step",
       "weight_step_desc":      "The smallest change in total weight you can load; suggested weights round to it.",
       "weight_step_default":   "Default ({step} {unit})"

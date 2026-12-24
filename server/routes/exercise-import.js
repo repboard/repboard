@@ -6,8 +6,7 @@ import { requireAuth, uid } from '../middleware/auth.js';
 const router = Router();
 router.use(requireAuth);
 
-// Legacy XLSX routes removed alongside the Programs Excel-import
-// feature. Catalog management (catalogs/*) endpoints below stay so
+// Legacy XLSX routes removed with the Excel import. Catalog management (catalogs/*) endpoints below stay so
 // anyone with old import:<name> rows can clean them up.
 router.get('/template', (req, res) => {
   res.status(410).json({ error: 'Excel import is no longer supported. Use Custom Catalog (JSON) instead.' });

@@ -96,16 +96,21 @@ test('collectKeyRefs: ignores dotted strings whose root is not a top-level key',
 });
 
 test('collectKeyRefs: honours the ignore list for indirect literals', () => {
-  assert.ok(IGNORED_INDIRECT.has('programs.id'));
-  const f = fixture('E.js', `const schema = { properties: { 'programs.id': {} } };`);
-  const { indirect } = collectKeyRefs(new Set(['programs']), [f]);
-  assert.equal(indirect.size, 0);
+  const f = fixture('E.js', `const schema = { properties: { 'login.id': {} } };`);
+  assert.equal(collectKeyRefs(new Set(['login']), [f]).indirect.size, 1, 'reported without it');
+  IGNORED_INDIRECT.add('login.id');
+  try {
+    assert.equal(collectKeyRefs(new Set(['login']), [f]).indirect.size, 0);
+  } finally { IGNORED_INDIRECT.delete('login.id'); }
 });
 
 test('collectKeyRefs: the ignore list does not silence a real $_() call', () => {
-  const f = fixture('F.svelte', `{$_('programs.id')}`);
-  const { direct } = collectKeyRefs(new Set(['programs']), [f]);
-  assert.deepEqual([...direct.keys()], ['programs.id']);
+  const f = fixture('F.svelte', `{$_('login.id')}`);
+  IGNORED_INDIRECT.add('login.id');
+  try {
+    const { direct } = collectKeyRefs(new Set(['login']), [f]);
+    assert.deepEqual([...direct.keys()], ['login.id']);
+  } finally { IGNORED_INDIRECT.delete('login.id'); }
 });
 
 test('collectKeyRefs: a key seen in $_() is not also reported as indirect', () => {

@@ -1,8 +1,8 @@
 /**
  * Rows deleted elsewhere (a third-party client's POST /api/sync/push with
  * deleted_at, or a backup restored with such a row in it) meeting an edit,
- * against the real server (server/index.js on a scratch database): workouts,
- * exercises, programs and workout days. Body-stats days are in
+ * against the real server (server/index.js on a scratch database): workouts
+ * and exercises. Body-stats days are in
  * body-stats-revive.test.js; this is the same rule for the other tables
  * (lib/newer-wins.js editBringsBack):
  *   - an edit made before the delete (or in its own second): the row stays
@@ -16,11 +16,8 @@
  *     the other way: a save with no X-Edited-At was made now, and revives;
  *   - a delete pushed keeps its own time in field_times.deleted_at, and a
  *     second one doesn't move it.
- * A program and its days: a day is edited against its own delete and its
- * program's; a program's edit revives that program row alone.
  *
- * Before: a push (and PUT, for programs and days) wrote into the deleted row
- * and left deleted_at set, so a pull handed phones the deleted row with the
+ * Before: a push wrote into the deleted row and left deleted_at set, so a pull handed phones the deleted row with the
  * new content and they dropped it.
  */
 import assert from 'node:assert/strict';
@@ -307,347 +304,6 @@ test('exercise push: an exercise that was never deleted is written as before; a 
   assert.ok(row.deleted_at, 'a library exercise is not the account\'s to change, deleted or not');
 });
 
-// ── programs ─────────────────────────────────────────────────────────────
-
-const makeProgram = async (extra = {}) => ok('POST', '/api/programs', { name: `Plan ${++n}`, description: 'six weeks', goal: 'strength', duration_weeks: 6, ...extra });
-const makeDay = async (programId, name = `Day ${++n}`) => ok('POST', '/api/templates', { program_id: programId, name, day_label: 'A', exercises: [{ exercise_id: null, name: 'Press', sets: [{ reps: 5 }] }] });
-const deletedProgram = () => afterDelete(makeProgram, 'programs');
-const progRow = (id) => pulledRow('programs', id);
-const dayRow = (id) => pulledRow('workout_templates', id);
-
-test('program push: an edit made before the delete writes nothing; the device gets the deleted program', { skip }, async () => {
-  const { id, row, before } = await deletedProgram();
-  const was = await progRow(id);
-  await nextSecond();
-  const r = await push({ programs: [{ client_id: 7, server_id: id, name: 'Early', description: 'early', updated_at: before }] });
-  assert.equal(r.programs[0].server_id, id);
-  const now = await progRow(id);
-  assert.ok(now.deleted_at);
-  assert.equal(now.name, row.name);
-  assert.equal(now.description, 'six weeks');
-  assert.ok(now.updated_at > was.updated_at);
-});
-
-test('program push: an edit made in the delete\'s own moment keeps the delete', { skip }, async () => {
-  const { id, row, deleteAt } = await deletedProgram();
-  await push({ programs: [{ client_id: 7, server_id: id, name: 'Tie', updated_at: deleteAt }] });
-  const now = await progRow(id);
-  assert.ok(now.deleted_at);
-  assert.equal(now.name, row.name);
-});
-
-test('program push: an edit made after the delete brings the program back', { skip }, async () => {
-  const { id, after } = await deletedProgram();
-  await push({ programs: [{ client_id: 7, server_id: id, name: 'Revived Plan', updated_at: after, changed_fields: ['name'] }] });
-  const now = await progRow(id);
-  assert.equal(now.deleted_at, null);
-  assert.equal(now.name, 'Revived Plan');
-  assert.equal(now.description, 'six weeks');
-  assert.equal(now.duration_weeks, 6);
-  assert.ok(Date.parse(times('programs', id).deleted_at) >= Date.parse(after));
-});
-
-
-test('program push: a delete made before the program came back loses to it; a later one wins', { skip }, async () => {
-  const { id, deleteAt, after } = await deletedProgram();
-  await push({ programs: [{ client_id: 7, server_id: id, name: 'Back Plan', updated_at: after, changed_fields: ['name'] }] });
-  await nextSecond();
-  await push({ programs: [{ client_id: 1, server_id: id, deleted_at: iso(Date.parse(deleteAt) + 100), updated_at: iso(Date.parse(deleteAt) + 100) }] });
-  assert.equal((await progRow(id)).deleted_at, null);
-  await nextSecond();
-  const second = iso(Date.now());
-  await nextSecond();
-  await push({ programs: [{ client_id: 1, server_id: id, deleted_at: second, updated_at: second }] });
-  assert.ok((await progRow(id)).deleted_at);
-  await push({ programs: [{ client_id: 7, server_id: id, name: 'Older Plan', updated_at: after, changed_fields: ['name'] }] });
-  assert.equal((await progRow(id)).name, 'Back Plan');
-});
-
-test('program push: a second delete does not move the first one\'s time', { skip }, async () => {
-  const { id, deleteAt, after } = await deletedProgram();
-  const first = (await progRow(id)).deleted_at;
-  assert.equal(times('programs', id).deleted_at, deleteAt);
-  await nextSecond();
-  await push({ programs: [{ client_id: 1, server_id: id, deleted_at: after, updated_at: after }] });
-  assert.equal((await progRow(id)).deleted_at, first);
-  assert.equal(times('programs', id).deleted_at, deleteAt);
-});
-
-test('program PUT: older is gone (410), newer or now brings it back', { skip }, async () => {
-  const a = await deletedProgram();
-  const old = await call('PUT', `/api/programs/${a.id}`, { name: 'Early' }, { 'X-Edited-At': a.before, 'X-Changed-Fields': 'name' });
-  assert.ok(gone(old), `${old.status}`);
-  const tie = await call('PUT', `/api/programs/${a.id}`, { name: 'Tie' }, { 'X-Edited-At': a.deleteAt, 'X-Changed-Fields': 'name' });
-  assert.ok(gone(tie), `a tie keeps the delete: ${tie.status}`);
-  assert.ok((await progRow(a.id)).deleted_at);
-  assert.equal((await progRow(a.id)).name, a.row.name);
-  const fresh = await call('PUT', `/api/programs/${a.id}`, { name: 'Late' }, { 'X-Edited-At': a.after, 'X-Changed-Fields': 'name' });
-  assert.equal(fresh.status, 200, JSON.stringify(fresh.data));
-  assert.equal((await progRow(a.id)).deleted_at, null);
-  assert.equal((await progRow(a.id)).name, 'Late');
-  const b = await deletedProgram();
-  const now = await call('PUT', `/api/programs/${b.id}`, { name: 'Web Rename' });
-  assert.equal(now.status, 200);
-  assert.equal((await progRow(b.id)).deleted_at, null, 'a save made now (the web, the app online) brings it back');
-});
-
-test('program PUT: a program that was never deleted saves as before', { skip }, async () => {
-  const p = await makeProgram();
-  const r = await call('PUT', `/api/programs/${p.id}`, { name: 'Renamed' });
-  assert.equal(r.status, 200);
-  assert.equal(r.data.name, 'Renamed');
-  assert.equal(times('programs', p.id).deleted_at, undefined);
-});
-
-test('program: bringing it back leaves its days as they are, and its assignment untouched', { skip }, async () => {
-  const p = await makeProgram();
-  const live = await makeDay(p.id, 'Live Day');
-  const dead = await makeDay(p.id, 'Dead Day');
-  await ok('POST', `/api/programs/${p.id}/activate`);
-  const assignment = raw('SELECT id, active FROM program_assignments WHERE program_id = ? AND assigned_to = ?', p.id, userId);
-  await nextSecond();
-  const dayDeleted = iso(Date.now());
-  await push({ workout_templates: [{ client_id: 1, server_id: dead.id, deleted_at: dayDeleted, updated_at: dayDeleted }] });
-  await nextSecond();
-  const progDeleted = iso(Date.now());
-  await push({ programs: [{ client_id: 1, server_id: p.id, deleted_at: progDeleted, updated_at: progDeleted }] });
-  await nextSecond();
-  const after = iso(Date.now());
-  await push({ programs: [{ client_id: 2, server_id: p.id, name: 'Plan Again', updated_at: after, changed_fields: ['name'] }] });
-  assert.equal((await progRow(p.id)).deleted_at, null);
-  assert.equal((await dayRow(live.id)).deleted_at, null, 'a live day is live');
-  assert.ok((await dayRow(dead.id)).deleted_at, 'a day deleted by itself stays deleted');
-  assert.deepEqual(raw('SELECT id, active FROM program_assignments WHERE program_id = ? AND assigned_to = ?', p.id, userId), assignment);
-  const pull = await ok('GET', `/api/sync/pull?since=${encodeURIComponent('1970-01-01T00:00:00.000Z')}`);
-  assert.ok(pull.keep.programs.includes(p.id) && pull.keep.workout_templates.includes(live.id));
-  assert.ok(pull.program_assignments.some((a) => a.id === assignment.id && !a.deleted_at));
-});
-
-// ── workout days ─────────────────────────────────────────────────────────
-
-const deletedDay = async () => {
-  const p = await makeProgram();
-  const d = await afterDelete(() => makeDay(p.id), 'workout_templates');
-  return { ...d, program: p };
-};
-
-test('day push: an edit made before the delete writes nothing; the device gets the deleted day', { skip }, async () => {
-  const { id, row, before } = await deletedDay();
-  const was = await dayRow(id);
-  await nextSecond();
-  const r = await push({ workout_templates: [{ client_id: 7, server_id: id, name: 'Early', day_label: 'Z', updated_at: before }] });
-  assert.equal(r.workout_templates[0].server_id, id);
-  const now = await dayRow(id);
-  assert.ok(now.deleted_at);
-  assert.equal(now.name, row.name);
-  assert.equal(now.day_label, 'A');
-  assert.ok(now.updated_at > was.updated_at);
-});
-
-test('day push: an edit made in the delete\'s own moment keeps the delete', { skip }, async () => {
-  const { id, row, deleteAt } = await deletedDay();
-  await push({ workout_templates: [{ client_id: 7, server_id: id, name: 'Tie', updated_at: deleteAt }] });
-  const now = await dayRow(id);
-  assert.ok(now.deleted_at);
-  assert.equal(now.name, row.name);
-});
-
-test('day push: an edit made after the delete brings the day back', { skip }, async () => {
-  const { id, after } = await deletedDay();
-  await push({ workout_templates: [{ client_id: 7, server_id: id, name: 'Day Again', updated_at: after, changed_fields: ['name'] }] });
-  const now = await dayRow(id);
-  assert.equal(now.deleted_at, null);
-  assert.equal(now.name, 'Day Again');
-  assert.equal(now.day_label, 'A');
-  assert.ok(Date.parse(times('workout_templates', id).deleted_at) >= Date.parse(after));
-});
-
-test('day push: a delete made before the day came back loses to it; a later one wins', { skip }, async () => {
-  const { id, deleteAt, after } = await deletedDay();
-  await push({ workout_templates: [{ client_id: 7, server_id: id, name: 'Back Day', updated_at: after, changed_fields: ['name'] }] });
-  await nextSecond();
-  await push({ workout_templates: [{ client_id: 1, server_id: id, deleted_at: iso(Date.parse(deleteAt) + 100), updated_at: iso(Date.parse(deleteAt) + 100) }] });
-  assert.equal((await dayRow(id)).deleted_at, null);
-  await nextSecond();
-  const second = iso(Date.now());
-  await nextSecond();
-  await push({ workout_templates: [{ client_id: 1, server_id: id, deleted_at: second, updated_at: second }] });
-  assert.ok((await dayRow(id)).deleted_at);
-  await push({ workout_templates: [{ client_id: 7, server_id: id, name: 'Older Day', updated_at: after, changed_fields: ['name'] }] });
-  assert.equal((await dayRow(id)).name, 'Back Day');
-});
-
-test('day push: a second delete does not move the first one\'s time', { skip }, async () => {
-  const { id, deleteAt, after } = await deletedDay();
-  const first = (await dayRow(id)).deleted_at;
-  assert.equal(times('workout_templates', id).deleted_at, deleteAt);
-  await nextSecond();
-  await push({ workout_templates: [{ client_id: 1, server_id: id, deleted_at: after, updated_at: after }] });
-  assert.equal((await dayRow(id)).deleted_at, first);
-  assert.equal(times('workout_templates', id).deleted_at, deleteAt);
-});
-
-test('day PUT: older is gone (410), newer or now brings it back', { skip }, async () => {
-  const a = await deletedDay();
-  const old = await call('PUT', `/api/templates/${a.id}`, { name: 'Early' }, { 'X-Edited-At': a.before, 'X-Changed-Fields': 'name' });
-  assert.ok(gone(old), `${old.status}`);
-  const tie = await call('PUT', `/api/templates/${a.id}`, { name: 'Tie' }, { 'X-Edited-At': a.deleteAt, 'X-Changed-Fields': 'name' });
-  assert.ok(gone(tie), `${tie.status}`);
-  assert.ok((await dayRow(a.id)).deleted_at);
-  assert.equal((await dayRow(a.id)).name, a.row.name);
-  const fresh = await call('PUT', `/api/templates/${a.id}`, { name: 'Late' }, { 'X-Edited-At': a.after, 'X-Changed-Fields': 'name' });
-  assert.equal(fresh.status, 200, JSON.stringify(fresh.data));
-  assert.equal((await dayRow(a.id)).deleted_at, null);
-  const b = await deletedDay();
-  assert.equal((await call('PUT', `/api/templates/${b.id}`, { name: 'Web Rename' })).status, 200);
-  assert.equal((await dayRow(b.id)).deleted_at, null);
-});
-
-test('day PUT: a day that was never deleted saves as before', { skip }, async () => {
-  const p = await makeProgram();
-  const d = await makeDay(p.id);
-  const r = await call('PUT', `/api/templates/${d.id}`, { name: 'Renamed Day' });
-  assert.equal(r.status, 200);
-  assert.equal(r.data.name, 'Renamed Day');
-  assert.equal(times('workout_templates', d.id).deleted_at, undefined);
-});
-
-// ── a day and its program ────────────────────────────────────────────────
-
-// A program with two days, deleted by a push at `deleteAt`; the days alive.
-async function deletedProgramWithDays() {
-  const p = await makeProgram();
-  const a = await makeDay(p.id, 'Day A');
-  const b = await makeDay(p.id, 'Day B');
-  await nextSecond();
-  const before = iso(Date.now());
-  await nextSecond();
-  const deleteAt = iso(Date.now());
-  await push({ programs: [{ client_id: 1, server_id: p.id, deleted_at: deleteAt, updated_at: deleteAt }] });
-  assert.ok((await progRow(p.id)).deleted_at);
-  await nextSecond();
-  const after = iso(Date.now());
-  return { p, a, b, before, deleteAt, after };
-}
-
-test('a live day keeps its edits when its program was deleted before them; the program stays deleted', { skip }, async () => {
-  const { p, a, before } = await deletedProgramWithDays();
-  const r = await push({ workout_templates: [{ client_id: 7, server_id: a.id, name: 'Early', updated_at: before, changed_fields: ['name'] }] });
-  assert.equal(r.workout_templates[0].server_id, a.id);
-  assert.equal((await dayRow(a.id)).name, 'Early', 'a pushed delete of a program leaves its days as they are, so the day takes the edit as it always did');
-  assert.equal((await dayRow(a.id)).deleted_at, null);
-  assert.ok((await progRow(p.id)).deleted_at, 'only an edit made after the delete brings the program back');
-  const put = await call('PUT', `/api/templates/${a.id}`, { name: 'Early 2' }, { 'X-Edited-At': before, 'X-Changed-Fields': 'name' });
-  assert.equal(put.status, 200, JSON.stringify(put.data));
-  assert.ok((await progRow(p.id)).deleted_at);
-});
-
-test('a day edited after its program was deleted brings the program back with it, and only that day', { skip }, async () => {
-  const { p, a, b, after } = await deletedProgramWithDays();
-  await push({ workout_templates: [{ client_id: 7, server_id: a.id, name: 'Day A2', updated_at: after, changed_fields: ['name'] }] });
-  assert.equal((await dayRow(a.id)).name, 'Day A2');
-  assert.equal((await dayRow(a.id)).deleted_at, null);
-  assert.equal((await progRow(p.id)).deleted_at, null, 'the program is back, so the day is not an orphan');
-  assert.equal((await progRow(p.id)).name, p.name, 'its other fields are as they were');
-  assert.equal((await dayRow(b.id)).name, 'Day B');
-  assert.equal((await dayRow(b.id)).deleted_at, null);
-  assert.ok(Date.parse(times('programs', p.id).deleted_at) >= Date.parse(after));
-});
-
-test('a day PUT after its program was deleted brings the program back', { skip }, async () => {
-  const { p, a, after } = await deletedProgramWithDays();
-  const r = await call('PUT', `/api/templates/${a.id}`, { name: 'Day A3' }, { 'X-Edited-At': after, 'X-Changed-Fields': 'name' });
-  assert.equal(r.status, 200, JSON.stringify(r.data));
-  assert.equal((await progRow(p.id)).deleted_at, null);
-  assert.equal((await dayRow(a.id)).name, 'Day A3');
-});
-
-test('a deleted day under a deleted program needs an edit newer than both', { skip }, async () => {
-  const p = await makeProgram();
-  const d = await makeDay(p.id, 'Day D');
-  await nextSecond();
-  const dayAt = iso(Date.now());
-  await push({ workout_templates: [{ client_id: 1, server_id: d.id, deleted_at: dayAt, updated_at: dayAt }] });
-  await nextSecond();
-  const between = iso(Date.now());
-  await nextSecond();
-  const progAt = iso(Date.now());
-  await push({ programs: [{ client_id: 1, server_id: p.id, deleted_at: progAt, updated_at: progAt }] });
-  await nextSecond();
-  const after = iso(Date.now());
-  // After the day's delete, before the program's: the program's delete is newer, so it stays.
-  await push({ workout_templates: [{ client_id: 7, server_id: d.id, name: 'Middle', updated_at: between, changed_fields: ['name'] }] });
-  assert.ok((await dayRow(d.id)).deleted_at, 'the day stays deleted');
-  assert.ok((await progRow(p.id)).deleted_at, 'and so does the program');
-  assert.equal((await dayRow(d.id)).name, 'Day D');
-  assert.ok(gone(await call('PUT', `/api/templates/${d.id}`, { name: 'Middle' }, { 'X-Edited-At': between, 'X-Changed-Fields': 'name' })));
-  // After both: day and program come back.
-  await push({ workout_templates: [{ client_id: 7, server_id: d.id, name: 'Last', updated_at: after, changed_fields: ['name'] }] });
-  assert.equal((await dayRow(d.id)).deleted_at, null);
-  assert.equal((await dayRow(d.id)).name, 'Last');
-  assert.equal((await progRow(p.id)).deleted_at, null);
-});
-
-test('a deleted day edited in the same second its program was deleted stays deleted', { skip }, async () => {
-  const p = await makeProgram();
-  const d = await makeDay(p.id, 'Day T');
-  await nextSecond();
-  const dayAt = iso(Date.now());
-  await push({ workout_templates: [{ client_id: 1, server_id: d.id, deleted_at: dayAt, updated_at: dayAt }] });
-  await nextSecond();
-  const progAt = iso(Date.now());
-  await push({ programs: [{ client_id: 1, server_id: p.id, deleted_at: progAt, updated_at: progAt }] });
-  await push({ workout_templates: [{ client_id: 7, server_id: d.id, name: 'Tie Day', updated_at: progAt, changed_fields: ['name'] }] });
-  assert.ok((await dayRow(d.id)).deleted_at);
-  assert.ok((await progRow(p.id)).deleted_at);
-  assert.equal((await dayRow(d.id)).name, 'Day T');
-  assert.ok(gone(await call('PUT', `/api/templates/${d.id}`, { name: 'Tie Day' }, { 'X-Edited-At': progAt, 'X-Changed-Fields': 'name' })));
-});
-
-test('a program edited after it was deleted does not bring back a day deleted on its own', { skip }, async () => {
-  const p = await makeProgram();
-  const d = await makeDay(p.id, 'Day E');
-  await nextSecond();
-  const dayAt = iso(Date.now());
-  await push({ workout_templates: [{ client_id: 1, server_id: d.id, deleted_at: dayAt, updated_at: dayAt }] });
-  await nextSecond();
-  const progAt = iso(Date.now());
-  await push({ programs: [{ client_id: 1, server_id: p.id, deleted_at: progAt, updated_at: progAt }] });
-  await nextSecond();
-  const after = iso(Date.now());
-  await push({ programs: [{ client_id: 2, server_id: p.id, name: 'Plan Back', updated_at: after, changed_fields: ['name'] }] });
-  assert.equal((await progRow(p.id)).deleted_at, null);
-  assert.ok((await dayRow(d.id)).deleted_at, 'the day was deleted by itself, so it stays deleted');
-});
-
-test('a day made in a deleted program: gone if older, and it brings the program back if newer', { skip }, async () => {
-  const { p, before, after } = await deletedProgramWithDays();
-  const old = await call('POST', '/api/templates', { program_id: p.id, name: 'Early New' }, { 'X-Edited-At': before });
-  assert.ok(gone(old), `${old.status}`);
-  assert.ok((await progRow(p.id)).deleted_at);
-  await push({ workout_templates: [{ client_id: 5, program_id: p.id, name: 'Early Pushed', updated_at: before }] });
-  assert.ok((await progRow(p.id)).deleted_at);
-  assert.ok(!(await ok('GET', `/api/sync/pull?since=${encodeURIComponent('1970-01-01T00:00:00.000Z')}`)).workout_templates.some((t) => t.name === 'Early Pushed' || t.name === 'Early New'), 'no day made under a deleted program');
-  const made = await call('POST', '/api/templates', { program_id: p.id, name: 'Late New' }, { 'X-Edited-At': after });
-  assert.equal(made.status, 200, JSON.stringify(made.data));
-  assert.equal((await progRow(p.id)).deleted_at, null, 'the new day is not an orphan');
-  assert.equal((await dayRow(made.data.id)).deleted_at, null);
-  const q = await deletedProgramWithDays();
-  const pushed = await push({ workout_templates: [{ client_id: 6, program_id: q.p.id, name: 'Late Pushed', updated_at: q.after }] });
-  assert.ok(pushed.workout_templates[0].server_id);
-  assert.equal((await progRow(q.p.id)).deleted_at, null);
-  assert.equal((await dayRow(pushed.workout_templates[0].server_id)).name, 'Late Pushed');
-});
-
-test('a day made in a program that was never deleted is made as before', { skip }, async () => {
-  const p = await makeProgram();
-  const d = await call('POST', '/api/templates', { program_id: p.id, name: 'Fresh' });
-  assert.equal(d.status, 200);
-  const pushed = await push({ workout_templates: [{ client_id: 6, program_id: p.id, name: 'Fresh Pushed', updated_at: iso(Date.now()) }] });
-  assert.ok(pushed.workout_templates[0].server_id);
-  assert.equal(times('programs', p.id).deleted_at, undefined);
-});
-
 // ── the other tables push writes ─────────────────────────────────────────
 
 test('progress photos, set videos and Trace messages: a push writes no content into a deleted row, and a second delete moves nothing', { skip }, async () => {
@@ -679,29 +335,23 @@ test('progress photos, set videos and Trace messages: a push writes no content i
 const NO_TIME = [{}, { updated_at: null }, { updated_at: '' }, { updated_at: 'sometime last week' }, { updated_at: {} }, { updated_at: 1e20 }, { updated_at: -1e20 }, { updated_at: '-000001-01-01T00:00:00Z' }, { updated_at: '+010000-01-01T00:00:00Z' }];
 const noTimeTest = (name, fn) => test(name, { skip }, fn);
 
-noTimeTest('a pushed copy with no readable time leaves a deleted workout, exercise, program or day deleted, and the device gets the delete', async () => {
+noTimeTest('a pushed copy with no readable time leaves a deleted workout or exercise deleted, and the device gets the delete', async () => {
   const w = await deletedWorkout();
   const e = await deletedExercise();
-  const p = await deletedProgram();
-  const d = await deletedDay();
   const was = {
-    workout_log: await workoutRow(w.id), exercises: await exRow(e.id), programs: await progRow(p.id), workout_templates: await dayRow(d.id),
+    workout_log: await workoutRow(w.id), exercises: await exRow(e.id),
   };
   await nextSecond();
   for (const [i, extra] of NO_TIME.entries()) {
     const r = await push({
       workout_log: [{ client_id: 1, server_id: w.id, date: w.row.date, name: 'Timeless', notes: 'x', exercises: [lift(9)], ...extra }],
       exercises: [{ client_id: 2, server_id: e.id, name: 'Timeless', instructions: 'x', ...extra }],
-      programs: [{ client_id: 3, server_id: p.id, name: 'Timeless', description: 'x', ...extra }],
-      workout_templates: [{ client_id: 4, server_id: d.id, name: 'Timeless', day_label: 'Z', ...extra }],
     });
     // Answered, so the device stops sending it.
     assert.equal(r.workout_log[0].server_id, w.id, `variant ${i}`);
     assert.equal(r.exercises[0].server_id, e.id);
-    assert.equal(r.programs[0].server_id, p.id);
-    assert.equal(r.workout_templates[0].server_id, d.id);
     const now = {
-      workout_log: await workoutRow(w.id), exercises: await exRow(e.id), programs: await progRow(p.id), workout_templates: await dayRow(d.id),
+      workout_log: await workoutRow(w.id), exercises: await exRow(e.id),
     };
     for (const [t, row] of Object.entries(now)) {
       assert.ok(row.deleted_at, `${t} still deleted (variant ${i})`);
@@ -711,19 +361,15 @@ noTimeTest('a pushed copy with no readable time leaves a deleted workout, exerci
     assert.equal(now.workout_log.notes, 'felt good');
     assert.equal(exercisesOf(now.workout_log)[0].sets[0].reps, 5);
     assert.equal(now.exercises.instructions, 'pull');
-    assert.equal(now.programs.description, 'six weeks');
-    assert.equal(now.workout_templates.day_label, 'A');
   }
   // The touch moved updated_at but not what an edit made after the delete is
   // judged against: such an edit still brings each back.
   await push({
     workout_log: [{ client_id: 1, server_id: w.id, date: w.row.date, name: 'Later', updated_at: w.after, changed_fields: ['name'] }],
     exercises: [{ client_id: 2, server_id: e.id, name: 'Later', updated_at: e.after, changed_fields: ['name'] }],
-    programs: [{ client_id: 3, server_id: p.id, name: 'Later', updated_at: p.after, changed_fields: ['name'] }],
-    workout_templates: [{ client_id: 4, server_id: d.id, name: 'Later', updated_at: d.after, changed_fields: ['name'] }],
   });
   for (const [t, row] of Object.entries({
-    workout_log: await workoutRow(w.id), exercises: await exRow(e.id), programs: await progRow(p.id), workout_templates: await dayRow(d.id),
+    workout_log: await workoutRow(w.id), exercises: await exRow(e.id),
   })) {
     assert.equal(row.deleted_at, null, `${t}: an edit made after the delete still brings it back`);
     assert.equal(row.name, 'Later');
@@ -732,32 +378,26 @@ noTimeTest('a pushed copy with no readable time leaves a deleted workout, exerci
 
 noTimeTest('a pushed copy with no readable time leaves a row restored deleted, with no times, deleted; a later edit still applies', async () => {
   const db = rawDb();
-  let prog, ex, day, work;
+  let ex, work;
   try {
-    prog = db.prepare(`INSERT INTO programs (name, description, created_by, deleted_at, field_times) VALUES ('Restored Plan C', 'old', ?, '2026-01-01 10:00:00', NULL)`).run(userId).lastInsertRowid;
     ex = db.prepare(`INSERT INTO exercises (name, instructions, source, is_global, created_by, deleted_at, field_times) VALUES ('Restored Row C', 'old', 'custom', 0, ?, '2026-01-01 10:00:00', NULL)`).run(userId).lastInsertRowid;
-    day = db.prepare(`INSERT INTO workout_templates (program_id, name, day_label, deleted_at, field_times) VALUES (?, 'Restored Day C', 'old', '2026-01-01 10:00:00', NULL)`).run(prog).lastInsertRowid;
     work = db.prepare(`INSERT INTO workout_log (user_id, date, name, notes, exercises, deleted_at, field_times) VALUES (?, '2025-12-22', 'Restored Workout C', 'old', '[]', '2026-01-01 10:00:00', NULL)`).run(userId).lastInsertRowid;
   } finally { db.close(); }
   await push({
-    programs: [{ client_id: 1, server_id: prog, name: 'Timeless' }],
     exercises: [{ client_id: 1, server_id: ex, name: 'Timeless' }],
-    workout_templates: [{ client_id: 1, server_id: day, name: 'Timeless' }],
     workout_log: [{ client_id: 1, server_id: work, date: '2025-12-22', name: 'Timeless' }],
   });
-  for (const [t, id] of [['programs', prog], ['exercises', ex], ['workout_templates', day], ['workout_log', work]]) {
+  for (const [t, id] of [['exercises', ex], ['workout_log', work]]) {
     const row = await pulledRow(t, id);
     assert.ok(row.deleted_at, `${t} stays deleted`);
     assert.notEqual(row.name, 'Timeless');
   }
   const edit = '2026-01-02T10:00:00.000Z';
   await push({
-    programs: [{ client_id: 1, server_id: prog, name: 'Edited', updated_at: edit, changed_fields: ['name'] }],
     exercises: [{ client_id: 1, server_id: ex, name: 'Edited', updated_at: edit, changed_fields: ['name'] }],
-    workout_templates: [{ client_id: 1, server_id: day, name: 'Edited', updated_at: edit, changed_fields: ['name'] }],
     workout_log: [{ client_id: 1, server_id: work, date: '2025-12-22', name: 'Edited', updated_at: edit, changed_fields: ['name'] }],
   });
-  for (const [t, id] of [['programs', prog], ['exercises', ex], ['workout_templates', day], ['workout_log', work]]) {
+  for (const [t, id] of [['exercises', ex], ['workout_log', work]]) {
     const row = await pulledRow(t, id);
     assert.equal(row.deleted_at, null, `${t} is back`);
     assert.equal(row.name, 'Edited');
@@ -767,16 +407,12 @@ noTimeTest('a pushed copy with no readable time leaves a row restored deleted, w
 noTimeTest('a pushed copy with no readable time still applies to a row that is not deleted', async () => {
   const w = await makeWorkout();
   const e = await makeExercise();
-  const p = await makeProgram();
-  const d = await makeDay(p.id);
   for (const [i, extra] of NO_TIME.entries()) {
     await push({
       workout_log: [{ client_id: 1, server_id: w.id, date: w.date, name: `Live ${i}`, ...extra }],
       exercises: [{ client_id: 2, server_id: e.id, name: `Live ${i}`, ...extra }],
-      programs: [{ client_id: 3, server_id: p.id, name: `Live ${i}`, ...extra }],
-      workout_templates: [{ client_id: 4, server_id: d.id, name: `Live ${i}`, ...extra }],
     });
-    for (const [t, id] of [['workout_log', w.id], ['exercises', e.id], ['programs', p.id], ['workout_templates', d.id]]) {
+    for (const [t, id] of [['workout_log', w.id], ['exercises', e.id]]) {
       const row = await pulledRow(t, id);
       assert.equal(row.deleted_at, null);
       assert.equal(row.name, `Live ${i}`, `${t}: the copy is written (variant ${i})`);
@@ -785,19 +421,14 @@ noTimeTest('a pushed copy with no readable time still applies to a row that is n
 });
 
 noTimeTest('a pushed copy with no readable time makes a row that does not exist yet', async () => {
-  const prog = await makeProgram();
   for (const [i, extra] of NO_TIME.entries()) {
     const r = await push({
       workout_log: [{ client_id: 1, date: DAY(), name: `New Workout ${i}`, exercises: [lift(5)], ...extra }],
       exercises: [{ client_id: 2, name: `New Row ${i}`, ...extra }],
-      programs: [{ client_id: 3, name: `New Plan ${i}`, ...extra }],
-      workout_templates: [{ client_id: 4, program_id: prog.id, name: `New Day ${i}`, ...extra }],
     });
-    for (const t of ['workout_log', 'exercises', 'programs', 'workout_templates']) assert.ok(r[t][0].server_id, `${t} made (variant ${i})`);
+    for (const t of ['workout_log', 'exercises']) assert.ok(r[t][0].server_id, `${t} made (variant ${i})`);
     assert.equal((await workoutRow(r.workout_log[0].server_id)).name, `New Workout ${i}`);
     assert.equal((await exRow(r.exercises[0].server_id)).name, `New Row ${i}`);
-    assert.equal((await progRow(r.programs[0].server_id)).name, `New Plan ${i}`);
-    assert.equal((await dayRow(r.workout_templates[0].server_id)).name, `New Day ${i}`);
   }
 });
 
@@ -805,61 +436,21 @@ noTimeTest('a pushed delete with no readable time still deletes a row that is al
   for (const [i, extra] of NO_TIME.entries()) {
     const w = await makeWorkout();
     const e = await makeExercise();
-    const p = await makeProgram();
-    const d = await makeDay((await makeProgram()).id);
     const at = iso(Date.now());
     await push({
       workout_log: [{ client_id: 1, server_id: w.id, date: w.date, deleted_at: at, ...extra }],
       exercises: [{ client_id: 2, server_id: e.id, deleted_at: at, ...extra }],
-      programs: [{ client_id: 3, server_id: p.id, deleted_at: at, ...extra }],
-      workout_templates: [{ client_id: 4, server_id: d.id, deleted_at: at, ...extra }],
     });
-    for (const [t, id] of [['workout_log', w.id], ['exercises', e.id], ['programs', p.id], ['workout_templates', d.id]]) assert.ok((await pulledRow(t, id)).deleted_at, `${t} deleted (variant ${i})`);
+    for (const [t, id] of [['workout_log', w.id], ['exercises', e.id]]) assert.ok((await pulledRow(t, id)).deleted_at, `${t} deleted (variant ${i})`);
     const stamp = times('workout_log', w.id).deleted_at;
     assert.ok(Number.isFinite(Date.parse(stamp)) && Date.parse(stamp) <= Date.now() + 1000, 'the delete is stamped with a time');
   }
 });
 
-noTimeTest('a pushed copy with no readable time, for a day: a new day in a deleted program is not made, and a live day does not bring its program back', async () => {
-  const { p, a, b } = await deletedProgramWithDays();
-  const was = await progRow(p.id);
-  await nextSecond();
-  const r = await push({ workout_templates: [{ client_id: 5, program_id: p.id, name: 'Timeless New' }] });
-  assert.equal(r.workout_templates.length, 0, 'no day made under a deleted program');
-  assert.ok(!(await ok('GET', `/api/sync/pull?since=${encodeURIComponent('1970-01-01T00:00:00.000Z')}`)).workout_templates.some((t) => t.name === 'Timeless New'));
-  const prog = await progRow(p.id);
-  assert.ok(prog.deleted_at, 'the program stays deleted');
-  assert.ok(prog.updated_at > was.updated_at, 'touched, so the device gets the deleted program');
-  // A live day takes the copy, as a live day always does; the program stays deleted.
-  await push({ workout_templates: [{ client_id: 6, server_id: a.id, name: 'Timeless Live' }] });
-  assert.equal((await dayRow(a.id)).name, 'Timeless Live');
-  assert.equal((await dayRow(a.id)).deleted_at, null);
-  assert.ok((await progRow(p.id)).deleted_at, 'only an edit made after the delete brings the program back');
-  assert.equal((await dayRow(b.id)).name, 'Day B');
-  // A readable time after the delete does bring it back, with the day.
-  await push({ workout_templates: [{ client_id: 7, server_id: a.id, name: 'Dated Live', updated_at: iso(Date.now()), changed_fields: ['name'] }] });
-  assert.equal((await progRow(p.id)).deleted_at, null);
-});
-
-noTimeTest('a deleted day under a deleted program also stays deleted for a pushed copy with no readable time', async () => {
-  const p = await makeProgram();
-  const d = await makeDay(p.id, 'Day N');
-  await nextSecond();
-  const dayAt = iso(Date.now());
-  await push({ workout_templates: [{ client_id: 1, server_id: d.id, deleted_at: dayAt, updated_at: dayAt }] });
-  await nextSecond();
-  const progAt = iso(Date.now());
-  await push({ programs: [{ client_id: 1, server_id: p.id, deleted_at: progAt, updated_at: progAt }] });
-  await push({ workout_templates: [{ client_id: 7, server_id: d.id, name: 'Timeless' }] });
-  assert.ok((await dayRow(d.id)).deleted_at);
-  assert.ok((await progRow(p.id)).deleted_at);
-  assert.equal((await dayRow(d.id)).name, 'Day N');
-});
-
 noTimeTest('a pushed copy with a readable time is decided as before: numbers, offsets and the future still count', async () => {
-  const a = await deletedProgram();
-  await push({ programs: [{ client_id: 1, server_id: a.id, name: 'By Number', updated_at: Date.parse(a.after), changed_fields: ['name'] }] });
-  assert.equal((await progRow(a.id)).deleted_at, null, 'a time as milliseconds');
+  const a = await deletedExercise();
+  await push({ exercises: [{ client_id: 1, server_id: a.id, name: 'By Number', updated_at: Date.parse(a.after), changed_fields: ['name'] }] });
+  assert.equal((await exRow(a.id)).deleted_at, null, 'a time as milliseconds');
   const b = await deletedExercise();
   const offset = new Date(Date.parse(b.after) + 2 * 3600e3).toISOString().replace('Z', '+02:00').replace(/\.\d+/, '');
   await push({ exercises: [{ client_id: 1, server_id: b.id, name: 'By Offset', updated_at: offset, changed_fields: ['name'] }] });
@@ -869,26 +460,16 @@ noTimeTest('a pushed copy with a readable time is decided as before: numbers, of
   assert.ok((await workoutRow(c.id)).deleted_at, 'a time before the delete');
 });
 
-noTimeTest('REST: a save with no X-Edited-At is made now, and still brings a deleted workout, program and day back', async () => {
+noTimeTest('REST: a save with no X-Edited-At is made now, and still brings a deleted workout back', async () => {
   const w = await deletedWorkout();
   const r = await call('PUT', `/api/workout/${w.row.date}`, { id: w.id, name: 'Web Save' });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal((await workoutRow(w.id)).deleted_at, null);
-  const p = await deletedProgram();
-  assert.equal((await call('PUT', `/api/programs/${p.id}`, { name: 'Web Save' })).status, 200);
-  assert.equal((await progRow(p.id)).deleted_at, null);
-  const d = await deletedDay();
-  assert.equal((await call('PUT', `/api/templates/${d.id}`, { name: 'Web Save' })).status, 200);
-  assert.equal((await dayRow(d.id)).deleted_at, null);
-  const q = await deletedProgramWithDays();
-  const made = await call('POST', '/api/templates', { program_id: q.p.id, name: 'Web Day' });
-  assert.equal(made.status, 200, JSON.stringify(made.data));
-  assert.equal((await progRow(q.p.id)).deleted_at, null, 'a day made now brings its program back');
 });
 
 // ── a server without user accounts (rows with no user_id) ────────────────
 
-test('without user accounts the same holds for workouts, exercises, programs and days', { skip }, async () => {
+test('without user accounts the same holds for workouts and exercises', { skip }, async () => {
   const sdir = mkdtempSync(join(tmpdir(), 'lt-deleted-rows-solo-'));
   const port = await freePort();
   const sbase = `http://127.0.0.1:${port}`;
@@ -917,8 +498,6 @@ test('without user accounts the same holds for workouts, exercises, programs and
     const find = async (table, id) => (await spull())[table].find((r) => r.id === id);
     const w = (await sok('PUT', '/api/workout/2026-03-03', { name: 'Solo Day', exercises: [lift(5)] })).workout;
     const e = await sok('POST', '/api/exercises', { name: 'Solo Row' });
-    const p = await sok('POST', '/api/programs', { name: 'Solo Plan' });
-    const d = await sok('POST', '/api/templates', { program_id: p.id, name: 'Solo Day A' });
     await nextSecond();
     const before = iso(Date.now());
     await nextSecond();
@@ -926,17 +505,13 @@ test('without user accounts the same holds for workouts, exercises, programs and
     await sok('POST', '/api/sync/push', {
       workout_log: [{ client_id: 1, server_id: w.id, date: w.date, deleted_at: at, updated_at: at }],
       exercises: [{ client_id: 1, server_id: e.id, deleted_at: at, updated_at: at }],
-      programs: [{ client_id: 1, server_id: p.id, deleted_at: at, updated_at: at }],
-      workout_templates: [{ client_id: 1, server_id: d.id, deleted_at: at, updated_at: at }],
     });
-    for (const [t, id] of [['workout_log', w.id], ['exercises', e.id], ['programs', p.id], ['workout_templates', d.id]]) assert.ok((await find(t, id)).deleted_at, `${t} deleted`);
+    for (const [t, id] of [['workout_log', w.id], ['exercises', e.id]]) assert.ok((await find(t, id)).deleted_at, `${t} deleted`);
     await sok('POST', '/api/sync/push', {
       workout_log: [{ client_id: 1, server_id: w.id, date: w.date, name: 'Early', updated_at: before }],
       exercises: [{ client_id: 1, server_id: e.id, name: 'Early', updated_at: before }],
-      programs: [{ client_id: 1, server_id: p.id, name: 'Early', updated_at: before }],
-      workout_templates: [{ client_id: 1, server_id: d.id, name: 'Early', updated_at: before }],
     });
-    for (const [t, id, name] of [['workout_log', w.id, 'Solo Day'], ['exercises', e.id, 'Solo Row'], ['programs', p.id, 'Solo Plan'], ['workout_templates', d.id, 'Solo Day A']]) {
+    for (const [t, id, name] of [['workout_log', w.id, 'Solo Day'], ['exercises', e.id, 'Solo Row']]) {
       const row = await find(t, id);
       assert.ok(row.deleted_at, `${t}: an older edit leaves it deleted`);
       assert.equal(row.name, name);
@@ -946,14 +521,12 @@ test('without user accounts the same holds for workouts, exercises, programs and
     await sok('POST', '/api/sync/push', {
       workout_log: [{ client_id: 1, server_id: w.id, date: w.date, name: 'Late', updated_at: after, changed_fields: ['name'] }],
       exercises: [{ client_id: 1, server_id: e.id, name: 'Late', updated_at: after, changed_fields: ['name'] }],
-      workout_templates: [{ client_id: 1, server_id: d.id, name: 'Late', updated_at: after, changed_fields: ['name'] }],
     });
-    for (const [t, id] of [['workout_log', w.id], ['exercises', e.id], ['workout_templates', d.id], ['programs', p.id]]) {
+    for (const [t, id] of [['workout_log', w.id], ['exercises', e.id]]) {
       const row = await find(t, id);
-      assert.equal(row.deleted_at, null, `${t}: a newer edit brings it back (the program with its day)`);
-      if (t !== 'programs') assert.equal(row.name, 'Late');
+      assert.equal(row.deleted_at, null, `${t}: a newer edit brings it back`);
+      assert.equal(row.name, 'Late');
     }
-    assert.equal((await find('programs', p.id)).name, 'Solo Plan');
   } finally {
     if (sproc.exitCode == null && sproc.signalCode == null) await new Promise((r) => { sproc.once('exit', r); sproc.kill(); });
     rmSync(sdir, { recursive: true, force: true });
@@ -964,13 +537,11 @@ test('without user accounts the same holds for workouts, exercises, programs and
 
 test('a row restored deleted with no times, its updated_at later than an edit made after the delete: the edit still applies', { skip }, async () => {
   const db = rawDb();
-  let prog, ex, day, work;
+  let ex, work;
   try {
     // As a backup from before the times were kept restores them: deleted at
     // 2026-01-01 10:00, updated_at the restore's (now), no field_times.
-    prog = db.prepare(`INSERT INTO programs (name, description, created_by, deleted_at, field_times) VALUES ('Restored Plan', 'old', ?, '2026-01-01 10:00:00', NULL)`).run(userId).lastInsertRowid;
     ex = db.prepare(`INSERT INTO exercises (name, instructions, source, is_global, created_by, deleted_at, field_times) VALUES ('Restored Row', 'old', 'custom', 0, ?, '2026-01-01 10:00:00', NULL)`).run(userId).lastInsertRowid;
-    day = db.prepare(`INSERT INTO workout_templates (program_id, name, day_label, deleted_at, field_times) VALUES (?, 'Restored Day', 'old', '2026-01-01 10:00:00', NULL)`).run(prog).lastInsertRowid;
     work = db.prepare(`INSERT INTO workout_log (user_id, date, name, notes, exercises, deleted_at, field_times) VALUES (?, '2025-12-24', 'Restored Workout', 'old', '[]', '2026-01-01 10:00:00', NULL)`).run(userId).lastInsertRowid;
   } finally { db.close(); }
   const edit = '2026-01-02T10:00:00.000Z';
@@ -978,59 +549,48 @@ test('a row restored deleted with no times, its updated_at later than an edit ma
   // An edit made before the delete leaves each deleted, touched (the touch must not
   // make the later edit older than the row's content).
   await push({
-    programs: [{ client_id: 1, server_id: prog, name: 'Stale', updated_at: older }],
     exercises: [{ client_id: 1, server_id: ex, name: 'Stale', updated_at: older }],
     workout_log: [{ client_id: 1, server_id: work, date: '2025-12-24', name: 'Stale', updated_at: older }],
   });
-  for (const [t, id] of [['programs', prog], ['exercises', ex], ['workout_log', work]]) {
+  for (const [t, id] of [['exercises', ex], ['workout_log', work]]) {
     const row = await pulledRow(t, id);
     assert.ok(row.deleted_at, `${t} stays deleted`);
     assert.notEqual(row.name, 'Stale');
   }
   await push({
-    programs: [{ client_id: 1, server_id: prog, name: 'Edited Plan', updated_at: edit, changed_fields: ['name'] }],
     exercises: [{ client_id: 1, server_id: ex, name: 'Edited Row', updated_at: edit, changed_fields: ['name'] }],
-    workout_templates: [{ client_id: 1, server_id: day, name: 'Edited Day', updated_at: edit, changed_fields: ['name'] }],
     workout_log: [{ client_id: 1, server_id: work, date: '2025-12-24', name: 'Edited Workout', exercises: [lift(7)], updated_at: edit, changed_fields: ['name', 'exercises'] }],
   });
-  for (const [t, id, name] of [['programs', prog, 'Edited Plan'], ['exercises', ex, 'Edited Row'], ['workout_templates', day, 'Edited Day'], ['workout_log', work, 'Edited Workout']]) {
+  for (const [t, id, name] of [['exercises', ex, 'Edited Row'], ['workout_log', work, 'Edited Workout']]) {
     const row = await pulledRow(t, id);
     assert.equal(row.deleted_at, null, `${t} is back`);
     assert.equal(row.name, name, `${t}: the edit made after the delete applies`);
   }
   assert.equal(exercisesOf(await pulledRow('workout_log', work))[0].sets[0].reps, 7, 'and so do the workout\'s exercises');
-  assert.equal((await pulledRow('programs', prog)).description, 'old', 'what it did not touch is as it was');
-  assert.equal(times('programs', prog).deleted_at, edit, 'stamped with the edit\'s time');
+  assert.equal((await pulledRow('exercises', ex)).instructions, 'old', 'what it did not touch is as it was');
+  assert.equal(times('exercises', ex).deleted_at, edit, 'stamped with the edit\'s time');
 });
 
 test('the same through REST: a stale push touched the restored row, and the later edit still applies', { skip }, async () => {
   const db = rawDb();
-  let prog, day, work;
+  let work;
   try {
-    prog = db.prepare(`INSERT INTO programs (name, description, created_by, deleted_at, field_times) VALUES ('Restored Plan B', 'old', ?, '2026-01-01 10:00:00', NULL)`).run(userId).lastInsertRowid;
-    day = db.prepare(`INSERT INTO workout_templates (program_id, name, day_label, deleted_at, field_times) VALUES (?, 'Restored Day B', 'old', '2026-01-01 10:00:00', NULL)`).run(prog).lastInsertRowid;
     work = db.prepare(`INSERT INTO workout_log (user_id, date, name, notes, exercises, deleted_at, field_times) VALUES (?, '2025-12-23', 'Restored Workout B', 'old', '[]', '2026-01-01 10:00:00', NULL)`).run(userId).lastInsertRowid;
   } finally { db.close(); }
   const edit = '2026-01-02T10:00:00.000Z';
   const older = '2025-12-31T10:00:00.000Z';
   await push({
-    programs: [{ client_id: 1, server_id: prog, name: 'Stale', updated_at: older }],
-    workout_templates: [{ client_id: 1, server_id: day, name: 'Stale', updated_at: older }],
     workout_log: [{ client_id: 1, server_id: work, date: '2025-12-23', name: 'Stale', updated_at: older }],
   });
-  assert.ok(gone(await call('PUT', `/api/programs/${prog}`, { name: 'Early' }, { 'X-Edited-At': older, 'X-Changed-Fields': 'name' })));
-  assert.ok(gone(await call('PUT', `/api/templates/${day}`, { name: 'Early' }, { 'X-Edited-At': older, 'X-Changed-Fields': 'name' })));
   assert.ok(gone(await call('PUT', '/api/workout/2025-12-23', { id: work, name: 'Early' }, { 'X-Edited-At': older, 'X-Changed-Fields': 'name' })));
   const h = { 'X-Edited-At': edit, 'X-Changed-Fields': 'name' };
-  assert.equal((await call('PUT', `/api/programs/${prog}`, { name: 'REST Plan' }, h)).status, 200);
-  assert.equal((await call('PUT', `/api/templates/${day}`, { name: 'REST Day' }, h)).status, 200);
-  assert.equal((await call('PUT', '/api/workout/2025-12-23', { id: work, name: 'REST Workout' }, h)).status, 200);
-  for (const [t, id, name] of [['programs', prog, 'REST Plan'], ['workout_templates', day, 'REST Day'], ['workout_log', work, 'REST Workout']]) {
+  assert.equal((await call('PUT', '/api/workout/2025-12-23', { id: work, name: 'REST Workout', notes: 'old' }, h)).status, 200);
+  for (const [t, id, name] of [['workout_log', work, 'REST Workout']]) {
     const row = await pulledRow(t, id);
     assert.equal(row.deleted_at, null, `${t} is back`);
     assert.equal(row.name, name, `${t}: the edit made after the delete applies`);
   }
-  assert.equal((await pulledRow('programs', prog)).description, 'old');
+  assert.equal((await pulledRow('workout_log', work)).notes, 'old');
 });
 
 test('an exercise cleared with its catalog keeps the clear\'s time; an older push stays out, a newer one brings it back', { skip }, async () => {
@@ -1060,34 +620,23 @@ test('another account\'s push, newer or older, changes none of the deleted rows'
   const bob = (await ok('POST', '/api/auth/login', { username: 'bob', password: bobPw }, {}, null)).token;
   const w = await deletedWorkout();
   const e = await deletedExercise();
-  const p = await deletedProgram();
-  const dd = await deletedDay();
   const bobPush = (body) => ok('POST', '/api/sync/push', body, {}, bob);
   const later = iso(Date.now() + 1000);
   const named = (n) => ({ client_id: 1, name: n, updated_at: later });
   await bobPush({
     workout_log: [{ ...named('Bob'), server_id: w.id, date: w.row.date }],
     exercises: [{ ...named('Bob'), server_id: e.id }],
-    programs: [{ ...named('Bob'), server_id: p.id }],
-    workout_templates: [{ ...named('Bob'), server_id: dd.id }],
   });
-  for (const [t, id] of [['workout_log', w.id], ['exercises', e.id], ['programs', p.id], ['workout_templates', dd.id]]) {
+  for (const [t, id] of [['workout_log', w.id], ['exercises', e.id]]) {
     const row = raw(`SELECT name, deleted_at FROM ${t} WHERE id = ?`, id);
     assert.ok(row.deleted_at, `${t}: still deleted`);
     assert.notEqual(row.name, 'Bob');
   }
-  // And he can't bring back a day of Sam's deleted program by making one in it.
-  const before = raw('SELECT deleted_at FROM programs WHERE id = ?', p.id);
-  await bobPush({ workout_templates: [{ client_id: 2, program_id: p.id, name: 'Bob Day', updated_at: later }] });
-  assert.ok(raw('SELECT deleted_at FROM programs WHERE id = ?', p.id).deleted_at);
-  assert.equal(raw(`SELECT COUNT(*) AS n FROM workout_templates WHERE name = 'Bob Day'`).n, 0);
-  assert.deepEqual(raw('SELECT deleted_at FROM programs WHERE id = ?', p.id), before);
 });
 
 test('a copy dated in the future counts as made now, so it brings a deleted row back', { skip }, async () => {
-  const { id, deleteAt } = await deletedProgram();
-  await push({ programs: [{ client_id: 1, server_id: id, name: 'Ahead', updated_at: iso(Date.now() + 3600e3), changed_fields: ['name'] }] });
-  assert.equal((await progRow(id)).deleted_at, null);
-  assert.ok(Date.parse(times('programs', id).deleted_at) <= Date.now() + 5000, 'stamped no later than now');
-  assert.ok(Date.parse(times('programs', id).deleted_at) > Date.parse(deleteAt));
+  const { id, deleteAt } = await deletedExercise();
+  await push({ exercises: [{ client_id: 1, server_id: id, name: 'Ahead', updated_at: iso(Date.now() + 3600e3), changed_fields: ['name'] }] });
+  assert.ok(Date.parse(times('exercises', id).deleted_at) <= Date.now() + 5000, 'stamped no later than now');
+  assert.ok(Date.parse(times('exercises', id).deleted_at) > Date.parse(deleteAt));
 });

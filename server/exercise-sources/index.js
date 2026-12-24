@@ -75,8 +75,7 @@ export async function importSource(id, opts = {}) {
 
 /** Soft-delete every globally-seeded exercise tagged with this source.
  *  Hard-delete would orphan `exercise_id` references sitting in
- *  workout_log / workout_templates JSON blobs;
- *  Muscle Balance then buckets every affected set as `other` and per-
+ *  workout_log JSON blobs; Muscle Balance then buckets every affected set as `other` and per-
  *  exercise progress returns empty (issue #49). Soft-delete keeps the
  *  row (and its `id`) intact; the pre-checks in the seeders resurrect
  *  it on the next matching import instead of inserting a new row.

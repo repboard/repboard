@@ -10,7 +10,6 @@ Current set:
 
 - `01-diary.png` — Diary
 - `02-exercises.png` — Exercises library
-- `03-programs.png` — Programs
 - `04-statistics.png` — Statistics overview
 - `05-radio.png` — Radio player
 - `06-trace.png` — Trace AI FAB / chat panel

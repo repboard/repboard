@@ -92,8 +92,7 @@ export function installApiFetch() {
 
 // Paths that are safe to serve from the local SQLite cache first when in
 // native+server mode. The list is high-volume / latency-sensitive endpoints
-// the user navigates through repeatedly — diary, exercise picker, programs,
-// stats. Background sync keeps the cache fresh; on each local-first hit we
+// the user navigates through repeatedly — diary, exercise picker, stats. Background sync keeps the cache fresh; on each local-first hit we
 // also kick a debounced pullSnapshot so subsequent visits stay current.
 const LOCAL_FIRST_GET_PATTERNS = [
   /^\/api\/workout\/\d{4}-\d{2}-\d{2}(\?|$)/,    // Diary entry by date
@@ -101,9 +100,6 @@ const LOCAL_FIRST_GET_PATTERNS = [
   /^\/api\/workout\/history\/-?\d+(\?|$)/,        // ExerciseDetail history
   /^\/api\/exercises(\?|$)/,                      // Exercise list
   /^\/api\/exercises\/-?\d+(\?|$)/,               // Single exercise detail
-  /^\/api\/programs(\?|$)/,                       // Programs list
-  /^\/api\/programs\/-?\d+(\?|\/?$)/,             // Program detail
-  /^\/api\/templates\/-?\d+(\?|$)/,               // Workout template
   /^\/api\/body-stats\/[\d-]+(\?|$)/,             // Body stats by date or range
   // Statistics aggregates are deliberately NOT local-first: when the server
   // is reachable it answers, so the numbers always match the web app. The
@@ -295,12 +291,12 @@ export function needsServerNow(fullPath, method) {
 
 // Creates that go into the queue carry a key made here once, so one sent
 // again after its answer was lost makes one row (server/lib/create-keys.js).
-const _QUEUED_CREATE = /^\/api\/(programs|templates|exercises|cardio)$/;
+const _QUEUED_CREATE = /^\/api\/(exercises|cardio)$/;
 // The web app's offline layer makes its keys the same way (offline-edits.js).
 const _clientKey = newClientKey;
 
-/** A request that makes a row: a program, program workout, exercise,
- *  cardio session, or a new workout session. */
+/** A request that makes a row: an exercise, cardio session, or a new
+ *  workout session. */
 function _isCreate(method, fullPath, rawBody) {
   const path = String(fullPath).split('?')[0];
   if (method === 'POST' && _QUEUED_CREATE.test(path)) return true;
@@ -360,8 +356,7 @@ async function _queueWrite(url, init, method, gen = accountGen()) {
       if (method === 'PUT' && created != null && created !== sentId && workoutDateOf(_stripBase(url))) {
         try { await noteQueuedLocalId(queueId, created); } catch { /* replay falls back to the date's session */ }
       }
-      // So does a program, a program's workout, an exercise or a cardio
-      // session made here: writes that name it wait for it and then use
+      // So does an exercise or a cardio session made here: writes that name it wait for it and then use
       // the server's id.
       if (method === 'POST' && _QUEUED_CREATE.test(path) && local.id != null) {
         try { await noteQueuedLocalId(queueId, local.id); } catch { /* sent without its id swapped */ }
@@ -396,7 +391,7 @@ async function _mirrorWorkoutWrite(url, method, res, gen) {
       await mirrorBodyStatsWrite(_stripBase(url), await res.clone().json(), gen);
       return;
     }
-    // A program, program workout or exercise deleted online goes from this
+    // An exercise deleted online goes from this
     // device's copy too, which the lists read first; it used to stay.
     if (method === 'DELETE') await forgetDeletedRow(_stripBase(url), gen);
     const date = workoutDateOf(_stripBase(url));

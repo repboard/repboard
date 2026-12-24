@@ -15,12 +15,11 @@ export function newUuid() {
 }
 
 /**
- * Exercises copied into a day from somewhere else (a template,
- * yesterday, a recent workout) are new entries on that day,
- * so they get new ids. Keeping the source's ids broke re-adding (issue #99):
- * templates keep the same exercise ids forever, so after Clear Workout
- * tombstoned them for the day, loading the same template again sent ids
- * the server had been told were deleted, and it dropped every exercise.
+ * Exercises copied into a day from somewhere else (yesterday, a recent
+ * workout, a benchmark) are new entries on that day, so they get new ids.
+ * Keeping the source's ids broke re-adding (issue #99): after Clear Workout
+ * tombstoned them for the day, loading the same workout again sent ids the
+ * server had been told were deleted, and it dropped every exercise.
  */
 export function withFreshIds(exercises) {
   if (!Array.isArray(exercises)) return [];

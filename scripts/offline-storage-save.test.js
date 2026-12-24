@@ -178,7 +178,7 @@ test('a silent server: a read gives up at its deadline and answers as with no co
   const { mod } = await page();
   const silent = silentServer();
   let settled = false;
-  const answer = mod.offlineFetch('/api/templates', { method: 'GET' }, silent.fetch).finally(() => { settled = true; });
+  const answer = mod.offlineFetch('/api/cardio/templates', { method: 'GET' }, silent.fetch).finally(() => { settled = true; });
   for (let i = 0; i < 50 && !silent.seen.length; i++) await new Promise(r => setImmediate(r));
   mock.timers.tick(deadline.READ_MS - 1);
   await new Promise(r => setImmediate(r));
@@ -194,7 +194,7 @@ test('a silent server: a read gives up at its deadline and answers as with no co
 test('reads by kind: the services the server asks wait as long as they take, stats and history longer', async () => {
   deadline.noteAnswered();
   const { readDeadlineMsFor } = await import('../src/lib/offline-api.js');
-  for (const p of ['/api/templates', '/api/programs/4', '/api/workout/2026-04-01', '/api/workout/2026-04-01/sessions', '/api/settings', '/api/ai/history', '/api/exercises/12', '/api/cardio/2026-04-01', '/api/body-stats/2026-04-01']) assert.equal(readDeadlineMsFor(p), deadline.READ_MS, p);
+  for (const p of ['/api/cardio/templates', '/api/workout/2026-04-01', '/api/workout/2026-04-01/sessions', '/api/settings', '/api/ai/history', '/api/exercises/12', '/api/cardio/2026-04-01', '/api/body-stats/2026-04-01']) assert.equal(readDeadlineMsFor(p), deadline.READ_MS, p);
   for (const p of ['/api/stats/volume?start=a&end=b', '/api/stats/progress/12?start=a&end=b', '/api/stats/records', '/api/workout/recent?limit=365', '/api/workout/history/12', '/api/exercises', '/api/exercises?search=a&limit=5', '/api/exercises/usage', '/api/cardio?start=a&end=b', '/api/cardio/stats/weekly?start=a&end=b', '/api/body-stats/range?start=a&end=b', '/api/body-stats/photos?start=a&end=b', '/api/set-media?date=2026-04-01', '/lifttrace/api/stats/streaks']) {
     assert.equal(readDeadlineMsFor(p), deadline.HEAVY_READ_MS, p);
   }
@@ -212,7 +212,7 @@ test('a change that is sent has no deadline; while the server is known quiet, it
   assert.deepEqual(given, [null], 'sent with no deadline');
   // A read runs out of time: the server is quiet now.
   const timedOut = async () => { throw new DOMException('The operation timed out.', 'TimeoutError'); };
-  await mod.offlineFetch('/api/templates', { method: 'GET' }, timedOut);
+  await mod.offlineFetch('/api/exercises', { method: 'GET' }, timedOut);
   assert.equal(deadline.isQuiet(), true);
   const silent = silentServer();
   const queued = await mod.offlineFetch('/api/settings', { method: 'PUT', body: JSON.stringify({ key: 'theme', value: 'dark' }) }, silent.fetch);

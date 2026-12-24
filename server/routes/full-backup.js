@@ -19,29 +19,12 @@ import { sealStoredSecrets } from '../lib/secret-settings.js';
 const router = express.Router();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-// Multi-week progression columns (issue #13) were added after the first
-// backup format. Older dumps predate them, so their rows lack the keys —
-// and better-sqlite3 throws on a missing named parameter. Fill defaults so
-// a legacy backup still restores, while a current backup round-trips the
-// real values.
+// Columns added after the first backup format: an older dump's rows lack the
+// keys, and better-sqlite3 throws on a missing named parameter. Fill a
+// default so it still restores, while a current backup round-trips the real
+// values.
 function _withField(row, key, fallback = null) {
   return key in row ? row : { ...row, [key]: fallback };
-}
-function _withProgramDefaults(p) {
-  return {
-    ...p,
-    duration_weeks: p.duration_weeks ?? 1,
-    advance_mode:   p.advance_mode   ?? 'sessions',
-    on_complete:    p.on_complete    ?? 'hold',
-  };
-}
-function _withAssignDefaults(a) {
-  return {
-    ...a,
-    week_cursor:              a.week_cursor              ?? null,
-    week_cursor_session_base: a.week_cursor_session_base ?? null,
-    week_cursor_pinned_at:    a.week_cursor_pinned_at    ?? null,
-  };
 }
 
 const UPLOADS_DIR = process.env.UPLOADS_PATH || path.resolve(__dirname, '..', 'uploads');
@@ -262,9 +245,6 @@ function restoreFromZip(zip) {
     db.prepare('DELETE FROM body_stats_log').run();
     db.prepare('DELETE FROM body_stat_media').run();
     db.prepare('DELETE FROM set_media').run();
-    db.prepare('DELETE FROM workout_templates').run();
-    db.prepare('DELETE FROM program_assignments').run();
-    db.prepare('DELETE FROM programs').run();
     db.prepare('DELETE FROM exercises WHERE is_global = 0').run(); // keep global seeds, restore custom
     // OIDC: clear in dependency order — links FK to providers, both FK to users.
     try { db.prepare('DELETE FROM user_oidc_links').run(); } catch {}
@@ -286,21 +266,16 @@ function restoreFromZip(zip) {
     const insExercise = db.prepare(`INSERT OR IGNORE INTO exercises (id,name,category,primary_muscles,secondary_muscles,equipment,instructions,tips,img_url,gif_url,video_url,external_id,source,is_global,created_by,created_at,load_type,set_type,field_times,deleted_at) VALUES (@id,@name,@category,@primary_muscles,@secondary_muscles,@equipment,@instructions,@tips,@img_url,@gif_url,@video_url,@external_id,@source,@is_global,@created_by,@created_at,@load_type,@set_type,@field_times,@deleted_at)`);
     for (const e of data.exercises || []) insExercise.run({ load_type: null, set_type: null, field_times: null, deleted_at: null, ...e });
 
-    const insProgram = db.prepare(`INSERT OR IGNORE INTO programs (id,name,description,goal,created_by,visibility,created_at,duration_weeks,advance_mode,on_complete,field_times,deleted_at) VALUES (@id,@name,@description,@goal,@created_by,@visibility,@created_at,@duration_weeks,@advance_mode,@on_complete,@field_times,@deleted_at)`);
-    for (const p of data.programs || []) insProgram.run({ field_times: null, deleted_at: null, ..._withProgramDefaults(p) });
-
-    const insTemplate = db.prepare(`INSERT OR IGNORE INTO workout_templates (id,program_id,name,day_label,order_index,exercises,created_at,field_times,deleted_at) VALUES (@id,@program_id,@name,@day_label,@order_index,@exercises,@created_at,@field_times,@deleted_at)`);
-    for (const t of data.workout_templates || []) insTemplate.run({ field_times: null, deleted_at: null, ...t });
-
-    const insAssign = db.prepare(`INSERT OR IGNORE INTO program_assignments (id,program_id,assigned_to,assigned_by,start_date,active,assigned_at,week_cursor,week_cursor_session_base,week_cursor_pinned_at,deleted_at) VALUES (@id,@program_id,@assigned_to,@assigned_by,@start_date,@active,@assigned_at,@week_cursor,@week_cursor_session_base,@week_cursor_pinned_at,@deleted_at)`);
-    for (const a of data.program_assignments || []) insAssign.run(_withField(_withAssignDefaults(a), 'deleted_at'));
-
+    // Programs in a LiftTrace backup (programs, workout_templates,
+    // program_assignments, a workout's template_id, program_id and
+    // program_week) are skipped: RepBoard has none. The workouts done from one
+    // come back whole.
     // session_seq: the order of a day's workouts (issue #76); 0, as at
     // upgrade, in a backup from before it.
-    const insWorkout = db.prepare(`INSERT OR IGNORE INTO workout_log (id,user_id,date,template_id,program_id,name,exercises,notes,duration_min,completed,created_at,program_week,field_times,deleted_at,session_seq,wod) VALUES (@id,@user_id,@date,@template_id,@program_id,@name,@exercises,@notes,@duration_min,@completed,@created_at,@program_week,@field_times,@deleted_at,@session_seq,@wod)`);
-    for (const w of data.workout_log || []) insWorkout.run({ ..._withField(_withField(_withField(w, 'program_week'), 'field_times'), 'deleted_at'), session_seq: w.session_seq ?? 0, wod: w.wod ?? null });
+    const insWorkout = db.prepare(`INSERT OR IGNORE INTO workout_log (id,user_id,date,name,exercises,notes,duration_min,completed,created_at,field_times,deleted_at,session_seq,wod) VALUES (@id,@user_id,@date,@name,@exercises,@notes,@duration_min,@completed,@created_at,@field_times,@deleted_at,@session_seq,@wod)`);
+    for (const w of data.workout_log || []) insWorkout.run({ ..._withField(_withField(w, 'field_times'), 'deleted_at'), session_seq: w.session_seq ?? 0, wod: w.wod ?? null });
 
-    // Exercises and sets deleted inside a workout or workout day
+    // Exercises and sets deleted inside a workout
     // (workout_tombstones): what keeps a device that still holds one from
     // putting it back. Those of the backup come back; ones made since stay,
     // unless the restore brought back what they deleted: then they'd take it
@@ -521,23 +496,24 @@ function _entriesOf(row) {
 
 /**
  * Put back the backup's workout tombstones, then drop every tombstone that
- * names an exercise or set the restored workouts and workout days hold: the
+ * names an exercise or set the restored workouts hold: the
  * merge (lib/workout-merge.js) drops a tombstoned entry from the row on its
  * next save, so a deletion made after the backup would undo the restore.
- * Scoped as the merge reads them: a workout's by its user, date and id (0,
- * from before sessions had ids: every workout of that user and date); a
- * workout day's by `date` 'template:<id>'. `rows`: absent in a backup from
- * before they were kept.
+ * Scoped as the merge reads them: by the workout's user, date and id (0,
+ * from before sessions had ids: every workout of that user and date).
+ * `rows`: absent in a backup from before they were kept. Those of a
+ * LiftTrace program's days (template_exercise, template_set) are skipped.
  */
 function restoreTombstones(rows) {
   // Already here: the same one, or the same entry's with or without its
   // workout's id (0: from before sessions had ids). Start-up gives a 0 one
   // its workout's id (db.js), which two copies would make clash.
   const has = db.prepare(`SELECT 1 FROM workout_tombstones WHERE user_id IS @user_id AND date = @date AND kind = @kind AND ex_uuid = @ex_uuid AND uuid = @uuid
-    AND (workout_id = @workout_id OR (kind IN ('exercise', 'set') AND (workout_id = 0 OR @workout_id = 0)))`);
+    AND (workout_id = @workout_id OR workout_id = 0 OR @workout_id = 0)`);
   const ins = db.prepare(`INSERT INTO workout_tombstones (user_id,date,workout_id,kind,ex_uuid,uuid,deleted_at) VALUES (@user_id,@date,@workout_id,@kind,@ex_uuid,@uuid,COALESCE(@deleted_at, datetime('now')))`);
   for (const t of Array.isArray(rows) ? rows : []) {
     if (!t || typeof t.date !== 'string' || typeof t.kind !== 'string' || typeof t.uuid !== 'string') continue;
+    if (t.kind !== 'exercise' && t.kind !== 'set') continue;
     const row = { user_id: t.user_id ?? null, date: t.date, workout_id: Number(t.workout_id) || 0, kind: t.kind, ex_uuid: t.ex_uuid || '', uuid: t.uuid, deleted_at: t.deleted_at || null };
     if (!has.get(row)) ins.run(row);
   }
@@ -546,17 +522,13 @@ function restoreTombstones(rows) {
   const entries = (key, load) => { if (!cache.has(key)) cache.set(key, load()); return cache.get(key); };
   const workoutsOn = db.prepare(`SELECT id, exercises FROM workout_log WHERE user_id IS ? AND date = ?`);
   const workoutOf = db.prepare(`SELECT id, exercises FROM workout_log WHERE id = ? AND user_id IS ? AND date = ?`);
-  const dayOf = db.prepare(`SELECT exercises FROM workout_templates WHERE id = ?`);
-  const holds = (list, t) => (t.kind === 'exercise' || t.kind === 'template_exercise')
+  const holds = (list, t) => t.kind === 'exercise'
     ? list.some(e => e?.uuid === t.uuid)
     : list.some(e => e?.uuid === t.ex_uuid && Array.isArray(e.sets) && e.sets.some(s => s?.uuid === t.uuid));
   const drop = db.prepare(`DELETE FROM workout_tombstones WHERE rowid = ?`);
   for (const t of db.prepare(`SELECT rowid AS rid, * FROM workout_tombstones`).all()) {
     let lists = [];
-    if (t.kind === 'template_exercise' || t.kind === 'template_set') {
-      const id = /^template:(\d+)$/.exec(t.date)?.[1];
-      if (id) lists = [entries(`t${id}`, () => _entriesOf(dayOf.get(Number(id))))];
-    } else if (t.kind === 'exercise' || t.kind === 'set') {
+    if (t.kind === 'exercise' || t.kind === 'set') {
       const ids = t.workout_id
         ? workoutOf.all(t.workout_id, t.user_id, t.date)
         : workoutsOn.all(t.user_id, t.date);
@@ -573,9 +545,6 @@ function dumpDatabase() {
   return {
     users:               db.prepare('SELECT * FROM users').all(),
     exercises:           db.prepare('SELECT * FROM exercises').all(),
-    programs:            db.prepare('SELECT * FROM programs').all(),
-    workout_templates:   db.prepare('SELECT * FROM workout_templates').all(),
-    program_assignments: db.prepare('SELECT * FROM program_assignments').all(),
     workout_log:         db.prepare('SELECT * FROM workout_log').all(),
     workout_tombstones:  safe('SELECT * FROM workout_tombstones'),
     body_stats_log:      db.prepare('SELECT * FROM body_stats_log').all(),

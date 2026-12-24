@@ -14,8 +14,6 @@
  * Server endpoints used (already exist):
  *   PUT  /api/workout/:date         each workout as a new session (new_session + client_key)
  *   PUT  /api/body-stats/:date      upserts on (user_id, date)
- *   POST /api/programs              creates a new program
- *   POST /api/templates             creates a workout template under a program
  *   POST /api/exercises             creates a custom exercise
  *   PUT  /api/settings              upserts a single user setting (key, value)
  *
@@ -40,7 +38,7 @@ import md5 from './md5.js';
 
 /**
  * Count local rows that would be uploaded. Returns
- * `{ workouts, bodyStats, programs, templates, customExercises, settings, total }`.
+ * `{ workouts, bodyStats, customExercises, settings, total }`.
  *
  * Local reads only, no network: the same rows uploadLocalToServer sends
  * (see _toUpload), so the dialog never promises more than goes up.
@@ -55,12 +53,10 @@ export async function countLocalData({ serverUrl = getServerUrl(), userId, confi
     const match = phones && serverUrl ? await la.uploadMatch(serverUrl, userId ?? la.tokenUserId(), confirmServer ? { confirmServer } : {}) : null;
     const back = match ? await (await import('./sync.js')).countFromOrigin(match) : {};
     const up = await _toUpload({ before: phones, back });
-    const w = up.workouts.length, b = up.bodyStats.length, p = up.programs.length,
+    const w = up.workouts.length, b = up.bodyStats.length,
       e = up.customExercises.length, s = up.settings.length, c = up.cardio.length, x = up.excused.length;
-    let t = 0;
-    for (const prog of up.programs) t += (await up.daysOf(prog.id)).length;
-    const total = w + b + p + t + e + s + c + x;
-    return { workouts: w, bodyStats: b, programs: p, templates: t, customExercises: e, cardio: c, excusedDays: x, settings: s, total };
+    const total = w + b + e + s + c + x;
+    return { workouts: w, bodyStats: b, customExercises: e, cardio: c, excusedDays: x, settings: s, total };
   } catch (err) {
     console.warn('[migrate] countLocalData failed:', err?.message || err);
     return _empty();
@@ -75,7 +71,7 @@ export async function countLocalData({ serverUrl = getServerUrl(), userId, confi
  *
  * `onProgress(stage, current, total)` is called between each row so the UI
  * can render a progress bar. `stage` is one of: 'workouts', 'bodyStats',
- * 'programs', 'customExercises', 'settings'.
+ * 'customExercises', 'settings'.
  */
 export async function uploadLocalToServer({ onProgress, userId, confirmServer } = {}) {
   if (!isNative)        throw new Error('uploadLocalToServer only runs on Capacitor');
@@ -83,7 +79,7 @@ export async function uploadLocalToServer({ onProgress, userId, confirmServer } 
   if (!getAuthToken())  throw new Error('Auth token missing — log in first');
 
   const summary = {
-    success: { workouts: 0, bodyStats: 0, programs: 0, templates: 0, customExercises: 0, cardio: 0, excusedDays: 0, settings: 0 },
+    success: { workouts: 0, bodyStats: 0, customExercises: 0, cardio: 0, excusedDays: 0, settings: 0 },
     errors: [],
     total: 0,
     totalSuccess: 0,
@@ -98,16 +94,11 @@ export async function uploadLocalToServer({ onProgress, userId, confirmServer } 
   }
 
   // ── Custom exercises first ────────────────────────────────────────────────
-  // Programs reference exercises by id. Server creates new ids, so we keep
-  // a local→remote id map for any later code that needs it. Today's
-  // workout_templates store exercise rows as JSON snapshots (not FKs to
-  // exercise rows), so the map is informational; templates upload fine
-  // even without it.
+  // Workouts name exercises by id, and the server gives each its own: kept
+  // here, this phone's id to the server's.
   const exMap = new Map();
   // What went up, by local id: the copies here go once it's done (below).
-  const uploaded = { exercises: [], programs: [], days: [], workouts: [], bodyStats: [], cardio: [] };
-  // Program workouts that didn't go up though their program did.
-  const failedDays = [];
+  const uploaded = { exercises: [], workouts: [], bodyStats: [], cardio: [] };
   const up = await _toUpload();
   const customEx = up.customExercises;
   for (let i = 0; i < customEx.length; i++) {
@@ -135,80 +126,11 @@ export async function uploadLocalToServer({ onProgress, userId, confirmServer } 
     }
   }
 
-  // ── Programs + their workout templates ────────────────────────────────────
   // Ids here are this phone's own; the server's differ. Every reference
   // that goes up is put in the server's terms, or left out: sent as it was,
   // it named whatever the server has under that number (a library
-  // exercise, a starter program, someone else's row).
+  // exercise, someone else's row).
   const exId = await _exerciseIdMapper(exMap);
-  const progMap = new Map();
-  const tmplMap = new Map();
-  const programs = up.programs;
-  for (let i = 0; i < programs.length; i++) {
-    onProgress?.('programs', i, programs.length);
-    const p = programs[i];
-    let createdProgramId = null;
-    try {
-      const created = await _post('/api/programs', {
-        name:        p.name,
-        description: p.description,
-        goal:        p.goal,
-        visibility:  p.visibility || 'private',
-        // The plan's length and how it moves on; left out, every uploaded
-        // plan became one week long.
-        duration_weeks: p.duration_weeks ?? 1,
-        advance_mode:   p.advance_mode || 'sessions',
-        on_complete:    p.on_complete || 'hold',
-        client_key:     _key('program', p),
-      });
-      createdProgramId = created?.id;
-      if (createdProgramId != null) progMap.set(p.id, createdProgramId);
-      summary.success.programs++;
-    } catch (e) {
-      summary.errors.push({ stage: 'programs', name: p.name, message: e.message });
-      continue; // can't upload templates without a parent program id
-    }
-
-    const templates = await up.daysOf(p.id);
-    uploaded.programs.push(p.id);
-    for (const t of templates) {
-      try {
-        const createdDay = await _post('/api/templates', {
-          program_id:  createdProgramId,
-          name:        t.name,
-          day_label:   t.day_label,
-          order_index: t.order_index,
-          exercises:   _mapExercises(_parseJson(t.exercises), exId),
-          client_key:  _key('day', t),
-        });
-        if (createdDay?.id != null) tmplMap.set(t.id, createdDay.id);
-        uploaded.days.push(t.id);
-        summary.success.templates++;
-      } catch (e) {
-        failedDays.push({ id: t.id, program: createdProgramId });
-        summary.errors.push({ stage: 'templates', name: `${p.name} / ${t.name}`, message: e.message });
-      }
-    }
-  }
-
-  // ── Program being followed ───────────────────────────────────────────────
-  // Started again on the server (with the week it was pinned to), and kept
-  // active here under the server's id. Left out, uploading lost it.
-  const active = (await dbQuery(
-    `SELECT program_id, week_cursor FROM program_assignments WHERE active = 1 ORDER BY id DESC LIMIT 1`
-  ))[0];
-  if (active && progMap.has(active.program_id)) {
-    const serverId = progMap.get(active.program_id);
-    try {
-      await _post(`/api/programs/${serverId}/activate`, {});
-      if (active.week_cursor != null) await _post(`/api/programs/${serverId}/week-cursor`, { week: active.week_cursor });
-    } catch (e) {
-      summary.errors.push({ stage: 'programs', name: 'active program', message: e.message });
-    }
-  }
-  for (const [localId, serverId] of progMap) {
-    await dbRun(`UPDATE program_assignments SET program_id = ? WHERE program_id = ?`, [serverId, localId]);
-  }
 
   // ── Workouts: each session as its own ─────────────────────────────────────
   // A new session every time, so a day that already has a workout on the
@@ -225,9 +147,6 @@ export async function uploadLocalToServer({ onProgress, userId, confirmServer } 
       const saved = await _put(`/api/workout/${encodeURIComponent(w.date)}`, {
         new_session:  true,
         client_key:   _key('workout', w),
-        template_id:  w.template_id != null ? tmplMap.get(w.template_id) ?? null : null,
-        program_id:   w.program_id != null ? progMap.get(w.program_id) ?? null : null,
-        program_week: w.program_week ?? null,
         name:         w.name,
         exercises,
         notes:        w.notes,
@@ -332,40 +251,16 @@ export async function uploadLocalToServer({ onProgress, userId, confirmServer } 
     await dbRun(`DELETE FROM excused_days WHERE date = ? AND deleted_at IS NOT NULL`, [date]);
     await dbRun(`UPDATE excused_days SET sync_state = 'clean' WHERE date = ?`, [date]);
   }
-  for (const id of uploaded.days) await dbRun(`DELETE FROM workout_templates WHERE id = ?`, [id]);
-  for (const id of uploaded.programs) await dbRun(`DELETE FROM programs WHERE id = ?`, [id]);
   for (const id of uploaded.exercises) await dbRun(`DELETE FROM exercises WHERE id = ?`, [id]);
   // What stays here names what went up by the server's ids (those rows
   // come down with the next sync), and is this phone's own: ids below zero
   // (sync.js renumberLocalRows), so the server's rows never take its place.
-  for (const [mine, theirs] of progMap) {
-    await dbRun(`UPDATE workout_templates SET program_id = ? WHERE program_id = ?`, [theirs, mine]);
-    await dbRun(`UPDATE workout_log SET program_id = ? WHERE program_id = ?`, [theirs, mine]);
-  }
-  // A workout of a program that went up, that didn't go up itself: queued
-  // to go up into that program (the sync tries again until it does), not
-  // left behind here as the only copy.
-  if (failedDays.length) {
-    const sync = await import('./sync.js');
-    for (const d of failedDays) {
-      const t = (await dbQuery(`SELECT * FROM workout_templates WHERE id = ?`, [d.id]))[0];
-      if (!t || d.program == null) continue;
-      const qid = await sync.enqueueWrite('POST', '/api/templates', {
-        program_id: d.program, name: t.name, day_label: t.day_label, order_index: t.order_index,
-        exercises: _mapExercises(_parseJson(t.exercises, []), exId), client_key: _key('day', t),
-      });
-      await sync.noteQueuedLocalId(qid, t.id);
-    }
-  }
-  for (const [mine, theirs] of tmplMap) await dbRun(`UPDATE workout_log SET template_id = ? WHERE template_id = ?`, [theirs, mine]);
   if (exMap.size) {
-    for (const t of ['workout_log', 'workout_templates']) {
-      for (const r of await dbQuery(`SELECT id, exercises FROM ${t}`)) {
-        const list = _parseJson(r.exercises, []);
-        if (!Array.isArray(list) || !list.some(e => e && exMap.has(Number(e.exercise_id)))) continue;
-        const next = list.map(e => (e && exMap.has(Number(e.exercise_id)) ? { ...e, exercise_id: exMap.get(Number(e.exercise_id)) } : e));
-        await dbRun(`UPDATE ${t} SET exercises = ? WHERE id = ?`, [JSON.stringify(next), r.id]);
-      }
+    for (const r of await dbQuery(`SELECT id, exercises FROM workout_log`)) {
+      const list = _parseJson(r.exercises, []);
+      if (!Array.isArray(list) || !list.some(e => e && exMap.has(Number(e.exercise_id)))) continue;
+      const next = list.map(e => (e && exMap.has(Number(e.exercise_id)) ? { ...e, exercise_id: exMap.get(Number(e.exercise_id)) } : e));
+      await dbRun(`UPDATE workout_log SET exercises = ? WHERE id = ?`, [JSON.stringify(next), r.id]);
     }
   }
   try { await (await import('./sync.js')).renumberLocalRows(); }
@@ -409,9 +304,6 @@ async function _toUpload({ before = false, back = {} } = {}) {
   return {
     customExercises: keep('exercises')(await dbQuery(
       `SELECT * FROM exercises WHERE source = 'custom' AND COALESCE(is_global, 0) = 0 AND deleted_at IS NULL AND ${MINE} ORDER BY id`)),
-    programs: keep('programs')(await dbQuery(`SELECT * FROM programs WHERE deleted_at IS NULL AND ${MINE} ORDER BY id`)),
-    daysOf: async (programId) => keep('workout_templates')(await dbQuery(
-      `SELECT * FROM workout_templates WHERE program_id = ? AND deleted_at IS NULL AND ${MINE} ORDER BY order_index ASC, id ASC`, [programId])),
     workouts: keep('workout_log')(await dbQuery(
       `SELECT * FROM workout_log WHERE deleted_at IS NULL AND ${MINE} ORDER BY date ASC, session_seq ASC, id ASC`)),
     bodyStats: keep('body_stats_log')(await dbQuery(`SELECT * FROM body_stats_log WHERE deleted_at IS NULL AND ${MINE} ORDER BY date ASC`)),
@@ -494,7 +386,7 @@ function _mapExercises(list, exId) {
   return list.map(e => (e && typeof e === 'object' && 'exercise_id' in e ? { ...e, exercise_id: exId(e.exercise_id) } : e));
 }
 function _empty() {
-  return { workouts: 0, bodyStats: 0, programs: 0, templates: 0, customExercises: 0, excusedDays: 0, settings: 0, total: 0 };
+  return { workouts: 0, bodyStats: 0, customExercises: 0, excusedDays: 0, settings: 0, total: 0 };
 }
 
 function _parseJson(s, fallback = null) {

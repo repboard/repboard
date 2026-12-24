@@ -13,8 +13,8 @@
  * save landing in the same request window can't be silently clobbered.
  *
  * Planned sets (issue #140): a done set fills the exercise's next planned
- * set still to do in an unfinished workout (a program day started in the
- * app or with start_program_workout), as ticking it in the Diary would,
+ * set still to do in an unfinished workout (one loaded in the app, say),
+ * as ticking it in the Diary would,
  * instead of adding a set after the planned ones. Which workout of the day
  * it goes to: see pickSession.
  */
@@ -26,7 +26,7 @@ import { recordsBeforeSave, sendNewRecords } from '../../log-webhooks.js';
 import { DATE_RE, todayLocal, toolResult, toolError } from '../_util.js';
 import { logIntoSets } from '../../planned-workout.js';
 import { sideHoldSec } from '../../volume.js';
-import { toId } from '../../program-access.js';
+import { toId } from '../../exercise-access.js';
 
 /**
  * Core mutation, shared by the MCP tool below and the public REST API
@@ -41,17 +41,12 @@ const _exercisesOf = (row) => { try { return JSON.parse(row.exercises || '[]') |
  *   1. the one named by workout_id;
  *   2. for a done set, the first unfinished one with a planned set of this
  *      exercise still to do, of the same kind (warm-up or working);
- *   3. the newest unfinished one started from a program's workout day (the
- *      app's Load Workout or start_program_workout), so a program day
- *      started after another workout that day gets the sets;
- *   4. the date's first, as before; with none, a new one.
- * A day with one workout, or with no program day under way, gets every set
- * where it always went.
+ *   3. the date's first, as before; with none, a new one.
  */
 export function pickSession(live, { exerciseId, done, warmup, workoutId = null, day }) {
   if (workoutId != null) {
     const row = live.find(r => Number(r.id) === workoutId);
-    if (!row) throw new Error(`No workout ${workoutId} on ${day}. start_program_workout returns the workout_id to use.`);
+    if (!row) throw new Error(`No workout ${workoutId} on ${day}.`);
     return row;
   }
   const open = live.filter(r => !r.completed);
@@ -60,8 +55,6 @@ export function pickSession(live, { exerciseId, done, warmup, workoutId = null, 
       ex?.exercise_id === exerciseId && (ex.sets || []).some(st => st && !st.completed && !!st.warmup === warmup)));
     if (planned) return planned;
   }
-  const programDays = open.filter(r => r.template_id != null);
-  if (programDays.length) return programDays[programDays.length - 1];
   return live[0] || null;
 }
 
@@ -86,7 +79,7 @@ export function logSetCore(userId, { exercise_id: exerciseIdSent, reps, weight, 
   if (!DATE_RE.test(day)) throw new Error(`Invalid date '${day}'; expected YYYY-MM-DD.`);
   const workoutId = workout_id == null || workout_id === '' ? null : toId(workout_id);
   if (workout_id != null && workout_id !== '' && workoutId == null) {
-    throw new Error('workout_id must be a workout id, as start_program_workout returns it.');
+    throw new Error('workout_id must be a workout id.');
   }
 
   const catalogEx = db.prepare(
@@ -240,13 +233,11 @@ export function registerLogSet(server, { userId }) {
       description:
         'Log one completed set to an exercise on a given day. Pass the ' +
         'exercise by exercise_id from search_exercises. In an unfinished ' +
-        "workout (such as a program day from start_program_workout) it fills " +
-        "the exercise's next planned set still to do, keeping planned values " +
+        "workout it fills the exercise's next planned set still to do, keeping planned values " +
         'not sent (the weight, say); otherwise it adds the set, creating the ' +
         "exercise entry for that day if it isn't there yet. It goes to the " +
         'workout named by workout_id, else the unfinished workout with that ' +
-        "set planned, else the day's unfinished program workout, else the " +
-        "day's first. Date defaults to today in the server's timezone. For a " +
+        "set planned, else the day's first. Date defaults to today in the server's timezone. For a " +
         'timed exercise (plank, wall sit, dead hang) send duration_sec ' +
         'instead of reps (an Alternating hold timed per side, such as a ' +
         'side plank, sends duration_l_sec and duration_r_sec, and ' +

@@ -4,30 +4,22 @@
  *
  * A page reads its lists from the phone's database when it opens, and again
  * only when told. A sync that brings a row in, changes one or takes one away
- * (a program deleted on the web) changes the database under a page that is
+ * (an exercise deleted on the web) changes the database under a page that is
  * open, so sync.js ends every pull with 'lt:sync-complete' and says which
  * kinds of rows it touched (detail.kinds). A page calls onSyncChanges with
  * the kinds it shows and reads its data again when one of them is touched.
  * A pull that touched nothing has no kinds, and no such page reads anything.
  */
 
-// What each count in a pull's result (sync.js result.tables) touched. A pull
-// that dropped a program or a day this account may no longer keep, or fetched
-// one it was missing, changed programs and days.
+// What each count in a pull's result (sync.js result.tables) touched.
 const KINDS_OF = {
   exercises: ['exercises'],
-  programs: ['programs'],
-  templates: ['templates'],
-  assignments: ['assignments'],
   workouts: ['workouts'],
   workoutTombstones: ['workouts'],
   bodyStats: ['bodyStats'],
   excusedDays: ['excusedDays'],
   settings: ['settings'],
   chat: ['chat'],
-  dropped: ['programs', 'templates'],
-  programsHealed: ['programs', 'templates'],
-  templatesHealed: ['templates'],
 };
 
 /** The kinds a pull changed: `tables` is its result.tables, rows per kind. */

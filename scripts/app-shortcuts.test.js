@@ -30,7 +30,7 @@ test('the links and addresses are read as their kind, and nothing else is', () =
   assert.equal(shortcutFromAppLink(null), null);
   assert.equal(shortcutFromQuery('?new=food'), null);
   assert.equal(shortcutFromQuery(undefined), null);
-  assert.equal(isShortcutHash('#/programs?new=workout'), false, 'only the Diary\'s address');
+  assert.equal(isShortcutHash('#/statistics?new=workout'), false, 'only the Diary\'s address');
   assert.equal(isShortcutHash('#/'), false);
 });
 

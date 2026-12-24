@@ -193,7 +193,7 @@ input, select, textarea { font-family: inherit; }
   backdrop-filter: blur(8px) saturate(140%);
   -webkit-backdrop-filter: blur(8px) saturate(140%);
   /* Intentionally NOT setting position here. The base `.page-header { position: sticky }`
-     handles standalone routes (Programs, etc.) and routes that wrap the page-header in a
+     handles standalone routes (Exercises, etc.) and routes that wrap the page-header in a
      sticky-top container (Diary, Exercises, Statistics, Settings) force the inner header to
      `position: static` so the wrapper alone handles pinning. Setting `position: sticky` here
      would create a nested sticky inside the wrapper that breaks the outer sticky's pin

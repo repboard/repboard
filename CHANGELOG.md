@@ -8,8 +8,10 @@
 - **WODs**: record a workout of the day with its format (for time, AMRAP, EMOM or ladder), Rx or scaled, and score, from a list of benchmarks or your own. Statistics shows every attempt and your best at each. On the web app and server only.
 - **WODs over MCP and the REST API**: `log_wod` records one and `get_wods` reads the history. A benchmark needs only its name and score, and a WOD already scored is replaced only when asked.
 - **Weights for percentage work**: Gym Tools has a % Work tab. Type a line such as `Back squat 5x3 @ 75%` for the weight of each set, from the estimated 1RM on your records page. Settings > Workout > Weight Step sets what the weights round to.
-- **Load Workout offers workouts to do**: your own named ones, the girls, 19 hero workouts, and a Hyrox sim and half sim, each with your best score. A loaded WOD goes beside the day's lifts, ready to score. A program's workouts are on its Diary card.
+- **Load Workout offers workouts to do**: your own named ones, the girls, 19 hero workouts, and a Hyrox sim and half sim, each with your best score. A loaded WOD goes beside the day's lifts, ready to score.
 - **Removed: coaching.** The Coaching pages, messages, feedback, prescribed workouts and the Trainer role are gone; a Trainer from LiftTrace becomes a Member. A LiftTrace database still opens and its backups still restore, without the coaching data. Your own set videos stay.
+- **Removed: programs.** Program screens, the starter programs, schedules and week tracking are gone, with their MCP tools (`list_programs`, `get_active_program`, `start_program_workout`), REST routes and the `program.advanced` webhook. Load Workout still reuses any workout you've named, and now adds warm-up sets when Auto Warm-Ups is on. Workouts done from a LiftTrace program stay whole: its database still opens and its backups still restore, without the programs.
+- **Fixed: a workout deleted on another device stayed on the phone** if it had been edited there offline before the delete.
 
 ---
 

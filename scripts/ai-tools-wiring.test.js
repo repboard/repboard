@@ -74,8 +74,7 @@ const EXEMPT = {
   user_settings:         'surfaced through buildUserProfile in the system prompt',
   webhooks:              'integration config, not training data',
   workout_tombstones:    'sync bookkeeping',
-  sync_deletions:        'sync bookkeeping: deleted program, day and assignment ids (#139)',
-  program_assignments:   'reached through get_active_program',
+  sync_deletions:        'sync bookkeeping: the ids of rows deleted on the server (#139)',
   body_stat_media:       'covered by get_progress_photos',
   set_media:             'video Trace cannot watch',
 };
@@ -86,9 +85,7 @@ const COVERED = {
   cardio_log:          /\/api\/cardio/,
   excused_days:        /\/api\/excused-days/,
   exercises:           /\/api\/exercises/,
-  programs:            /\/api\/programs/,
   workout_log:         /\/api\/workout/,
-  workout_templates:   /\/api\/(templates|workout)/,
 };
 
 test('every user-data table is reachable by Trace or explicitly exempt', () => {

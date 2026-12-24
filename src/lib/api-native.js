@@ -19,7 +19,6 @@ import {
   getSyncMeta,
   setSyncMeta,
 } from './db-native.js';
-import { planWeekState, pauseWindow, calendarDaysSince } from './programWeek.js';
 import { isTimedSet, isRepSet, setKind, exerciseVolume, setVolume, resolveLoadType, setReps } from './workout.js';
 import { musclesOf } from './muscle-load.js';
 import { normalizeMuscle } from './muscle-groups.js';
@@ -68,12 +67,10 @@ const _stringify = v => v == null ? null : (typeof v === 'string' ? v : JSON.str
 // row is there. Standalone keeps its own counting (null: AUTOINCREMENT).
 const _newId = () => (getServerUrl() ? newTempId() : null);
 
-// Who made a program or exercise here: the signed-in account when connected
+// Who made an exercise here: the signed-in account when connected
 // to a server, as the server will record it (null on a server without
 // accounts), or this device's one user (1) standalone. It was always 1, so
-// on a server a program made offline by any account but the first read as
-// someone else's (ProgramDetail, WorkoutEditor) and lost its day editing
-// until it synced, and Delete all custom exercises offline matched nothing.
+// on a server Delete all custom exercises offline matched nothing.
 function _owner() {
   if (!getServerUrl()) return ME;
   let id = null;
@@ -93,87 +90,6 @@ function _exerciseFromRow(r) {
     secondary_muscles: _parseJson(r.secondary_muscles, []),
     equipment:         _parseJson(r.equipment, []),
     is_global:         !!r.is_global,
-  };
-}
-
-function _programFromRow(r) {
-  return r ? { ...r, deleted_at: undefined, sync_state: undefined } : null;
-}
-
-// Sanitise the multi-week progression fields on write — mirror of the server's
-// clampDuration / advanceMode / onComplete in server/routes/programs.js so a
-// program created offline resolves weeks identically once synced.
-function _clampDuration(v) {
-  const n = parseInt(v);
-  return Number.isFinite(n) ? Math.min(52, Math.max(1, n)) : 1;
-}
-const _advanceMode = v => (v === 'calendar' ? 'calendar' : 'sessions');
-const _onComplete  = v => (v === 'repeat' ? 'repeat' : 'hold');
-
-// Completed program-attributed sessions for a program (single-user: user_id=1).
-// Mirrors server/routes/programs.js sessionsInProgram.
-async function _sessionsInProgram(programId, assignedAt) {
-  const sinceFilter = assignedAt ? 'AND date >= date(?)' : '';
-  const args = [ME, programId];
-  if (assignedAt) args.push(assignedAt);
-  const row = (await dbQuery(
-    `SELECT COUNT(*) AS c FROM workout_log wl
-       WHERE wl.user_id = ? AND wl.completed = 1 AND wl.deleted_at IS NULL
-         AND wl.template_id IN (SELECT id FROM workout_templates WHERE program_id = ?)
-         ${sinceFilter}`,
-    args
-  ))[0];
-  return row?.c || 0;
-}
-
-// Resolve current_week for an active program row + its assignment, so the
-// Diary's week bar and week-aware prefill work offline. Returns { current_week,
-// sessions_in_program, paused_days } or null when the program isn't
-// progressed/active. paused_days: the days this phone's excused days have
-// pushed a calendar-mode program back (issue #121), by the same rule and
-// window the server uses (programWeek.js). `query.cardio`: the Track Cardio
-// switch the app sends (plan-week-query.js).
-async function _resolveCurrentWeek(program, assignment, query = {}) {
-  if (!program || (program.duration_weeks || 1) <= 1) return null;
-  const tplCount = (await dbQuery(
-    `SELECT COUNT(*) AS c FROM workout_templates WHERE program_id = ? AND deleted_at IS NULL`,
-    [program.id]
-  ))[0]?.c || 0;
-  const sessions = await _sessionsInProgram(program.id, assignment?.assigned_at);
-  const now = Date.now();
-  const window = pauseWindow(program, assignment, { now });
-  let excusedDays = [], trainedDays = new Set();
-  if (window) {
-    const range = [window.from, window.to];
-    excusedDays = (await dbQuery(
-      `SELECT date FROM excused_days WHERE deleted_at IS NULL AND date >= ? AND date <= ?`, range
-    )).map(r => r.date);
-    if (excusedDays.length) {
-      const on = query.cardio === '1' || query.cardio === 1 || query.cardio === true;
-      trainedDays = trainedDates({
-        workouts: await dbQuery(`SELECT date, exercises, deleted_at FROM workout_log WHERE user_id = ? AND deleted_at IS NULL AND date >= ? AND date <= ?`, [ME, ...range]),
-        cardio: on ? await dbQuery(`SELECT date FROM cardio_log WHERE user_id = ? AND date >= ? AND date <= ?`, [ME, ...range]) : [],
-        cardioOn: on,
-      });
-    }
-  }
-  const { week, pausedDays } = planWeekState(program, assignment, {
-    sessionsInProgram: sessions,
-    sessionsPerWeek: tplCount,
-    excusedDays,
-    trainedDays,
-    now,
-  });
-  return { sessions_in_program: sessions, current_week: week, paused_days: pausedDays };
-}
-
-function _templateFromRow(r) {
-  if (!r) return null;
-  return {
-    ...r,
-    exercises: _parseJson(r.exercises, []),
-    deleted_at: undefined,
-    sync_state: undefined,
   };
 }
 
@@ -568,10 +484,7 @@ const SOURCES_META = [
 // (server/exercise-sources/exercisedb-oss.js clearBrokenCopies).
 async function _clearBrokenCopies(sourceId, brokenIds) {
   const { referencedExerciseIds } = await import('./exercise-sources/exercisedb-oss.js');
-  const blobs = [];
-  for (const t of ['workout_log', 'workout_templates']) {
-    for (const r of await dbQuery(`SELECT exercises FROM ${t}`)) blobs.push(r.exercises);
-  }
+  const blobs = (await dbQuery(`SELECT exercises FROM workout_log`)).map(r => r.exercises);
   const used = referencedExerciseIds({
     exerciseBlobs: blobs,
     settingValues: (await dbQuery('SELECT value FROM user_settings')).map(r => r.value),
@@ -624,231 +537,6 @@ async function nativeFetch(url, init = {}) {
   };
 }
 
-const Programs = {
-  async list(query = {}) {
-    // Match server shape: each row gets is_active / is_assigned /
-    // assigned_by_name / template_count alongside the core program fields.
-    // Programs.svelte renders `p.is_active` directly; the previous
-    // `active` key showed as undefined → the active badge never lit up.
-    const rows = await dbQuery(
-      `SELECT p.*, pa.active AS _active
-         FROM programs p
-         LEFT JOIN program_assignments pa ON pa.program_id = p.id AND pa.assigned_to = ?
-        WHERE p.deleted_at IS NULL
-        ORDER BY p.created_at DESC`,
-      [ME]
-    );
-    const out = [];
-    for (const r of rows) {
-      const tplCount = (await dbQuery(
-        `SELECT COUNT(*) AS c FROM workout_templates WHERE program_id = ? AND deleted_at IS NULL`,
-        [r.id]
-      ))[0]?.c || 0;
-      const prog = _programFromRow(r);
-      const entry = {
-        ...prog,
-        is_active: r._active ? 1 : 0,
-        is_assigned: 0,
-        assigned_by_name: null,
-        template_count: tplCount,
-      };
-      // Resolve the current plan week for the active progressed program so the
-      // list card can show "Week N" (matches the server's GET /api/programs).
-      if (entry.is_active) {
-        const assignment = (await dbQuery(
-          `SELECT assigned_at, start_date, week_cursor, week_cursor_session_base, week_cursor_pinned_at
-             FROM program_assignments WHERE program_id = ? AND assigned_to = ? AND active = 1`,
-          [r.id, ME]
-        ))[0];
-        const wk = await _resolveCurrentWeek(prog, assignment, query);
-        if (wk) Object.assign(entry, wk);
-        // The card's "Week N" for a one-week program, as the server counts
-        // it (issue #121): calendar days since its start date (the
-        // one a server without accounts sent), else since it was
-        // started.
-        const days = calendarDaysSince(assignment?.start_date || assignment?.assigned_at);
-        if (days != null) {
-          entry.days_active = Math.max(0, days);
-          entry.weeks_active = Math.floor(entry.days_active / 7) + 1;
-        }
-      }
-      out.push(entry);
-    }
-    return out;
-  },
-  async get(id, query = {}) {
-    // Match server shape: single program with `is_active` and `templates`.
-    const rows = await dbQuery(`SELECT * FROM programs WHERE id = ? AND deleted_at IS NULL`, [id]);
-    if (!rows[0]) return null;
-    const tpls = await dbQuery(
-      `SELECT * FROM workout_templates WHERE program_id = ? AND deleted_at IS NULL ORDER BY order_index, id`,
-      [id]
-    );
-    const assignment = (await dbQuery(
-      `SELECT active, assigned_at, start_date, week_cursor, week_cursor_session_base, week_cursor_pinned_at
-         FROM program_assignments WHERE program_id = ? AND assigned_to = ?`,
-      [id, ME]
-    ))[0];
-    const isActive = assignment?.active === 1;
-    const prog = _programFromRow(rows[0]);
-    const out = { ...prog, is_active: isActive, templates: tpls.map(_templateFromRow) };
-    if (isActive) {
-      const wk = await _resolveCurrentWeek(prog, assignment, query);
-      if (wk) Object.assign(out, wk);
-    }
-    return out;
-  },
-  async create(body) {
-    const newId = _newId();
-    const r = await dbRun(
-      `INSERT INTO programs (id, name, description, goal, created_by, visibility, duration_weeks, advance_mode, on_complete, created_at, updated_at, sync_state)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
-      [
-        newId, body.name, body.description || null, body.goal || 'general', _owner(), body.visibility || 'private',
-        _clampDuration(body.duration_weeks), _advanceMode(body.advance_mode), _onComplete(body.on_complete),
-        _now(), _now(),
-      ]
-    );
-    return Programs.get(newId ?? r.lastId);
-  },
-  async update(id, body) {
-    const sets = [];
-    const args = [];
-    for (const c of ['name', 'description', 'goal', 'visibility']) {
-      if (body[c] !== undefined) { sets.push(`${c} = ?`); args.push(body[c]); }
-    }
-    // Multi-week progression fields — sanitised the same way the server does.
-    if (body.duration_weeks !== undefined) { sets.push(`duration_weeks = ?`); args.push(_clampDuration(body.duration_weeks)); }
-    if (body.advance_mode   !== undefined) { sets.push(`advance_mode = ?`);   args.push(_advanceMode(body.advance_mode)); }
-    if (body.on_complete    !== undefined) { sets.push(`on_complete = ?`);    args.push(_onComplete(body.on_complete)); }
-    sets.push(`updated_at = ?`); args.push(_now());
-    sets.push(`sync_state = 'pending'`);
-    args.push(id);
-    await dbRun(`UPDATE programs SET ${sets.join(', ')} WHERE id = ?`, args);
-    return Programs.get(id);
-  },
-  async del(id) {
-    await dbRun(`UPDATE programs SET deleted_at = ?, sync_state = 'pending' WHERE id = ?`, [_now(), id]);
-    return { ok: true };
-  },
-  async activate(id) {
-    // A row a server without accounts sent (no assigned_at) carries that
-    // server's start as start_date (sync.js _applySoloActive): starting it
-    // here starts it now, so that start goes (issue #121).
-    // SQLite reads the row as it was in every SET expression.
-    await dbRun(`UPDATE program_assignments SET active = 0 WHERE assigned_to = ?`, [ME]);
-    await dbRun(
-      `INSERT INTO program_assignments (id, program_id, assigned_to, active, assigned_at)
-       VALUES (?, ?, ?, 1, ?)
-       ON CONFLICT(program_id, assigned_to)
-       DO UPDATE SET active = 1, assigned_at = excluded.assigned_at,
-         start_date = CASE WHEN program_assignments.assigned_at IS NULL THEN NULL ELSE program_assignments.start_date END`,
-      [_newId(), id, ME, _now()]
-    );
-    return { ok: true };
-  },
-  async deactivate() {
-    await dbRun(`UPDATE program_assignments SET active = 0 WHERE assigned_to = ?`, [ME]);
-    return { ok: true };
-  },
-  // Manually pin the current plan week so the athlete can repeat/regress
-  // (issue #13). Mirrors the server's POST /:id/week-cursor: clamp to
-  // [1, duration], capture the session base + pin timestamp so auto-advance
-  // resumes relative to the pin. { week: null } clears the pin.
-  async setWeekCursor(id, body) {
-    const prog = (await dbQuery(`SELECT * FROM programs WHERE id = ? AND deleted_at IS NULL`, [id]))[0];
-    if (!prog) throw new _Unsupported('Program not found');
-    let week = body?.week;
-    if (week != null) {
-      week = parseInt(week);
-      if (!Number.isFinite(week)) throw new _Unsupported('week must be a number or null');
-      week = Math.min(Math.max(1, prog.duration_weeks || 1), Math.max(1, week));
-    }
-    const assigned = (await dbQuery(
-      `SELECT assigned_at FROM program_assignments WHERE program_id = ? AND assigned_to = ? AND active = 1`,
-      [id, ME]
-    ))[0];
-    if (!assigned) throw new _Unsupported('Program is not active');
-    const base = week != null ? await _sessionsInProgram(id, assigned.assigned_at) : null;
-    const pinnedAt = week != null ? _now() : null;
-    await dbRun(
-      `UPDATE program_assignments
-          SET week_cursor = ?, week_cursor_session_base = ?, week_cursor_pinned_at = ?, updated_at = ?
-        WHERE program_id = ? AND assigned_to = ?`,
-      [week ?? null, base, pinnedAt, _now(), id, ME]
-    );
-    return { ok: true, week: week ?? null };
-  },
-  async reorder(id, body) {
-    // The app sends { ids } (api.js reorderTemplates), as the server reads it.
-    const order = Array.isArray(body?.ids) ? body.ids : Array.isArray(body?.order) ? body.order : [];
-    for (let i = 0; i < order.length; i++) {
-      await dbRun(
-        `UPDATE workout_templates SET order_index = ?, updated_at = ?, sync_state = 'pending' WHERE id = ? AND program_id = ?`,
-        [i, _now(), order[i], id]
-      );
-    }
-    return { ok: true };
-  },
-};
-
-const Templates = {
-  async list(programId) {
-    const rows = await dbQuery(
-      `SELECT * FROM workout_templates WHERE program_id = ? AND deleted_at IS NULL ORDER BY order_index, id`,
-      [programId]
-    );
-    return rows.map(_templateFromRow);
-  },
-  async get(id) {
-    // Join the parent program's duration_weeks so the WorkoutEditor renders the
-    // right number of week tabs (matches the server's GET /api/templates/:id).
-    // The program is optional: without it the day still opens, as one week.
-    const rows = await dbQuery(
-      `SELECT wt.*, COALESCE(p.duration_weeks, 1) AS duration_weeks
-         FROM workout_templates wt
-         LEFT JOIN programs p ON p.id = wt.program_id
-        WHERE wt.id = ? AND wt.deleted_at IS NULL`,
-      [id]
-    );
-    return _templateFromRow(rows[0]);
-  },
-  async create(body) {
-    const max = (await dbQuery(
-      `SELECT COALESCE(MAX(order_index), -1) AS m FROM workout_templates WHERE program_id = ?`, [body.program_id]
-    ))[0]?.m ?? -1;
-    const newId = _newId();
-    const r = await dbRun(
-      `INSERT INTO workout_templates (id, program_id, name, day_label, order_index, exercises, created_at, updated_at, sync_state)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
-      [
-        newId, body.program_id, body.name, body.day_label || null,
-        body.order_index != null ? body.order_index : max + 1,
-        _stringify(body.exercises || []), _now(), _now(),
-      ]
-    );
-    return Templates.get(newId ?? r.lastId);
-  },
-  async update(id, body) {
-    const sets = [];
-    const args = [];
-    for (const c of ['name', 'day_label']) {
-      if (body[c] !== undefined) { sets.push(`${c} = ?`); args.push(body[c]); }
-    }
-    if (body.order_index !== undefined) { sets.push(`order_index = ?`); args.push(body.order_index); }
-    if (body.exercises !== undefined)   { sets.push(`exercises = ?`); args.push(_stringify(body.exercises)); }
-    sets.push(`updated_at = ?`); args.push(_now());
-    sets.push(`sync_state = 'pending'`);
-    args.push(id);
-    await dbRun(`UPDATE workout_templates SET ${sets.join(', ')} WHERE id = ?`, args);
-    return Templates.get(id);
-  },
-  async del(id) {
-    await dbRun(`UPDATE workout_templates SET deleted_at = ?, sync_state = 'pending' WHERE id = ?`, [_now(), id]);
-    return { ok: true };
-  },
-};
-
 const Workout = {
   // Default-session lookup (issue #76): a date can now have more than one
   // row. Picks the lowest session_seq (0 = the original/only session),
@@ -877,17 +565,7 @@ const Workout = {
     return Workout._defaultRow(date);
   },
   async _enrich(row) {
-    const w = _workoutFromRow(row);
-    if (!w) return null;
-    // Surface the program's plan length alongside the stamped program_week so
-    // the diary can render "Week N of M" (matches the server's GET /:date).
-    if (w.program_id) {
-      w.program_duration_weeks = (await dbQuery(
-        `SELECT duration_weeks FROM programs WHERE id = ?`,
-        [w.program_id]
-      ))[0]?.duration_weeks ?? null;
-    }
-    return w;
+    return _workoutFromRow(row);
   },
   // explicitId mirrors the server's GET /:date?id= — used by
   // stores/workout.js's merge-safety refetch, which must re-fetch the
@@ -952,18 +630,15 @@ const Workout = {
       targetId = existing.id;
       await dbRun(
         `UPDATE workout_log
-            SET template_id = ?, program_id = ?, name = ?, exercises = ?,
-                notes = ?, duration_min = ?, completed = ?, program_week = ?, updated_at = ?, sync_state = 'pending'
+            SET name = ?, exercises = ?,
+                notes = ?, duration_min = ?, completed = ?, updated_at = ?, sync_state = 'pending'
           WHERE id = ?`,
         [
-          body.template_id ?? existing.template_id ?? null,
-          body.program_id  ?? existing.program_id  ?? null,
           body.name ?? existing.name ?? null,
           _stringify(exercisesToStore),
           body.notes ?? existing.notes ?? null,
           body.duration_min ?? existing.duration_min ?? null,
           body.completed ? 1 : 0,
-          body.program_week ?? existing.program_week ?? null,
           _now(), targetId,
         ]
       );
@@ -983,19 +658,16 @@ const Workout = {
       const newId = _newId();
       const ins = await dbRun(
         `INSERT INTO workout_log
-          (id, user_id, date, template_id, program_id, name, exercises, notes, duration_min, completed, program_week,
+          (id, user_id, date, name, exercises, notes, duration_min, completed,
            session_seq, created_at, updated_at, sync_state)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
         [
           newId, ME, date,
-          body.template_id ?? null,
-          body.program_id  ?? null,
           body.name ?? null,
           _stringify(exercises),
           body.notes ?? null,
           body.duration_min ?? null,
           body.completed ? 1 : 0,
-          body.program_week ?? null,
           nextSeq,
           _now(), _now(),
         ]
@@ -1239,7 +911,7 @@ const Cardio = {
   },
 };
 
-// Exercises saved by name only (the starter programs', #171) read as the
+// Exercises saved by name only read as the
 // library exercise of that name, by the rule the server uses
 // (planned-workout.js nameIndex). The library is read only when one is there.
 const _nameOnly = (ex) => ex && typeof ex === 'object' && (ex.exercise_id == null || ex.exercise_id === '') && ex.exercise_name;
@@ -1712,27 +1384,6 @@ async function handle(method, path, body, query) {
       return { ok: true, removed: r?.changes || 0 };
     }
     Exercises.unsupported();
-  }
-
-  // ── /api/programs ──────────────────────────────────────────────────────
-  if (r === 'programs') {
-    if (!id                  && m === 'GET')    return Programs.list(query || {});
-    if (!id                  && m === 'POST')   return Programs.create(body || {});
-    if (id === 'deactivate'  && m === 'POST')   return Programs.deactivate();
-    if (/^-?\d+$/.test(id) && m === 'GET')        return Programs.get(Number(id), query || {});
-    if (/^-?\d+$/.test(id) && m === 'PUT')        return Programs.update(Number(id), body || {});
-    if (/^-?\d+$/.test(id) && m === 'DELETE')     return Programs.del(Number(id));
-    if (/^-?\d+$/.test(id) && sub === 'activate'    && m === 'POST') return Programs.activate(Number(id));
-    if (/^-?\d+$/.test(id) && sub === 'week-cursor' && m === 'POST') return Programs.setWeekCursor(Number(id), body || {});
-    if (/^-?\d+$/.test(id) && sub === 'reorder'     && m === 'PUT')  return Programs.reorder(Number(id), body || {});
-  }
-
-  // ── /api/templates ─────────────────────────────────────────────────────
-  if (r === 'templates') {
-    if (!id              && m === 'POST')   return Templates.create(body || {});
-    if (/^-?\d+$/.test(id) && m === 'GET')    return Templates.get(Number(id));
-    if (/^-?\d+$/.test(id) && m === 'PUT')    return Templates.update(Number(id), body || {});
-    if (/^-?\d+$/.test(id) && m === 'DELETE') return Templates.del(Number(id));
   }
 
   // ── /api/workout/:date | /api/workout/recent | /api/workout/history/:exerciseId ─

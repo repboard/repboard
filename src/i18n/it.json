@@ -2,7 +2,6 @@
   "nav": {
     "diary": "Diario",
     "exercises": "Esercizi",
-    "programs": "Programmi",
     "statistics": "Statistiche",
     "settings": "Impostazioni"
   },
@@ -59,15 +58,6 @@
     },
     "exercise_detail": {
       "title": "Esercizio"
-    },
-    "programs": {
-      "title": "Programmi"
-    },
-    "program_detail": {
-      "title": "Programma"
-    },
-    "workout_editor": {
-      "title": "Editor allenamento"
     },
     "statistics": {
       "title": "Statistiche"
@@ -430,13 +420,6 @@
     "minute": "Minuto",
     "set_time": "Imposta ora"
   },
-  "template_spec": {
-    "auto": "Automatico",
-    "weight": "Peso",
-    "reps": "Ripetizioni",
-    "clear": "Cancella",
-    "duration": "Tempo"
-  },
   "exercise_card": {
     "weight": "Peso",
     "reps": "Ripetizioni",
@@ -482,34 +465,6 @@
     "voice_unknown": "sconosciuto",
     "title": "Aggiunta intelligente",
     "amrap": "AMRAP"
-  },
-  "programs": {
-    "delete_confirm": "Elimina",
-    "name": "Nome",
-    "cancel": "Annulla",
-    "delete_title": "Eliminare il programma?",
-    "delete_message": "Cancella il programma e tutti i suoi allenamenti. Questa operazione non può essere annullata.",
-    "toast_deleted": "Programma eliminato",
-    "empty_title": "Ancora nessun programma",
-    "create_program": "Crea programma",
-    "active": "Attivo",
-    "new_program": "Nuovo programma",
-    "goal": "Obiettivo",
-    "rename": "Rinomina",
-    "full_details": "Tutti i dettagli",
-    "rename_title": "Rinomina programma",
-    "duplicate": "Duplica",
-    "set_active": "Imposta come attivo",
-    "deactivate": "Disattiva",
-    "actions": "Azioni del programma",
-    "toast_renamed": "Programma rinominato",
-    "toast_duplicated": "Programma duplicato",
-    "toast_activated": "Programma impostato come attivo",
-    "toast_deactivated": "Programma disattivato",
-    "week_of": "Settimana {week} di {total}",
-    "n_week_program": "Programma di {n} settimane",
-    "n_weeks": "{n, plural, one {# settimana} other {# settimane}}",
-    "paused_days": "{count, plural, one {In pausa # giorno per giorni giustificati} other {In pausa # giorni per giorni giustificati}}"
   },
   "settings_workout_import": {
     "cancel": "Annulla",
@@ -602,32 +557,6 @@
       "network_error": "errore di rete"
     }
   },
-  "program_detail": {
-    "workouts": "Allenamenti",
-    "cancel": "Annulla",
-    "name": "Nome",
-    "toast": {
-      "settings_saved": "Impostazioni del programma salvate",
-      "set_active": "Programma impostato come attivo",
-      "deactivated": "Programma disattivato",
-      "workout_added": "Allenamento aggiunto",
-      "workout_deleted": "Allenamento eliminato",
-      "program_deleted": "Programma eliminato",
-      "duplicated": "Programma duplicato"
-    },
-    "add_workout": "Aggiungi allenamento",
-    "advance_week_by": "Avanza la settimana in base a",
-    "option_sessions": "Sessioni completate",
-    "past_final_week": "Dopo l'ultima settimana",
-    "option_hold": "Resta sull'ultima settimana",
-    "new_workout": "Nuovo allenamento",
-    "confirm": {
-      "delete_workout_title": "Eliminare l'allenamento?",
-      "delete_workout_msg": "Questa operazione rimuove il modello di allenamento da questo programma.",
-      "delete_program_title": "Eliminare il programma?",
-      "delete_program_msg": "Elimina l'intero programma e tutti i relativi allenamenti. Questa operazione non può essere annullata."
-    }
-  },
   "exercise_editor": {
     "name": "Nome",
     "cancel": "Annulla",
@@ -653,7 +582,6 @@
   "diary_extra": {
     "sets": "Serie",
     "exercises": "Esercizi",
-    "auto": "Automatico",
     "toast": {
       "loaded_named": "Caricato \"{name}\"",
       "loaded_workout": "Caricato \"{name}\"",
@@ -663,11 +591,8 @@
       "cant_reach_nt": "Impossibile raggiungere NutriTrace: {error}",
       "network_error": "errore di rete"
     },
-    "active_program": "Programma attivo",
-    "tap_pick_workout": "Tocca per scegliere un allenamento",
     "last_workout": "Ultimo allenamento",
     "notes_ph": "Note sull'allenamento...",
-    "load_workout": "Carica allenamento",
     "untitled_workout": "Allenamento senza titolo",
     "exercise_count": "{count, plural, one {# esercizio} other {# esercizi}}",
     "add_menu_title": "Aggiungi",
@@ -704,55 +629,14 @@
     "skip_keep_server": "Salta, mantieni solo il server"
   },
   "workout_editor": {
-    "sets": "Serie",
-    "reps": "Ripetizioni",
-    "weight": "Peso",
-    "tempo": "Tempo",
-    "notes_ph": "Note...",
-    "toast": {
-      "removed_from_ss": "Rimosso dal superset",
-      "added_to_ss": "Aggiunto al superset",
-      "ss_created": "Superset creato",
-      "ss_dissolved": "Superset sciolto",
-      "replaced_with": "Sostituito con {name}",
-      "ss_merged": "Superset uniti",
-      "saved": "Allenamento salvato"
-    },
-    "name_ph": "Nome dell'allenamento",
-    "empty_hint": "Aggiungi esercizi a questo modello di allenamento",
-    "superset": "Superset",
-    "ss_options": "Opzioni superset",
-    "move_up": "Sposta su",
-    "move_down": "Sposta giù",
     "load_type": "Tipo di carico",
-    "view_details": "Visualizza i dettagli dell'esercizio",
-    "options": "Opzioni",
     "remember_ex": "Ricorda per questo esercizio",
-    "use_uniform": "Usa obiettivi uniformi",
-    "week": "Settimana {n}",
-    "copy_week": "Copia la settimana {from} nella settimana {to}",
-    "week_matches": "La settimana {to} corrisponde già alla settimana {from}",
-    "copy_week_aria": "Copia questa settimana nella prossima",
-    "ex_count": "{count} esercizi",
     "load_bilateral": "Bilaterale",
     "load_paired": "Per lato",
     "load_unilateral": "Alternato",
     "load_hint_bilateral": "carico singolo: bilanciere, macchina, entrambe le braccia muovono lo stesso carico",
     "load_hint_paired": "entrambe le braccia lavorano insieme con carichi uguali separati: manubri, cavi doppi",
-    "load_hint_unilateral": "un lato alla volta: rematore al cavo a un braccio, rematore con manubrio a un braccio",
-    "copy_ex_week": "Copia la settimana {from} di questo esercizio nella settimana {to}",
-    "copy_ex_week_aria": "Copia questo esercizio nella settimana {to}",
-    "add_set": "Aggiungi serie",
-    "reps_ph": "ad es. 8-12",
-    "weight_ph_lb": "ad es. 135",
-    "weight_ph_kg": "ad es. 60",
-    "tempo_ph": "ad es. 3.1.1",
-    "rest": "Riposo",
-    "rest_ph": "ad es. 90",
-    "per_set_link": "Peso o ripetizioni diversi per serie...",
-    "add_exercise": "Aggiungi esercizio",
-    "gone": "Questo allenamento è stato eliminato altrove, quindi le modifiche fatte qui non possono essere salvate.",
-    "duration": "Tempo"
+    "load_hint_unilateral": "un lato alla volta: rematore al cavo a un braccio, rematore con manubrio a un braccio"
   },
   "statistics": {
     "categories": {
@@ -916,21 +800,17 @@
       "continue": "Continua",
       "intro": "Su questo telefono ci sono dati. Come vanno gestiti alla connessione?",
       "on_this_phone": "Su questo telefono:",
-      "upload_desc": "Invia al server allenamenti, programmi e impostazioni di questo telefono. I dati già presenti sul server restano.",
+      "upload_desc": "Invia al server allenamenti e impostazioni di questo telefono. I dati già presenti sul server restano.",
       "download_desc": "Sostituisci i dati di questo telefono con tutto ciò che c'è sul server. I dati locali vengono scartati.",
       "merge_desc": "Carica i dati del telefono sul server E scarica i dati del server. Non si perde nulla, ma sono possibili duplicati.",
       "unit_workouts": "{count, plural, one {allenamento} other {allenamenti}}",
       "unit_body_stats": "{count, plural, one {statistica corporea} other {statistiche corporee}}",
-      "unit_programs": "{count, plural, one {programma} other {programmi}}",
-      "unit_templates": "{count, plural, one {modello} other {modelli}}",
       "unit_custom_exercises": "{count, plural, one {esercizio personalizzato} other {esercizi personalizzati}}",
       "unit_settings": "{count, plural, one {impostazione} other {impostazioni}}",
       "stage": {
         "settings": "impostazioni",
         "workouts": "allenamenti",
         "body_stats": "statistiche corporee",
-        "programs": "programmi",
-        "templates": "modelli",
         "custom_exercises": "esercizi personalizzati",
         "excused_days": "giorni giustificati"
       },
@@ -987,8 +867,6 @@
       "heading": "Configurazione iniziale",
       "server": "Connetti un server",
       "server_desc": "Sincronizza gli allenamenti tra i dispositivi.",
-      "program": "Scegli un programma",
-      "program_desc": "Avvia un piano di allenamento, così il diario suggerisce l'allenamento di oggi.",
       "trace": "Configura Trace",
       "trace_desc": "Collega Claude, GPT, Gemini o un endpoint compatibile con OpenAI.",
       "dismiss": "Ignora",
@@ -1023,7 +901,7 @@
       "col_size": "Dimensione",
       "download": "Scarica",
       "restore": "Ripristina",
-      "desc": "Un'istantanea completa di tutto: tutti i dati di allenamento, programmi, esercizi, impostazioni e immagini caricate. Salvato sul server e disponibile per il download o il ripristino in qualsiasi momento.",
+      "desc": "Un'istantanea completa di tutto: tutti i dati di allenamento, esercizi, impostazioni e immagini caricate. Salvato sul server e disponibile per il download o il ripristino in qualsiasi momento.",
       "working": "In corso…",
       "create": "Crea backup",
       "upload_restore": "Carica e ripristina",
@@ -1041,7 +919,7 @@
       "delete_backup_title": "Eliminare il backup?",
       "delete_backup_msg": "Questo file di backup verrà rimosso definitivamente dal server.",
       "clear_data_title": "Cancellare tutti i dati?",
-      "clear_data_msg": "Questa operazione eliminerà definitivamente tutti i tuoi allenamenti, programmi, statistiche corporee, record personali e cronologia chat. Le impostazioni e gli esercizi verranno mantenuti. Questa operazione non può essere annullata.",
+      "clear_data_msg": "Questa operazione eliminerà definitivamente tutti i tuoi allenamenti, statistiche corporee, record personali e cronologia chat. Le impostazioni e gli esercizi verranno mantenuti. Questa operazione non può essere annullata.",
       "clear_data_confirm": "Cancella tutti i dati",
       "clear_settings_title": "Cancellare tutte le impostazioni?",
       "clear_settings_msg": "Questa operazione ripristinerà tutte le preferenze (aspetto, unità, notifiche, integrazioni) ai valori predefiniti. I dati del tuo allenamento non verranno toccati.",
@@ -1067,7 +945,7 @@
       "clear_settings": "Cancella tutte le impostazioni",
       "clear_settings_desc": "Ripristina le preferenze ai valori predefiniti. I dati di allenamento vengono conservati.",
       "clear_data": "Cancella tutti i dati",
-      "clear_data_desc": "Elimina tutti gli allenamenti, i programmi, le statistiche corporee e la cronologia chat. L'operazione non può essere annullata."
+      "clear_data_desc": "Elimina tutti gli allenamenti, le statistiche corporee e la cronologia chat. L'operazione non può essere annullata."
     },
     "relative": {
       "minutes_ago": "{n} min fa",
@@ -1258,7 +1136,6 @@
     "theme_light": "Chiaro",
     "start_diary": "Diario",
     "start_exercises": "Esercizi",
-    "start_programs": "Programmi",
     "start_statistics": "Statistiche",
     "start_settings": "Impostazioni",
     "banner_animated": "Animato",
@@ -1352,9 +1229,9 @@
       "confirm_remove": "Conferma prima della rimozione",
       "confirm_remove_desc": "Chiedi prima di rimuovere un esercizio o un superset dal diario",
       "warmups": "Genera automaticamente serie di riscaldamento",
-      "warmups_desc": "Quando un modello viene caricato con pesi obiettivo, aggiunge all'inizio i riscaldamenti con bilanciere / 50% / 70% / 85%. Puoi sempre aggiungerli o rimuoverli per ogni esercizio.",
+      "warmups_desc": "Quando un allenamento passato viene caricato senza riscaldamenti propri, aggiunge all'inizio i riscaldamenti con bilanciere / 50% / 70% / 85%. Puoi sempre aggiungerli o rimuoverli per ogni esercizio.",
       "rpe": "Registra RPE per serie",
-      "rpe_desc": "Registra la percezione dello sforzo (scala 6–10) su ogni serie completata. Utile per programmi autoregolati.",
+      "rpe_desc": "Registra la percezione dello sforzo (scala 6–10) su ogni serie completata. Utile per allenamenti autoregolati.",
       "weight_step": "Passo del peso",
       "weight_step_desc": "La variazione minima di peso totale che puoi caricare; i pesi suggeriti vengono arrotondati a questo passo.",
       "weight_step_default": "Predefinito ({step} {unit})"
@@ -1635,7 +1512,6 @@
       "delete_cardio_msg": "{activity} · {duration} min",
       "replace_workout_title": "Sostituire l'allenamento?",
       "replace_confirm": "Sostituisci",
-      "replace_template_msg": "La scelta di un nuovo modello sovrascriverà l'allenamento corrente per oggi.",
       "load_over_msg": "Questo sovrascriverà il contenuto dell'allenamento aperto.",
       "remove_exercise_title": "Rimuovere l'esercizio?",
       "remove_exercise_msg": "{name} verrà rimosso dall'allenamento di oggi.",
@@ -1652,8 +1528,7 @@
     },
     "shortcut": {
       "weight_hidden": "Il peso è nascosto in Statistiche corporee. Attivalo in Misure corporee per registrarlo."
-    },
-    "week_chip_title": "Settimana del programma in cui è stato registrato questo allenamento"
+    }
   },
   "trace": {
     "fab_label": "Apri Trace (tieni premuto per registrare a voce un allenamento)",
@@ -1696,9 +1571,9 @@
     "last_signin": "ultimo accesso {date}",
     "danger_zone": "Zona pericolosa",
     "delete_account": "Elimina il mio account",
-    "delete_account_explainer": "Rimuovi definitivamente il tuo account e tutti i dati associati: allenamenti, statistiche corporee, programmi, impostazioni.",
+    "delete_account_explainer": "Rimuovi definitivamente il tuo account e tutti i dati associati: allenamenti, statistiche corporee, impostazioni.",
     "delete_account_title": "Eliminare il tuo account?",
-    "delete_account_message": "I tuoi allenamenti, statistiche corporee, programmi, impostazioni e cronologia AI verranno rimossi definitivamente. Questa operazione non può essere annullata.",
+    "delete_account_message": "I tuoi allenamenti, statistiche corporee, impostazioni e cronologia AI verranno rimossi definitivamente. Questa operazione non può essere annullata.",
     "delete_account_confirm": "Elimina account",
     "deleting": "Eliminazione in corso...",
     "account_deleted": "Account eliminato",
@@ -1721,25 +1596,16 @@
     "sign_out_everywhere_message": "Tutti gli altri browser, telefoni e orologi connessi al tuo account vengono disconnessi e devono accedere di nuovo. Un orologio accede di nuovo tramite il telefono. Questo dispositivo resta connesso. I token API continuano a funzionare: revocali in Token API.",
     "signed_out_everywhere": "Disconnesso da tutti gli altri dispositivi"
   },
-  "workout_editor_ss": {
-    "add_to_superset": "Aggiungi al superset",
-    "create_superset": "Crea superset",
-    "create_hint": "Seleziona gli esercizi da raggruppare con {name}:",
-    "merge_into_superset": "Unisci nel superset",
-    "join_hint": "Scegli a quale superset aggiungerlo:",
-    "create_confirm": "Crea superset ({count} esercizi)",
-    "merge_hint": "Verranno combinati tutti gli esercizi di entrambi i superset:"
-  },
   "settings_about": {
     "app_name": "RepBoard",
     "open_source": "Open source",
-    "disclaimer_medical": "RepBoard non è un software medico, sanitario o per professionisti del fitness. Non fornisce consulenza medica, diagnosi, trattamenti o prescrizioni di allenamento personalizzate. I contenuti della libreria esercizi, il coaching di Trace AI, i modelli di programma, le indicazioni del timer di recupero e ogni risultato di analisi (volume, record, frequenza, andamento del peso corporeo) hanno solo scopo informativo e di monitoraggio personale.",
+    "disclaimer_medical": "RepBoard non è un software medico, sanitario o per professionisti del fitness. Non fornisce consulenza medica, diagnosi, trattamenti o prescrizioni di allenamento personalizzate. I contenuti della libreria esercizi, il coaching di Trace AI, i pesi suggeriti, le indicazioni del timer di recupero e ogni risultato di analisi (volume, record, frequenza, andamento del peso corporeo) hanno solo scopo informativo e di monitoraggio personale.",
     "disclaimer_risk": "L'allenamento con i pesi comporta un rischio intrinseco di infortunio. La scelta degli esercizi, il carico, la tecnica e la progressione possono interagire con condizioni mediche (patologie cardiache e cardiovascolari, pressione alta, interventi chirurgici precedenti, ernie, problemi articolari o alla colonna, osteoporosi, gravidanza, malattie del tessuto connettivo, infortuni recenti o riabilitazione in corso) in modi che questa app non può valutare. Consulta un professionista sanitario qualificato, un preparatore atletico certificato o un fisioterapista abilitato prima di iniziare un nuovo programma di allenamento, di riprendere dopo un infortunio o di cambiare in modo significativo la tua routine.",
     "disclaimer_heading": "Avvertenza.",
     "feature_privacy": "Nessun tracciamento, nessuna pubblicità, nessuna analisi di terze parti",
     "feature_pwa": "PWA — installabile su qualsiasi dispositivo",
     "disclaimer_ai": "Le risposte di Trace AI possono essere errate o incomplete; considerale un punto di partenza, non un sostituto del giudizio umano o del parere di un professionista. I dati della libreria esercizi provengono da database pubblici (wger, Free Exercise DB, facoltativamente ExerciseDB tramite RapidAPI) e possono contenere imprecisioni. L'uso è a tuo rischio.",
-    "description": "Tieni traccia di ogni ripetizione — Tracker personale di sollevamento pesi. RepBoard è un tracker di allenamenti self-hosted pensato per la privacy. I tuoi dati stanno sul tuo server, non nel cloud. Include diario degli allenamenti, creazione di programmi, libreria di esercizi da più fonti, coaching AI, statistiche e altro.",
+    "description": "Tieni traccia di ogni ripetizione — Tracker personale di sollevamento pesi. RepBoard è un tracker di allenamenti self-hosted pensato per la privacy. I tuoi dati stanno sul tuo server, non nel cloud. Include diario degli allenamenti, allenamenti benchmark, libreria di esercizi da più fonti, coaching AI, statistiche e altro.",
     "feature_self_hosted": "Self-hosted — i tuoi dati, il tuo server",
     "family_line_prefix": "Fa parte della famiglia ",
     "family_line_suffix": " ."
@@ -1759,6 +1625,7 @@
     "tools_unsupported_routed": "Il modello che ha risposto non può usare gli strumenti, quindi non è stato registrato né consultato nulla."
   },
   "exercises_page": {
+    "full_details": "Tutti i dettagli",
     "all_equipment": "Tutta l'attrezzatura",
     "go_to_settings": "Vai alle Impostazioni",
     "custom": "Personalizzato",
@@ -1996,9 +1863,6 @@
     "get_workout": "Ha aperto un allenamento",
     "get_exercises": "Ha guardato gli esercizi",
     "get_exercise": "Ha aperto un esercizio",
-    "get_programs": "Ha guardato i programmi",
-    "get_program": "Ha aperto un programma",
-    "get_active_program": "Ha guardato il tuo programma attivo",
     "get_prs": "Ha guardato i tuoi record",
     "get_body_stats": "Ha guardato le tue statistiche corporee",
     "get_progress_photos": "Ha guardato le tue foto dei progressi",
@@ -2009,9 +1873,7 @@
     "log_workout": "Ha registrato un allenamento",
     "add_exercise_to_diary": "Ha aggiunto un esercizio",
     "log_set": "Ha registrato una serie",
-    "log_body_stat": "Ha registrato una statistica corporea",
-    "start_workout_from_template": "Ha avviato un allenamento",
-    "set_active_program": "Ha impostato il tuo programma attivo"
+    "log_body_stat": "Ha registrato una statistica corporea"
   },
   "trace_reply": {
     "stopped_length": "La risposta è stata troncata prima della fine, quindi non è stata usata. Riprova, oppure chiedi meno cose alla volta.",
@@ -2216,7 +2078,7 @@
     }
   },
   "settings_webhooks": {
-    "intro": "I webhook in uscita avvisano un altro servizio nell'istante in cui succede qualcosa in RepBoard: un allenamento completato, un record personale, l'avanzamento di una settimana del programma o una statistica corporea registrata. Ogni webhook invia una richiesta HTTP POST firmata a un URL indicato da te.",
+    "intro": "I webhook in uscita avvisano un altro servizio nell'istante in cui succede qualcosa in RepBoard: un allenamento completato, un record personale o una statistica corporea registrata. Ogni webhook invia una richiesta HTTP POST firmata a un URL indicato da te.",
     "disabled_notice": "I webhook non sono abilitati su questo server. Si può comunque creare un webhook, ma non partirà finché non viene impostato WEBHOOKS_ENABLED=1.",
     "just_created": {
       "title": "Webhook creato:",

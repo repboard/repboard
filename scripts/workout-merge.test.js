@@ -100,9 +100,8 @@ test('regression: LT 2026-08-11 shape — stale client with empty exercises must
 });
 
 test('regression: issue #85, reordering a uuid-less legacy template must not duplicate it', () => {
-  // A template/workout saved before uuid tagging existed has no uuid on
-  // any exercise. Reordering it (WorkoutEditor.svelte's moveUp/moveDown
-  // preserve object references, uuid included) and saving used to
+  // A workout saved before uuid tagging existed has no uuid on any
+  // exercise. Reordering it (object references kept, uuid included) and saving used to
   // duplicate the whole list: _dedupe mints a FRESH random uuid for
   // every uuid-less entry on every call, so the server's stored copy
   // and the client's resent copy could never be recognized as "the

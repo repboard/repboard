@@ -1,22 +1,36 @@
 /**
  * An account's own time zone, as its app last said it (issue #121).
  *
- * The app sends its zone (`?tz=`) when it reads a program's week, and the
- * Android app with every sync pull. The last valid one is kept in the
- * account's `timezone` setting, the one the scheduler has always read for
- * its reminders and weekly summary (lib/scheduler.js), so nothing new is
- * stored. It is written only when it changes.
+ * The app sends its zone (`?tz=`) when it reads its settings, as it does on
+ * every start, and the phone app with every sync pull. The last valid one is
+ * kept in the account's `timezone` setting, the one the scheduler has always
+ * read for its reminders and weekly summary (lib/scheduler.js), so nothing
+ * new is stored. It is written only when it changes.
  *
  * Read where the server works out an account's "today" without the account
- * asking: MCP get_active_program, /api/v1 and the program.advanced webhook
- * (through program-pause.js), the streaks, and the scheduler's reminders and
- * weekly summary. With none kept, it is the server's own zone.
+ * asking: the streaks, and the scheduler's reminders and weekly summary.
+ * With none kept, it is the server's own zone.
  */
 import db from '../db.js';
-import { anchorTime, dayOf } from './programWeek.js';
-import { isValidTimeZone } from './zoned-time.js';
+import { isValidTimeZone, processTimeZone, zonedParts } from './zoned-time.js';
 
 const KEY = 'timezone';
+const SQLITE_UTC = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2}(\.\d+)?)?$/;
+
+/** A stamp's instant in ms: a SQLite `datetime('now')` one is UTC, anything
+ *  else is ISO. NaN when it can't be read. */
+function _stampTime(value) {
+  if (value == null || value === '') return NaN;
+  const s = String(value);
+  return SQLITE_UTC.test(s) ? Date.parse(s.replace(' ', 'T') + 'Z') : new Date(s).getTime();
+}
+
+/** The calendar day (YYYY-MM-DD) of an instant in `timeZone`, or the server's own. */
+function _dayOf(ms, timeZone) {
+  const p = zonedParts(ms, timeZone || processTimeZone());
+  const two = (n) => String(n).padStart(2, '0');
+  return `${p.year}-${two(p.month)}-${two(p.day)}`;
+}
 
 /** The zone kept for `userId`, or undefined (no account, none, or not a real one). */
 export function userZone(userId) {
@@ -33,11 +47,10 @@ function _parse(raw) {
 
 /**
  * The zone to work out `userId`'s days in when their app isn't asking: the
- * one it said last, else `fallbackZone` when it's a real one, else undefined
- * (the server's). Never stores anything.
+ * one it said last, else undefined (the server's). Never stores anything.
  */
-export function zoneFor(userId, fallbackZone) {
-  return userZone(userId) ?? (isValidTimeZone(fallbackZone) ? fallbackZone : undefined);
+export function zoneFor(userId) {
+  return userZone(userId);
 }
 
 // Two devices of one account in different zones (a laptop on another clock,
@@ -59,7 +72,7 @@ export function rememberZone(userId, zone, now = Date.now()) {
     const kept = _parse(row.value);
     if (kept === zone) return;
     if (isValidTimeZone(kept)) {
-      const age = now - anchorTime(row.updated_at);
+      const age = now - _stampTime(row.updated_at);
       // A stamp that can't be read, or is in the future (a clock set back,
       // a restored backup), holds nothing up.
       if (age >= 0 && age < ZONE_SETTLE_MS) return;
@@ -71,7 +84,7 @@ export function rememberZone(userId, zone, now = Date.now()) {
   ).run(userId, KEY, JSON.stringify(zone));
 }
 
-/** Today (YYYY-MM-DD) for `userId`: see zoneFor; the server's when neither is known. */
-export function userToday(userId, { fallbackZone, now = Date.now() } = {}) {
-  return dayOf(now, zoneFor(userId, fallbackZone));
+/** Today (YYYY-MM-DD) for `userId`: see zoneFor; the server's when it isn't known. */
+export function userToday(userId, { now = Date.now() } = {}) {
+  return _dayOf(now, zoneFor(userId));
 }

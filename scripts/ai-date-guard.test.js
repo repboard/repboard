@@ -132,8 +132,7 @@ test('a far date the user confirmed goes through', async () => {
 
 test('every write tool that takes a date offers date_confirmed, and reads do not', () => {
   const byName = Object.fromEntries(TOOLS.map(t => [t.name, t]));
-  for (const name of ['log_workout', 'log_body_stat', 'log_cardio', 'add_exercise_to_diary',
-    'start_workout_from_template']) {
+  for (const name of ['log_workout', 'log_body_stat', 'log_cardio', 'add_exercise_to_diary']) {
     assert.ok(byName[name].parameters.properties.date_confirmed, `${name} needs date_confirmed`);
   }
   assert.match(byName.get_workouts.parameters.properties.date_from.description, /Omit unless the user named/);

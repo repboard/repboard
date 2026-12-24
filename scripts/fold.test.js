@@ -188,7 +188,7 @@ test('a menu opened above a field hangs from the field, so a shorter list stays 
 
 test('every menu that can open above uses the bottom edge, not a fixed top', async () => {
   const { readFileSync } = await import('node:fs');
-  for (const f of ['src/components/diary/SetRow.svelte', 'src/components/programs/TemplateSpecRow.svelte', 'src/components/ui/LoadTypeMenu.svelte']) {
+  for (const f of ['src/components/diary/SetRow.svelte', 'src/components/ui/LoadTypeMenu.svelte']) {
     const s = readFileSync(new URL('../' + f, import.meta.url), 'utf8');
     assert.match(s, /place\.edge/, f);
     assert.doesNotMatch(s, /place\.top/, f);

@@ -10,7 +10,6 @@
   "nav": {
     "diary": "Agenda",
     "exercises": "Oefeningen",
-    "programs": "Programma",
     "statistics": "Statistieken",
     "settings": "Instellingen"
   },
@@ -59,15 +58,6 @@
     },
     "exercise_detail": {
       "title": "Oefening"
-    },
-    "programs": {
-      "title": "Programmas"
-    },
-    "program_detail": {
-      "title": "Programma"
-    },
-    "workout_editor": {
-      "title": "Trainingseditor"
     },
     "statistics": {
       "title": "Statistieken"

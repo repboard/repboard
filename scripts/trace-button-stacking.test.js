@@ -26,8 +26,6 @@ test('the Trace button sits above the page chrome but below every overlay', () =
 });
 
 const NOT_LAYERS = [
-    // A dropdown's click-catcher in the workout editor, not a modal layer.
-    'routes/WorkoutEditor.svelte .load-menu-backdrop',
 ];
 
 test('no sheet or dialog backdrop sits below the Trace button', () => {

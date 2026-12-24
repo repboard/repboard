@@ -14,13 +14,12 @@
  */
 import { get } from 'svelte/store';
 import { isRepSet, setKind, SET_TYPE_FIELD, holdSides, sideHoldSec, sideReps, setReps } from './workout.js';
-import { buildPlannedExercises, lastCompletedSession, logIntoSets, linkByName, PLAN_SETTING_DEFAULTS } from './planned-workout.js';
-import { ensureExerciseUuids, withFreshIds } from './workout-uuid.js';
+import { logIntoSets } from './planned-workout.js';
+import { ensureExerciseUuids } from './workout-uuid.js';
 import { currentDate, currentSessionId, showWorkout, loadWorkoutSessions, settlePendingSave } from '../stores/workout.js';
 import { foldText } from './search-text.js';
 import { OFFLINE_HEADER } from './offline-edits.js';
 import { DB } from './db.js';
-import { planWeekQuery } from './plan-week-query.js';
 
 // ── Small helpers ──────────────────────────────────────────────────────────
 
@@ -69,16 +68,13 @@ function _showInDiary(date, workout, { open = false } = {}) {
 }
 
 // What a workout already has that a tool doesn't change. An update writes
-// every field, so one left out was cleared: its notes, that it was
-// finished, and its program and week.
+// every field, so one left out was cleared: its notes, and that it was
+// finished.
 function _kept(w) {
   if (!w) return {};
   return {
     notes: w.notes ?? null,
     completed: w.completed ? 1 : 0,
-    program_id: w.program_id ?? null,
-    template_id: w.template_id ?? null,
-    program_week: w.program_week ?? null,
   };
 }
 
@@ -203,8 +199,6 @@ function _shapeWorkout(w) {
     ...(w.name ? { name: w.name } : {}),
     ...(w.duration_min != null ? { duration_min: w.duration_min } : {}),
     completed: !!w.completed,
-    ...(w.template_id ? { template_id: w.template_id } : {}),
-    ...(w.program_id ? { program_id: w.program_id } : {}),
     ...(w.notes ? { notes: w.notes } : {}),
     exercises,
     total_volume,
@@ -259,7 +253,7 @@ export const TOOLS = [
   {
     name: 'get_workout',
     description:
-      "Get one workout in full detail by id, every set, notes, and program context. Use after get_workouts to pull specifics.",
+      "Get one workout in full detail by id, every set and notes. Use after get_workouts to pull specifics.",
     parameters: {
       type: 'object',
       properties: { id: { type: 'integer', description: 'workout_log id' } },
@@ -292,28 +286,6 @@ export const TOOLS = [
         name: { type: 'string',  description: 'Exact-ish name, first case-insensitive match is used.' },
       },
     },
-  },
-  {
-    name: 'get_programs',
-    description:
-      "List all programs in the user's library with goal, template count, weeks, and which one is currently active. Use before switching programs or referencing a program by name.",
-    parameters: { type: 'object', properties: {} },
-  },
-  {
-    name: 'get_program',
-    description:
-      "Get one program with every template (day) laid out, target sets/reps/load/RPE/tempo/rest per exercise, plus per-week overrides if the program is multi-week. Use to explain what the program is or preview an upcoming day.",
-    parameters: {
-      type: 'object',
-      properties: { id: { type: 'integer', description: 'programs.id' } },
-      required: ['id'],
-    },
-  },
-  {
-    name: 'get_active_program',
-    description:
-      "Get the user's currently active program in full (same shape as get_program). Returns { active: false } if none is active. Prefer this over get_programs+get_program when the user says 'my program' / 'today's plan'. current_week is the plan week they're on; paused_days, when present, is how many days their excused days (injury, illness...) have pushed a calendar-mode program back, already counted in current_week.",
-    parameters: { type: 'object', properties: {} },
   },
   {
     name: 'get_prs',
@@ -512,32 +484,6 @@ export const TOOLS = [
       required: ['stat', 'value'],
     },
   },
-  {
-    name: 'start_workout_from_template',
-    description:
-      "Load a workout template into a diary day (default today) so the user can execute it. It fills the workout open in the diary when that one is empty; otherwise it starts a new workout of the day (new_workout: true). On the day open in the diary, the diary then shows it and later tools write into it; on another day, log sets into it with log_set and the workout_id returned. Pass template_id or template_name (resolved against the user's programs' templates). Use for 'load push day' / 'start Day A'.",
-    parameters: {
-      type: 'object',
-      properties: {
-        template_id:   { type: 'integer', description: 'workout_templates.id' },
-        template_name: { type: 'string',  description: 'Case-insensitive template name match across the user\'s programs.' },
-        date:          { type: 'string',  description: 'YYYY-MM-DD. Defaults to today.' },
-        date_confirmed: { type: 'boolean', description: 'Only after the user confirmed a date more than 60 days from today.' },
-      },
-    },
-  },
-  {
-    name: 'set_active_program',
-    description:
-      "Switch the user's active program. Pass program_id or program_name. Deactivates the previously active program. Use for 'switch me to 5/3/1' / 'start the Push-Pull-Legs program'.",
-    parameters: {
-      type: 'object',
-      properties: {
-        program_id:   { type: 'integer', description: 'programs.id' },
-        program_name: { type: 'string',  description: 'Case-insensitive program name match.' },
-      },
-    },
-  },
 ];
 
 // ── Dispatcher ─────────────────────────────────────────────────────────────
@@ -573,7 +519,6 @@ const WRITE_DATE_FIELD = {
   log_body_stat: 'date',
   log_cardio: 'date',
   add_exercise_to_diary: 'date',
-  start_workout_from_template: 'date',
 };
 
 // A calendar day, checked in UTC: read as local noon, a date at UTC+13/+14
@@ -637,9 +582,6 @@ async function _dispatch(name, args) {
     case 'get_workout':    return _getWorkout(args);
     case 'get_exercises':  return _getExercises(args);
     case 'get_exercise':   return _getExercise(args);
-    case 'get_programs':   return _getPrograms();
-    case 'get_program':    return _getProgram(args);
-    case 'get_active_program':     return _getActiveProgram();
     case 'get_prs':                return _getPrs(args);
     case 'get_body_stats':         return _getBodyStats(args);
     case 'get_progress_photos':    return _getProgressPhotos(args);
@@ -653,15 +595,13 @@ async function _dispatch(name, args) {
     case 'log_set':                     return _logSet(args);
     case 'log_body_stat':               return _logBodyStat(args);
     case 'log_cardio':                  return _logCardio(args);
-    case 'start_workout_from_template': return _startWorkoutFromTemplate(args);
-    case 'set_active_program':          return _setActiveProgram(args);
   }
   throw new Error('Unknown tool: ' + name);
 }
 
 // Tools that save into a workout. A Diary change still waiting to save goes
 // first, so they read it and save on top of it rather than over it.
-const WORKOUT_WRITES = new Set(['log_set', 'log_workout', 'add_exercise_to_diary', 'start_workout_from_template']);
+const WORKOUT_WRITES = new Set(['log_set', 'log_workout', 'add_exercise_to_diary']);
 
 /** A new answer starts from what the server has now (Trace.svelte). */
 export function forgetToolReads() { _recentMemo.clear(); }
@@ -790,8 +730,7 @@ async function _getWorkout({ id }) {
   const { rows } = await _recentWorkouts({ id });
   const w = rows.find(r => r.id === Number(id));
   if (!w) throw new Error(`Workout ${id} not found`);
-  // Pull the same date via the by-date GET so program_duration context lands
-  // too.
+  // The day's own copy of it, whole.
   try {
     const detail = await _get(`/api/workout/${w.date}?id=${w.id}`);
     return _shapeWorkout(detail?.workout || w);
@@ -868,67 +807,6 @@ async function _getExercise({ id, name } = {}) {
     tips: row.tips || null,
     similar_exercises: similar,
   };
-}
-
-async function _getPrograms() {
-  const rows = await _get(`/api/programs${planWeekQuery()}`);
-  return rows.map(p => ({
-    id: p.id,
-    name: p.name,
-    goal: p.goal,
-    template_count: p.template_count ?? 0,
-    weeks: p.duration_weeks ?? 1,
-    is_active: !!p.is_active,
-    ...(p.current_week ? { current_week: p.current_week } : {}),
-    ...(p.paused_days > 0 ? { paused_days: p.paused_days } : {}),
-  }));
-}
-
-async function _getProgram({ id }) {
-  if (id == null) throw new Error('id is required');
-  const p = await _get(`/api/programs/${Number(id)}${planWeekQuery()}`);
-  return _shapeProgram(p);
-}
-
-function _shapeProgram(p) {
-  if (!p) return null;
-  const templates = (p.templates || []).map(t => {
-    const exs = (t.exercises || []).map(ex => ({
-      name: ex.exercise_name || ex.name,
-      ...(ex.exercise_id ? { exercise_id: ex.exercise_id } : {}),
-      ...(ex.target_sets != null ? { target_sets: ex.target_sets } : {}),
-      ...(ex.target_reps != null ? { target_reps: ex.target_reps } : {}),
-      ...(ex.target_weight != null ? { target_load: ex.target_weight } : {}),
-      ...(ex.target_rpe != null ? { target_rpe: ex.target_rpe } : {}),
-      ...(ex.tempo ? { tempo: ex.tempo } : {}),
-      ...(ex.rest_seconds != null ? { rest_seconds: ex.rest_seconds } : {}),
-      ...(ex.week_overrides ? { week_overrides: ex.week_overrides } : {}),
-    }));
-    return {
-      id: t.id,
-      name: t.name,
-      ...(t.day_label ? { day_label: t.day_label } : {}),
-      exercises: exs,
-    };
-  });
-  return {
-    id: p.id,
-    name: p.name,
-    goal: p.goal,
-    weeks: p.duration_weeks ?? 1,
-    is_active: !!p.is_active,
-    ...(p.current_week ? { current_week: p.current_week } : {}),
-    ...(p.paused_days > 0 ? { paused_days: p.paused_days } : {}),
-    templates,
-  };
-}
-
-async function _getActiveProgram() {
-  const rows = await _get(`/api/programs${planWeekQuery()}`);
-  const active = rows.find(p => p.is_active);
-  if (!active) return { active: false };
-  const full = await _get(`/api/programs/${active.id}${planWeekQuery()}`);
-  return _shapeProgram(full);
 }
 
 // A records row's kind, date and shape for the model, one definition for
@@ -1458,118 +1336,5 @@ async function _logBodyStat({ stat, value, unit, date, note }) {
     value: Number(value),
     unit: useUnit,
     date: d,
-  };
-}
-
-// A setting the planner reads, as this device has it, else its default.
-function _planSetting(key) {
-  try { return DB.getSetting(key, PLAN_SETTING_DEFAULTS[key]); } catch { return PLAN_SETTING_DEFAULTS[key]; }
-}
-
-// A workout day's exercises with the sets to do, as the Diary plans them
-// (Diary.svelte loadTemplate): last session's completed sets before `date`
-// when Auto-Fill Last Weights is on, the plan week's targets, Auto Warm-Ups.
-async function _plannedExercises(templateExercises, { planWeek, date }) {
-  let exs = Array.isArray(templateExercises) ? templateExercises : [];
-  // Names only (a starter program, #171): linked to the library's exercises.
-  if (exs.some(ex => ex && ex.exercise_id == null && ex.exercise_name)) {
-    try { exs = linkByName(exs, await _get('/api/exercises'), foldText); } catch { /* left by name */ }
-  }
-  const autoFill = _planSetting('autoFillLastWeights');
-  const lastAll = await Promise.all(exs.map(async ex => {
-    if (!autoFill || !ex?.exercise_id) return null;
-    try {
-      return lastCompletedSession(await _get(`/api/workout/history/${ex.exercise_id}`), { before: date })?.completed || null;
-    } catch { return null; }
-  }));
-  return buildPlannedExercises(exs, {
-    planWeek,
-    lastSets: (ex, i) => lastAll[i],
-    autoWarmups: !!_planSetting('autoGenerateWarmups'),
-    weightUnit: _planSetting('weightUnit'),
-  });
-}
-
-async function _startWorkoutFromTemplate({ template_id, template_name, date }) {
-  if (template_id == null && !template_name) throw new Error('template_id or template_name is required');
-  const d = date || _today();
-  let tpl = null;
-  if (template_id != null) {
-    tpl = await _get(`/api/templates/${Number(template_id)}`);
-  } else {
-    // Scan the user's programs to find a template by name.
-    const programs = await _get(`/api/programs${planWeekQuery()}`);
-    const lower = foldText(template_name);
-    outer: for (const p of programs) {
-      const full = await _get(`/api/programs/${p.id}`);
-      for (const t of (full.templates || [])) {
-        if (foldText(t.name) === lower) { tpl = t; break outer; }
-      }
-      for (const t of (full.templates || [])) {
-        if (foldText(t.name).includes(lower)) { tpl = t; break outer; }
-      }
-    }
-    if (!tpl) throw new Error(`No template matching "${template_name}"`);
-  }
-
-  // The plan week it's performed in, as the Diary records it: only for the
-  // program being followed. Unknown, it's left out, as for any other program.
-  let planWeek = null;
-  if (tpl.program_id != null) {
-    const prog = await _get(`/api/programs/${Number(tpl.program_id)}${planWeekQuery()}`).catch(() => null);
-    planWeek = prog?.is_active ? (prog.current_week || null) : null;
-  }
-
-  // Loaded into a workout already under way, the template took its name and
-  // piled onto its exercises. It goes into an empty one, or else becomes a
-  // new workout of the day, as the Diary's + does.
-  const existing = await _workoutForDate(d);
-  const target = existing?.workout;
-  const asNew = !!target?.exercises?.length;
-  // The day's sets as the Diary's Load Workout plans them: this week's
-  // targets, timed sets, last session's weights and Auto Warm-Ups, by the
-  // same rule start_program_workout uses on the server (planned-workout.js,
-  // issue #140). Trace used to copy only the flat targets. New ids, as the
-  // Diary's (withFreshIds, issue #99).
-  const tplExs = withFreshIds(await _plannedExercises(tpl.exercises, { planWeek, date: d }));
-  const saved = await _put(`/api/workout/${d}`, {
-    ...(asNew ? { new_session: true } : target ? { id: target.id, ..._kept(target) } : {}),
-    template_id: tpl.id,
-    program_id: tpl.program_id ?? null,
-    program_week: planWeek,
-    name: tpl.name,
-    duration_min: asNew ? null : (target?.duration_min ?? null),
-    exercises: tplExs,
-  }, asNew ? null : ['exercises', 'name', 'template_id', 'program_id', 'program_week']);
-  // A new workout opens in the Diary when it's that date, so what the user
-  // asks next goes into it.
-  _showInDiary(d, saved?.workout, { open: asNew });
-  return {
-    workout_id: saved?.workout?.id,
-    new_workout: asNew,
-    exercises_loaded: tplExs.length,
-    from_template: { id: tpl.id, name: tpl.name },
-  };
-}
-
-async function _setActiveProgram({ program_id, program_name }) {
-  if (program_id == null && !program_name) throw new Error('program_id or program_name is required');
-  const programs = await _get(`/api/programs${planWeekQuery()}`);
-  let target = null;
-  if (program_id != null) {
-    target = programs.find(p => p.id === Number(program_id)) || null;
-  } else {
-    const lower = foldText(program_name);
-    target = programs.find(p => foldText(p.name) === lower)
-          || programs.find(p => foldText(p.name).includes(lower))
-          || null;
-  }
-  if (!target) throw new Error(`No program matching ${program_id ?? program_name}`);
-  const previous = programs.find(p => p.is_active);
-  await _post(`/api/programs/${target.id}/activate`);
-  return {
-    active_program_id: target.id,
-    previous_active_program_id: previous && previous.id !== target.id ? previous.id : null,
-    name: target.name,
   };
 }

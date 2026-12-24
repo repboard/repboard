@@ -2,7 +2,6 @@
   "nav": {
     "diary": "记录",
     "exercises": "动作",
-    "programs": "计划",
     "statistics": "统计",
     "settings": "设置"
   },
@@ -57,15 +56,6 @@
     },
     "exercise_detail": {
       "title": "动作详情"
-    },
-    "programs": {
-      "title": "计划"
-    },
-    "program_detail": {
-      "title": "计划详情"
-    },
-    "workout_editor": {
-      "title": "训练编辑器"
     },
     "statistics": {
       "title": "统计"
@@ -266,7 +256,6 @@
       "replace_workout_title": "替换训练？",
       "replace_confirm": "替换",
       "start_new_session": "开始新训练",
-      "replace_template_msg": "选择新模板将覆盖你今天的当前训练。",
       "load_over_msg": "这会覆盖当前打开的训练中的内容。",
       "reset_timer_title": "放弃这次计时？",
       "reset_timer_msg": "计时将停止，本次训练将回到未记录时长的状态。",
@@ -408,9 +397,9 @@
     "last_signin": "上次登录 {date}",
     "danger_zone": "危险区域",
     "delete_account": "删除我的账户",
-    "delete_account_explainer": "永久删除你的账户及所有关联数据 — 训练、身体数据、计划、设置。",
+    "delete_account_explainer": "永久删除你的账户及所有关联数据 — 训练、身体数据、设置。",
     "delete_account_title": "删除你的账户？",
-    "delete_account_message": "你的训练、身体数据、计划、设置和 AI 历史记录将被永久删除。此操作无法撤销。",
+    "delete_account_message": "你的训练、身体数据、设置和 AI 历史记录将被永久删除。此操作无法撤销。",
     "delete_account_confirm": "删除账户",
     "deleting": "正在删除…",
     "account_deleted": "账户已删除",
@@ -584,15 +573,6 @@
       "section": "关于"
     }
   },
-  "workout_editor_ss": {
-    "add_to_superset": "添加到超级组",
-    "create_superset": "创建超级组",
-    "create_hint": "选择要与 {name} 分组的动作：",
-    "merge_into_superset": "合并到超级组",
-    "join_hint": "选择要加入的超级组：",
-    "create_confirm": "创建超级组（{count} 个动作）",
-    "merge_hint": "两个超级组中的所有动作将合并："
-  },
   "time_picker": {
     "hour": "小时",
     "minute": "分钟",
@@ -603,12 +583,12 @@
     "app_name": "RepBoard",
     "open_source": "开源",
     "family_line_prefix": "属于 ",
-    "description": "记录每一次动作 — 个人举重追踪器。RepBoard 是一个为隐私而构建的自托管训练追踪器。你的数据存放在你的服务器上，而非云端。功能包括训练日志、计划构建器、多源动作库、AI 教练、统计等。",
+    "description": "记录每一次动作 — 个人举重追踪器。RepBoard 是一个为隐私而构建的自托管训练追踪器。你的数据存放在你的服务器上，而非云端。功能包括训练日志、基准训练、多源动作库、AI 教练、统计等。",
     "feature_self_hosted": "自托管 — 你的数据，你的服务器",
     "feature_pwa": "PWA — 可安装到任何设备",
     "feature_privacy": "无追踪、无广告、无第三方分析",
     "disclaimer_heading": "免责声明。",
-    "disclaimer_medical": "RepBoard 不是医疗、健康或健身专业软件。它不提供医疗建议、诊断、治疗或个性化训练处方。动作库内容、Trace AI 教练、计划模板、休息计时器指导以及任何分析输出（容量、PR、频率、体重趋势）仅供参考和自我追踪之用。",
+    "disclaimer_medical": "RepBoard 不是医疗、健康或健身专业软件。它不提供医疗建议、诊断、治疗或个性化训练处方。动作库内容、Trace AI 教练、建议重量、休息计时器指导以及任何分析输出（容量、PR、频率、体重趋势）仅供参考和自我追踪之用。",
     "disclaimer_risk": "抗阻训练存在固有受伤风险。动作选择、负荷、技术和进阶可能与健康状况（心脏和心血管疾病、高血压、既往手术、疝气、关节或脊柱问题、骨质疏松、怀孕、结缔组织疾病、近期受伤或康复状态）产生交互作用，而本应用无法评估这些情况。在开始新的训练计划、伤愈复出或对日常训练做出重大改变之前，请咨询合格的医疗保健专业人员、认证力量教练或持证物理治疗师。",
     "disclaimer_ai": "Trace AI 的回答可能不正确或不完整；请将其视为起点，而非人类判断或专业建议的替代品。动作库数据来源于公共数据库（wger、Free Exercise DB，可选通过 RapidAPI 使用 ExerciseDB），可能包含不准确之处。使用风险自负。",
     "family_line_suffix": " 家族"
@@ -624,13 +604,6 @@
     "report_bug_desc": "一份清晰的报告能为所有遇到同样问题的人修复它。",
     "translate": "帮助翻译",
     "translate_desc": "在 Weblate 上让 RepBoard 支持你的语言。"
-  },
-  "template_spec": {
-    "auto": "自动",
-    "weight": "重量",
-    "reps": "次数",
-    "clear": "清除",
-    "duration": "时间"
   },
   "exercise_card": {
     "load_type": "负荷类型",
@@ -689,6 +662,7 @@
     "ai_coach": "AI 举重教练"
   },
   "exercises_page": {
+    "full_details": "完整详情",
     "all_equipment": "所有器械",
     "go_to_settings": "前往设置",
     "custom": "自定义",
@@ -817,7 +791,7 @@
     "intro_middle": " 直接与此 RepBoard 实例通信。令牌限定于特定的一组能力，并连接到"
   },
   "settings_webhooks": {
-    "intro": "传出 Webhook 会在 RepBoard 中发生事件时立即通知另一个服务：训练完成、创下个人纪录、计划周推进或记录身体数据。每个 Webhook 会向你提供的 URL 发送一个签名的 HTTP POST。",
+    "intro": "传出 Webhook 会在 RepBoard 中发生事件时立即通知另一个服务：训练完成、创下个人纪录或记录身体数据。每个 Webhook 会向你提供的 URL 发送一个签名的 HTTP POST。",
     "disabled_notice": "此服务器未启用 Webhook。仍可创建 Webhook，但在设置 WEBHOOKS_ENABLED=1 之前它不会触发。",
     "just_created": {
       "title": "Webhook 已创建：",
@@ -891,30 +865,6 @@
     "back": "返回",
     "amrap": "AMRAP"
   },
-  "programs": {
-    "delete_title": "删除计划？",
-    "delete_message": "删除该计划及其所有训练。此操作无法撤销。",
-    "delete_confirm": "删除",
-    "toast_deleted": "计划已删除",
-    "empty_title": "暂无计划",
-    "create_program": "创建计划",
-    "active": "已激活",
-    "new_program": "新建计划",
-    "name": "名称",
-    "rename": "重命名",
-    "full_details": "完整详情",
-    "rename_title": "重命名计划",
-    "duplicate": "复制",
-    "set_active": "设为激活",
-    "deactivate": "停用",
-    "actions": "计划操作",
-    "toast_renamed": "计划已重命名",
-    "toast_duplicated": "计划已复制",
-    "toast_activated": "计划已设为激活",
-    "toast_deactivated": "计划已停用",
-    "goal": "目标",
-    "cancel": "取消"
-  },
   "settings_workout_import": {
     "how_to_export": "如何导出",
     "import_another_file": "导入另一个文件",
@@ -979,32 +929,6 @@
     "cancel": "取消",
     "send": "发送"
   },
-  "program_detail": {
-    "toast": {
-      "settings_saved": "计划设置已保存",
-      "set_active": "计划已设为激活",
-      "deactivated": "计划已停用",
-      "workout_added": "训练已添加",
-      "workout_deleted": "训练已删除",
-      "program_deleted": "计划已删除",
-      "duplicated": "计划已复制"
-    },
-    "workouts": "训练",
-    "add_workout": "添加训练",
-    "advance_week_by": "推进周数",
-    "option_sessions": "完成的训练次数",
-    "past_final_week": "超过最后一周",
-    "option_hold": "停留在最后一周",
-    "cancel": "取消",
-    "new_workout": "新建训练",
-    "name": "名称",
-    "confirm": {
-      "delete_workout_title": "删除训练？",
-      "delete_workout_msg": "这将从此计划中移除训练模板。",
-      "delete_program_title": "删除计划？",
-      "delete_program_msg": "删除整个计划及其所有训练。此操作无法撤销。"
-    }
-  },
   "exercise_editor": {
     "toast": {
       "updated": "动作已更新",
@@ -1039,13 +963,9 @@
     },
     "sets": "组数",
     "exercises": "动作",
-    "active_program": "激活的计划",
-    "tap_pick_workout": "点击选择训练",
     "last_workout": "上次训练",
     "untitled_workout": "未命名训练",
     "notes_ph": "训练备注...",
-    "load_workout": "加载训练",
-    "auto": "自动",
     "add_menu_title": "添加",
     "add_exercise_action": "添加动作",
     "exercise_count": "{count, plural, one {#个动作} other {#个动作}}"
@@ -1080,54 +1000,14 @@
     "continue": "继续"
   },
   "workout_editor": {
-    "toast": {
-      "removed_from_ss": "已从超级组移除",
-      "added_to_ss": "已添加到超级组",
-      "ss_created": "超级组已创建",
-      "ss_dissolved": "超级组已解散",
-      "replaced_with": "已替换为 {name}",
-      "ss_merged": "超级组已合并",
-      "saved": "训练已保存"
-    },
-    "name_ph": "训练名称",
-    "empty_hint": "向此训练模板添加动作",
-    "superset": "超级组",
-    "ss_options": "超级组选项",
-    "move_up": "上移",
-    "move_down": "下移",
     "load_type": "负荷类型",
-    "view_details": "查看动作详情",
-    "options": "选项",
     "remember_ex": "记住此动作的设置",
-    "use_uniform": "使用统一目标",
-    "sets": "组数",
-    "reps": "次数",
-    "weight": "重量",
-    "tempo": "节奏",
-    "notes_ph": "备注...",
-    "week": "第 {n} 周",
-    "copy_week": "将第 {from} 周复制到第 {to} 周",
-    "week_matches": "第 {to} 周已与第 {from} 周匹配",
-    "copy_week_aria": "将此周复制到下一周",
-    "ex_count": "{count} 个动作",
     "load_bilateral": "双侧",
     "load_paired": "每侧",
     "load_unilateral": "交替",
     "load_hint_bilateral": "单负荷：杠铃、器械，双臂移动同一物体",
     "load_hint_paired": "双臂协同工作，各自承受相同负荷：哑铃、双缆绳",
-    "load_hint_unilateral": "一次一侧：单臂缆绳划船、单臂哑铃划船",
-    "copy_ex_week": "将此动作的第 {from} 周复制到第 {to} 周",
-    "copy_ex_week_aria": "将此动作复制到第 {to} 周",
-    "add_set": "添加组",
-    "reps_ph": "例如 8-12",
-    "weight_ph_lb": "例如 135",
-    "weight_ph_kg": "例如 60",
-    "tempo_ph": "例如 3.1.1",
-    "rest": "休息",
-    "rest_ph": "例如 90",
-    "per_set_link": "每组不同重量或次数…",
-    "add_exercise": "添加动作",
-    "duration": "时间"
+    "load_hint_unilateral": "一次一侧：单臂缆绳划船、单臂哑铃划船"
   },
   "statistics": {
     "tabs": {
@@ -1436,7 +1316,7 @@
       "retention_note_local_plural": "保留最新的 {n} 个自动备份，手动导出永远不会被清除。"
     },
     "full": {
-      "desc": "所有内容的完整快照：所有训练数据、计划、动作、设置和上传的图片。保存在服务器上，可随时下载或恢复。",
+      "desc": "所有内容的完整快照：所有训练数据、动作、设置和上传的图片。保存在服务器上，可随时下载或恢复。",
       "working": "处理中…",
       "create": "创建备份",
       "upload_restore": "上传并恢复",
@@ -1452,7 +1332,7 @@
       "clear_settings": "清除所有设置",
       "clear_settings_desc": "将偏好设置重置为默认值。训练数据将保留。",
       "clear_data": "清除所有数据",
-      "clear_data_desc": "删除所有训练、计划、身体数据和聊天历史。无法撤销。"
+      "clear_data_desc": "删除所有训练、身体数据和聊天历史。无法撤销。"
     },
     "dialogs": {
       "restore_title": "恢复备份？",
@@ -1464,7 +1344,7 @@
       "delete_backup_msg": "此备份文件将从服务器上永久删除。",
       "delete_backup_confirm": "删除",
       "clear_data_title": "清除所有数据？",
-      "clear_data_msg": "这将永久删除你的所有训练、计划、身体数据、个人纪录和聊天历史。设置和动作将保留。此操作无法撤销。",
+      "clear_data_msg": "这将永久删除你的所有训练、身体数据、个人纪录和聊天历史。设置和动作将保留。此操作无法撤销。",
       "clear_data_confirm": "清除所有数据",
       "clear_settings_title": "清除所有设置？",
       "clear_settings_msg": "这将把所有偏好设置（外观、单位、通知、集成）重置为默认值。你的训练数据不会受到影响。",
@@ -1644,7 +1524,6 @@
     "start_page": "起始页面",
     "start_diary": "日志",
     "start_exercises": "动作",
-    "start_programs": "计划",
     "start_statistics": "统计",
     "start_settings": "设置",
     "reduce_motion": "减少动画",
@@ -1714,9 +1593,9 @@
       "confirm_remove": "移除前确认",
       "confirm_remove_desc": "从日志中移除动作或超级组前询问",
       "warmups": "自动生成热身组",
-      "warmups_desc": "当模板加载目标重量时，在前面添加空杆 / 50% / 70% / 85% 的热身组。你随时可以按动作添加或移除它们。",
+      "warmups_desc": "当加载的过往训练没有热身组时，在前面添加空杆 / 50% / 70% / 85% 的热身组。你随时可以按动作添加或移除它们。",
       "rpe": "按组追踪 RPE",
-      "rpe_desc": "在每组完成后记录感知用力率（6–10 级）。对自动调节计划很有用。",
+      "rpe_desc": "在每组完成后记录感知用力率（6–10 级）。对自动调节训练很有用。",
       "weight_step": "重量步进",
       "weight_step_desc": "你能装上的总重量最小变化；建议重量会按这个步进四舍五入。",
       "weight_step_default": "默认（{step} {unit}）"

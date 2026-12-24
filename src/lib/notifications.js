@@ -299,7 +299,7 @@ const REMINDER_IDS = {
 // One-off reminders, one id per day ahead (reminder-plan.js).
 const DAY_IDS = { workout: 1100, streak: 1200, rest: 1300 };
 const DAY_TEXT = {
-  workout: ['🏋️ Time to Train', 'Open LiftTrace and crush today\'s workout.'],
+  workout: ['🏋️ Time to Train', 'Open RepBoard and crush today\'s workout.'],
   streak:  ['🔥 Streak at Risk', 'Don\'t break your streak. Log a quick session today.'],
   rest:    ['🧘 Rest Day', 'Stretch, hydrate, and recover well today.'],
 };

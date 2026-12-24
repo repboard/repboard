@@ -2,7 +2,6 @@
   "nav": {
     "diary": "Diario",
     "exercises": "Ejercicios",
-    "programs": "Programas",
     "statistics": "Stats",
     "settings": "Ajustes"
   },
@@ -31,15 +30,6 @@
     },
     "exercise_detail": {
       "title": "Ejercicio"
-    },
-    "programs": {
-      "title": "Programas"
-    },
-    "program_detail": {
-      "title": "Programa"
-    },
-    "workout_editor": {
-      "title": "Editor de entrenamiento"
     },
     "statistics": {
       "title": "Estadísticas"
@@ -224,7 +214,6 @@
       "delete_cardio_msg": "{activity} · {duration} min",
       "replace_workout_title": "¿Reemplazar el entrenamiento?",
       "replace_confirm": "Reemplazar",
-      "replace_template_msg": "Elegir una plantilla nueva sobrescribirá tu entrenamiento de hoy.",
       "load_over_msg": "Esto sobrescribirá lo que hay en el entrenamiento abierto.",
       "remove_exercise_title": "¿Quitar el ejercicio?",
       "remove_exercise_msg": "{name} se quitará del entrenamiento de hoy.",
@@ -357,9 +346,9 @@
     "last_signin": "último inicio de sesión {date}",
     "danger_zone": "Zona de riesgo",
     "delete_account": "Eliminar mi cuenta",
-    "delete_account_explainer": "Elimina de forma permanente tu cuenta y todos los datos asociados: entrenamientos, medidas corporales, programas y ajustes.",
+    "delete_account_explainer": "Elimina de forma permanente tu cuenta y todos los datos asociados: entrenamientos, medidas corporales y ajustes.",
     "delete_account_title": "¿Eliminar tu cuenta?",
-    "delete_account_message": "Tus entrenamientos, medidas corporales, programas, ajustes e historial de IA se eliminarán de forma permanente. Esto no se puede deshacer.",
+    "delete_account_message": "Tus entrenamientos, medidas corporales, ajustes e historial de IA se eliminarán de forma permanente. Esto no se puede deshacer.",
     "delete_account_confirm": "Eliminar la cuenta",
     "deleting": "Eliminando…",
     "account_deleted": "Cuenta eliminada",
@@ -527,15 +516,6 @@
       "section": "Tokens de API"
     }
   },
-  "workout_editor_ss": {
-    "add_to_superset": "Añadir a la superserie",
-    "create_superset": "Crear una superserie",
-    "create_hint": "Elige los ejercicios que quieres agrupar con {name}:",
-    "merge_into_superset": "Combinar con una superserie",
-    "join_hint": "Elige a qué superserie unirse:",
-    "create_confirm": "Crear la superserie ({count} ejercicios)",
-    "merge_hint": "Se combinarán todos los ejercicios de las dos superseries:"
-  },
   "time_picker": {
     "hour": "Hora",
     "minute": "Minuto",
@@ -545,20 +525,14 @@
   "settings_about": {
     "app_name": "RepBoard",
     "open_source": "Código abierto",
-    "disclaimer_medical": "RepBoard no es software médico, sanitario ni de profesionales del fitness. No ofrece consejo médico, diagnóstico, tratamiento ni prescripciones de entrenamiento personalizadas. El contenido de la biblioteca de ejercicios, el coaching de Trace AI, las plantillas de programas, las indicaciones del temporizador de descanso y cualquier salida analítica (volumen, PRs, frecuencia, tendencias de peso corporal) tienen únicamente fines informativos y de autorregistro.",
+    "disclaimer_medical": "RepBoard no es software médico, sanitario ni de profesionales del fitness. No ofrece consejo médico, diagnóstico, tratamiento ni prescripciones de entrenamiento personalizadas. El contenido de la biblioteca de ejercicios, el coaching de Trace AI, los pesos sugeridos, las indicaciones del temporizador de descanso y cualquier salida analítica (volumen, PRs, frecuencia, tendencias de peso corporal) tienen únicamente fines informativos y de autorregistro.",
     "disclaimer_risk": "El entrenamiento de fuerza conlleva un riesgo inherente de lesión. La selección de ejercicios, la carga, la técnica y la progresión pueden interactuar con condiciones médicas (afecciones cardíacas y cardiovasculares, hipertensión, cirugías previas, hernias, problemas articulares o de columna, osteoporosis, embarazo, trastornos del tejido conectivo, lesiones recientes o procesos de rehabilitación) de formas que esta app no puede evaluar. Consulta a un profesional sanitario cualificado, a un entrenador de fuerza certificado o a un fisioterapeuta titulado antes de empezar un programa de entrenamiento nuevo, volver de una lesión o hacer cambios significativos en tu rutina.",
     "disclaimer_heading": "Descargo de responsabilidad.",
     "feature_privacy": "Sin rastreo, sin anuncios, sin analíticas de terceros",
     "feature_pwa": "PWA: instalable en cualquier dispositivo",
     "disclaimer_ai": "Las respuestas de Trace AI pueden ser incorrectas o incompletas; trátalas como un punto de partida, no como sustituto del juicio humano o del consejo profesional. Los datos de la biblioteca de ejercicios proceden de bases de datos públicas (wger, Free Exercise DB y, opcionalmente, ExerciseDB vía RapidAPI) y pueden contener imprecisiones. Úsala bajo tu propia responsabilidad.",
-    "description": "Registra cada repetición: tu registro personal de entrenamiento con pesas. RepBoard es una aplicación de registro de entrenamientos autoalojada y pensada para la privacidad. Tus datos viven en tu servidor, no en la nube. Incluye diario de entrenamiento, creador de programas, biblioteca de ejercicios multifuente, coaching con IA, estadísticas y más.",
+    "description": "Registra cada repetición: tu registro personal de entrenamiento con pesas. RepBoard es una aplicación de registro de entrenamientos autoalojada y pensada para la privacidad. Tus datos viven en tu servidor, no en la nube. Incluye diario de entrenamiento, entrenamientos de referencia, biblioteca de ejercicios multifuente, coaching con IA, estadísticas y más.",
     "feature_self_hosted": "Autoalojado: tus datos, tu servidor"
-  },
-  "template_spec": {
-    "auto": "Auto",
-    "weight": "Peso",
-    "reps": "Reps",
-    "clear": "Borrar"
   },
   "exercise_card": {
     "load_type": "Tipo de carga",
@@ -664,19 +638,6 @@
     "back": "Atrás",
     "amrap": "AMRAP"
   },
-  "programs": {
-    "delete_title": "¿Eliminar el programa?",
-    "delete_message": "Elimina el programa y todos sus entrenamientos. Esto no se puede deshacer.",
-    "delete_confirm": "Eliminar",
-    "toast_deleted": "Programa eliminado",
-    "empty_title": "Todavía no hay programas",
-    "create_program": "Crear un programa",
-    "active": "Activo",
-    "new_program": "Nuevo programa",
-    "name": "Nombre",
-    "goal": "Objetivo",
-    "cancel": "Cancelar"
-  },
   "settings_workout_import": {
     "how_to_export": "Cómo exportar",
     "import_another_file": "Importar otro fichero",
@@ -739,32 +700,6 @@
     "cancel": "Cancelar",
     "send": "Enviar"
   },
-  "program_detail": {
-    "toast": {
-      "settings_saved": "Ajustes del programa guardados",
-      "set_active": "Programa marcado como activo",
-      "deactivated": "Programa desactivado",
-      "workout_added": "Entrenamiento añadido",
-      "workout_deleted": "Entrenamiento eliminado",
-      "program_deleted": "Programa eliminado",
-      "duplicated": "Programa duplicado"
-    },
-    "workouts": "Entrenamientos",
-    "add_workout": "Añadir entrenamiento",
-    "advance_week_by": "Avanzar la semana según",
-    "option_sessions": "Sesiones completadas",
-    "past_final_week": "Al pasar la última semana",
-    "option_hold": "Mantenerse en la última semana",
-    "cancel": "Cancelar",
-    "new_workout": "Nuevo entrenamiento",
-    "name": "Nombre",
-    "confirm": {
-      "delete_workout_title": "¿Eliminar el entrenamiento?",
-      "delete_workout_msg": "Esto quita la plantilla de entrenamiento de este programa.",
-      "delete_program_title": "¿Eliminar el programa?",
-      "delete_program_msg": "Elimina el programa entero y todos sus entrenamientos. Esto no se puede deshacer."
-    }
-  },
   "exercise_editor": {
     "toast": {
       "updated": "Ejercicio actualizado",
@@ -797,12 +732,8 @@
     },
     "sets": "Series",
     "exercises": "Ejercicios",
-    "active_program": "Programa activo",
-    "tap_pick_workout": "Toca para elegir un entrenamiento",
     "last_workout": "Último entrenamiento",
     "notes_ph": "Notas del entrenamiento...",
-    "load_workout": "Cargar el entrenamiento",
-    "auto": "Auto",
     "add_menu_title": "Añadir",
     "add_exercise_action": "Añadir ejercicio"
   },
@@ -836,53 +767,14 @@
     "continue": "Continuar"
   },
   "workout_editor": {
-    "toast": {
-      "removed_from_ss": "Quitado de la superserie",
-      "added_to_ss": "Añadido a la superserie",
-      "ss_created": "Superserie creada",
-      "ss_dissolved": "Superserie deshecha",
-      "replaced_with": "Reemplazado por {name}",
-      "ss_merged": "Superseries combinadas",
-      "saved": "Entrenamiento guardado"
-    },
-    "name_ph": "Nombre del entrenamiento",
-    "empty_hint": "Añade ejercicios a esta plantilla de entrenamiento",
-    "superset": "Superserie",
-    "ss_options": "Opciones de superserie",
-    "move_up": "Subir",
-    "move_down": "Bajar",
     "load_type": "Tipo de carga",
-    "view_details": "Ver los detalles del ejercicio",
-    "options": "Opciones",
     "remember_ex": "Recordar para este ejercicio",
-    "use_uniform": "Usar objetivos uniformes",
-    "sets": "Series",
-    "reps": "Reps",
-    "weight": "Peso",
-    "tempo": "Tempo",
-    "notes_ph": "Notas...",
-    "week": "Semana {n}",
-    "copy_week": "Copiar la semana {from} en la semana {to}",
-    "week_matches": "La semana {to} ya coincide con la semana {from}",
-    "copy_week_aria": "Copiar esta semana en la siguiente",
-    "ex_count": "{count} ejercicios",
     "load_bilateral": "Bilateral",
     "load_paired": "Por lado",
     "load_unilateral": "Alterno",
     "load_hint_bilateral": "una sola carga: barra, máquina, los dos brazos mueven una misma cosa",
     "load_hint_paired": "los dos brazos trabajan a la vez con cargas iguales por separado",
-    "load_hint_unilateral": "un lado cada vez",
-    "copy_ex_week": "Copiar la semana {from} de este ejercicio en la semana {to}",
-    "copy_ex_week_aria": "Copiar este ejercicio en la semana {to}",
-    "add_set": "Añadir serie",
-    "reps_ph": "p. ej. 8-12",
-    "weight_ph_lb": "p. ej. 135",
-    "weight_ph_kg": "p. ej. 60",
-    "tempo_ph": "p. ej. 3.1.1",
-    "rest": "Descanso",
-    "rest_ph": "p. ej. 90",
-    "per_set_link": "Peso o reps distintos por serie…",
-    "add_exercise": "Añadir ejercicio"
+    "load_hint_unilateral": "un lado cada vez"
   },
   "statistics": {
     "tabs": {
@@ -1137,7 +1029,7 @@
       "retention_note_local_plural": "Conserva las {n} copias automáticas más recientes; las exportaciones manuales no se eliminan nunca."
     },
     "full": {
-      "desc": "Una instantánea completa de todo: los datos de entrenamiento, los programas, los ejercicios, los ajustes y las imágenes subidas. Se guarda en el servidor y se puede descargar o restaurar en cualquier momento.",
+      "desc": "Una instantánea completa de todo: los datos de entrenamiento, los ejercicios, los ajustes y las imágenes subidas. Se guarda en el servidor y se puede descargar o restaurar en cualquier momento.",
       "working": "Trabajando…",
       "create": "Crear una copia",
       "upload_restore": "Subir y restaurar",
@@ -1153,7 +1045,7 @@
       "clear_settings": "Restablecer todos los ajustes",
       "clear_settings_desc": "Devuelve las preferencias a sus valores predeterminados. Los datos de entrenamiento se conservan.",
       "clear_data": "Borrar todos los datos",
-      "clear_data_desc": "Elimina todos los entrenamientos, los programas, las medidas corporales y el historial del chat. No se puede deshacer."
+      "clear_data_desc": "Elimina todos los entrenamientos, las medidas corporales y el historial del chat. No se puede deshacer."
     },
     "dialogs": {
       "restore_title": "¿Restaurar la copia?",
@@ -1165,7 +1057,7 @@
       "delete_backup_msg": "Este fichero de copia se eliminará del servidor de forma permanente.",
       "delete_backup_confirm": "Eliminar",
       "clear_data_title": "¿Borrar todos los datos?",
-      "clear_data_msg": "Esto eliminará de forma permanente todos tus entrenamientos, programas, medidas corporales, récords personales e historial del chat. Los ajustes y los ejercicios se conservarán. Esto no se puede deshacer.",
+      "clear_data_msg": "Esto eliminará de forma permanente todos tus entrenamientos, medidas corporales, récords personales e historial del chat. Los ajustes y los ejercicios se conservarán. Esto no se puede deshacer.",
       "clear_data_confirm": "Borrar todos los datos",
       "clear_settings_title": "¿Restablecer todos los ajustes?",
       "clear_settings_msg": "Esto devolverá todas las preferencias (apariencia, unidades, notificaciones, integraciones) a sus valores predeterminados. Tus datos de entrenamiento no se tocan.",
@@ -1311,7 +1203,6 @@
     "start_page": "Página de inicio",
     "start_diary": "Diario",
     "start_exercises": "Ejercicios",
-    "start_programs": "Programas",
     "start_statistics": "Estadísticas",
     "start_settings": "Ajustes",
     "reduce_motion": "Reducir el movimiento",
@@ -1380,9 +1271,9 @@
       "confirm_remove": "Confirmar antes de quitar",
       "confirm_remove_desc": "Pregunta antes de quitar un ejercicio o una superserie del diario",
       "warmups": "Generar series de calentamiento automáticamente",
-      "warmups_desc": "Cuando se carga una plantilla con pesos objetivo, añade delante calentamientos de barra / 50% / 70% / 85%. Siempre puedes añadirlos o quitarlos ejercicio por ejercicio.",
+      "warmups_desc": "Cuando se carga un entrenamiento anterior sin calentamientos propios, añade delante calentamientos de barra / 50% / 70% / 85%. Siempre puedes añadirlos o quitarlos ejercicio por ejercicio.",
       "rpe": "Registrar el RPE por serie",
-      "rpe_desc": "Registra el esfuerzo percibido (escala 6–10) en cada serie completada. Útil para programas autorregulados.",
+      "rpe_desc": "Registra el esfuerzo percibido (escala 6–10) en cada serie completada. Útil para entrenamientos autorregulados.",
       "weight_step": "Paso de peso",
       "weight_step_desc": "El cambio más pequeño del peso total que puedes cargar; los pesos sugeridos se redondean a ese paso.",
       "weight_step_default": "Predeterminado ({step} {unit})"

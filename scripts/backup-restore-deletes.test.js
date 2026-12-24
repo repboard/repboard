@@ -3,8 +3,7 @@
  * a scratch database:
  *
  * - Rows deleted softly (deleted_at) stay deleted after a restore: workouts,
- *   custom exercises, programs, workout days, program assignments, body
- *   stats and Trace chat. They used to come back, on the server and, through
+ *   custom exercises, body stats and Trace chat. They used to come back, on the server and, through
  *   the pull, on every phone.
  * - A phone that pulled before the restore is told: the row arrives with its
  *   deleted_at, so it drops it rather than keeping it.
@@ -91,7 +90,7 @@ function server() {
 
 // The tables whose rows are deleted softly (deleted_at), as the sync push,
 // the workout delete and MCP leave them.
-const SOFT = ['workout_log', 'exercises', 'programs', 'workout_templates', 'program_assignments', 'body_stats_log', 'ai_chat_history'];
+const SOFT = ['workout_log', 'exercises', 'body_stats_log', 'ai_chat_history'];
 
 const ex = (uuid, sets) => ({ uuid, exercise_id: null, name: 'Bench Press', sets: sets.map((u, i) => ({ uuid: u, reps: 5 + i, weight: 100 })) });
 const setUuids = (w) => (w?.exercises || []).flatMap((e) => (e.sets || []).map((s) => s.uuid));
@@ -115,13 +114,9 @@ test('rows deleted before the backup stay deleted after a restore, and a phone i
     const now = "datetime('now')";
     const ins = (sql, ...a) => d.prepare(sql).run(...a).lastInsertRowid;
     const exId = ins('INSERT INTO exercises (name, is_global, created_by) VALUES (?, 0, ?)', 'Gone Curl', u);
-    const progId = ins('INSERT INTO programs (name, created_by) VALUES (?, ?)', 'Gone Program', u);
-    const keptProg = ins('INSERT INTO programs (name, created_by) VALUES (?, ?)', 'Kept Program', u);
-    const dayId = ins('INSERT INTO workout_templates (program_id, name, exercises) VALUES (?, ?, ?)', keptProg, 'Gone Day', '[]');
-    const asgId = ins('INSERT INTO program_assignments (program_id, assigned_to, assigned_by) VALUES (?, ?, ?)', keptProg, u, u);
     const bodyId = ins('INSERT INTO body_stats_log (user_id, date, stats) VALUES (?, ?, ?)', u, '2026-05-01', '{"weight":80}');
     const chatId = ins('INSERT INTO ai_chat_history (user_id, role, content) VALUES (?, ?, ?)', u, 'user', 'gone message');
-    for (const [t, id] of [['exercises', exId], ['programs', progId], ['workout_templates', dayId], ['program_assignments', asgId], ['body_stats_log', bodyId], ['ai_chat_history', chatId]]) {
+    for (const [t, id] of [['exercises', exId], ['body_stats_log', bodyId], ['ai_chat_history', chatId]]) {
       d.prepare(`UPDATE ${t} SET deleted_at = ${now}, updated_at = ${now} WHERE id = ?`).run(id);
     }
   });
@@ -146,7 +141,7 @@ test('rows deleted before the backup stay deleted after a restore, and a phone i
   assert.ok(gone.length >= 1, 'the restore reaches the phone');
   assert.ok(gone.every((w) => w.deleted_at), 'and says it is deleted');
   assert.ok(p.workout_log.some((w) => w.name === 'Kept Day' && !w.deleted_at));
-  for (const [list, t] of [[p.exercises, 'exercises'], [p.programs, 'programs'], [p.workout_templates, 'workout_templates'], [p.program_assignments, 'program_assignments'], [p.body_stats_log, 'body_stats_log'], [p.ai_chat_history, 'ai_chat_history']]) {
+  for (const [list, t] of [[p.exercises, 'exercises'], [p.body_stats_log, 'body_stats_log'], [p.ai_chat_history, 'ai_chat_history']]) {
     const id = deletedBefore[t][0].id;
     assert.ok(!list.some((r) => r.id === id && !r.deleted_at), `${t}: not sent alive`);
   }
@@ -204,21 +199,6 @@ test('a backup from before deleted_at and tombstones were kept restores, every r
   assert.deepEqual(setUuids((await S.ok('lifter', 'GET', `/api/workout/${date}`)).workout), ['c1', 'c2']);
   await S.ok('lifter', 'PUT', `/api/workout/${date}`, { id: w.id, exercises: [ex('ed', ['c1', 'c2', 'c3'])] });
   assert.deepEqual(setUuids((await S.ok('lifter', 'GET', `/api/workout/${date}`)).workout), ['c1', 'c2']);
-});
-
-test('a workout day: an exercise deleted after the backup no longer eats the restore; one deleted before stays deleted', { skip }, async () => {
-  const prog = await S.ok('lifter', 'POST', '/api/programs', { name: 'Restore Program' });
-  const day = await S.ok('lifter', 'POST', '/api/templates', { program_id: prog.id, name: 'Push', exercises: [ex('t1', ['x1']), ex('t2', ['x2']), ex('t3', ['x3'])] });
-  const names = async () => (await S.ok('lifter', 'GET', `/api/templates/${day.id}`)).exercises.map((e) => e.uuid);
-  await S.ok('lifter', 'PUT', `/api/templates/${day.id}`, { exercises: [ex('t1', ['x1']), ex('t2', ['x2'])], deleted_uuids: { exercises: ['t3'] } });
-  const { filename } = await S.ok('admin', 'POST', '/api/full-backup');
-  await S.ok('lifter', 'PUT', `/api/templates/${day.id}`, { exercises: [ex('t1', ['x1'])], deleted_uuids: { exercises: ['t2'] } });
-  assert.deepEqual(await names(), ['t1']);
-  await S.ok('admin', 'POST', `/api/full-backup/${encodeURIComponent(filename)}/restore`);
-  assert.deepEqual(await names(), ['t1', 't2']);
-  // Saved again from a device holding all three: t2 kept, t3 not back.
-  await S.ok('lifter', 'PUT', `/api/templates/${day.id}`, { exercises: [ex('t1', ['x1']), ex('t2', ['x2']), ex('t3', ['x3'])] });
-  assert.deepEqual(await names(), ['t1', 't2']);
 });
 
 test('a whole exercise deleted from a workout after the backup no longer eats the restore', { skip }, async () => {

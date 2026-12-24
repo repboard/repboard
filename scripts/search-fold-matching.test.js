@@ -41,11 +41,7 @@ test('the exercise info sheet folds the exact-name check', () => {
   assert.match(sheet, /results\.find\(r => foldText\(r\.name\)\.trim\(\) === lc\)/);
 });
 
-test('Trace finds templates and programs by name, and the picker offers no near-duplicate', () => {
-  const tools = read('../src/lib/aiTools.js');
-  assert.match(tools, /if \(foldText\(t\.name\) === lower\) \{ tpl = t; break outer; \}/);
-  assert.match(tools, /programs\.find\(p => foldText\(p\.name\) === lower\)/);
-  assert.doesNotMatch(tools, /\.toLowerCase\(\) === lower/);
+test('the picker offers no near-duplicate', () => {
   const picker = read('../src/components/exercises/ExercisePicker.svelte');
   assert.match(picker, /!filtered\.some\(ex => foldText\(ex\.name\) === foldText\(search\)\.trim\(\)\)/);
 });

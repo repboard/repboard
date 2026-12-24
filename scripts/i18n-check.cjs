@@ -34,11 +34,7 @@ const SRC_DIR = path.join(__dirname, '..', 'src');
 const ROOT = path.join(__dirname, '..');
 
 // Literals that look like i18n keys but are not. Keep the reason next to each.
-const IGNORED_INDIRECT = new Set([
-  // Property path inside a JSON schema for an AI function-calling tool
-  // (src/lib/aiTools.js), not a translation key.
-  'programs.id',
-]);
+const IGNORED_INDIRECT = new Set([]);
 
 const CALL_RE = /\$?_\(\s*(['"])([^'"]+)\1/g;
 const KEYISH_RE = /(['"])([a-z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)\1/g;

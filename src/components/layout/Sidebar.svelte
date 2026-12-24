@@ -29,7 +29,6 @@
   $: NAV = [
     { path: '/',           icon: 'today',          label: $_('nav.diary')      },
     { path: '/exercises',  icon: 'fitness_center', label: $_('nav.exercises')  },
-    { path: '/programs',   icon: 'calendar_month', label: $_('nav.programs')   },
     { path: '/statistics', icon: 'bar_chart',      label: $_('routes.statistics.title') },
     { path: '/settings',   icon: 'settings',       label: $_('nav.settings')   },
   ];

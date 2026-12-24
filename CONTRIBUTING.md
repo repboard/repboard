@@ -119,7 +119,7 @@ Do not add translations for locales you don't natively speak, and do not merge m
 
 ### What's translatable today vs not
 
-The full client-side string surface is extracted as of v1.1.0: navigation, all Settings sections, Diary, Programs, Exercises, Radio, Statistics, the wizard, auth flow, the AI assistant, action sheets, toasts, dialog copy. Any new user-facing string added to the app is expected to land as a key in `en.json` in the same commit (see instrumenting guidance above); hardcoded English literals get flagged in review. `npm run i18n:check` runs against every locale file to catch missing translations and orphaned keys.
+The full client-side string surface is extracted as of v1.1.0: navigation, all Settings sections, Diary, Exercises, Radio, Statistics, the wizard, auth flow, the AI assistant, action sheets, toasts, dialog copy. Any new user-facing string added to the app is expected to land as a key in `en.json` in the same commit (see instrumenting guidance above); hardcoded English literals get flagged in review. `npm run i18n:check` runs against every locale file to catch missing translations and orphaned keys.
 
 Server-side strings (email subject lines, push notification bodies, AI system prompts) are not currently translatable and stay English.
 

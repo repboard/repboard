@@ -62,7 +62,7 @@ async function load(win, { native }) {
 test("the reporter's steps leave Diary and the last tab", async () => {
   const win = new FakeWin('/');
   const { tab } = await load(win, { native: true });
-  for (const p of ['/', '/exercises', '/programs', '/', '/exercises']) await tab(p);
+  for (const p of ['/', '/exercises', '/statistics', '/', '/exercises']) await tab(p);
   assert.deepEqual(win.paths(), ['/', '/exercises']);
   assert.equal(win.i, 1);
   await win.back();
@@ -77,11 +77,11 @@ test('pages opened inside a tab go back one step, and are dropped by the next ta
   win.push('/settings/ai');
   win.push('/settings');          // the page's own back arrow pushes
   assert.equal(mod._tabDepth(), 3);
-  await tab('/programs');
-  assert.deepEqual(win.paths(), ['/', '/programs'], 'Settings pages are gone');
-  win.push('/programs/5');
+  await tab('/statistics');
+  assert.deepEqual(win.paths(), ['/', '/statistics'], 'Settings pages are gone');
+  win.push('/statistics/5');
   await win.back();
-  assert.equal(win.location.hash, '#/programs', 'back from a page goes to its tab');
+  assert.equal(win.location.hash, '#/statistics', 'back from a page goes to its tab');
   await win.back();
   assert.equal(win.location.hash, '#/');
 });
@@ -126,15 +126,15 @@ test('a start somewhere other than Diary (an app shortcut) is replaced, not stac
 test('the installed web app works the same way', async () => {
   const win = new FakeWin('/', { standalone: true });
   const { tab } = await load(win, { native: false });
-  for (const p of ['/exercises', '/programs', '/statistics']) await tab(p);
+  for (const p of ['/exercises', '/statistics', '/statistics']) await tab(p);
   assert.deepEqual(win.paths(), ['/', '/statistics']);
 });
 
 test('in a browser tab a tab adds to the history as before', async () => {
   const win = new FakeWin('/');
   const { tab } = await load(win, { native: false });
-  for (const p of ['/exercises', '/programs']) await tab(p);
-  assert.deepEqual(win.paths(), ['/', '/exercises', '/programs']);
+  for (const p of ['/exercises', '/statistics']) await tab(p);
+  assert.deepEqual(win.paths(), ['/', '/exercises', '/statistics']);
 });
 
 test('a page that rewrites its address (Manage sections) keeps the count right', async () => {
