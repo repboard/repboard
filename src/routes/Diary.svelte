@@ -9,6 +9,7 @@
   import { isNative, getServerUrl } from '../lib/platform.js';
   import { currentDate, todayLog, loadWorkout, loadWorkoutSessions, saveWorkout, saveMadeTheFinish, completedSetsToday, todaySessions, currentSessionId, switchSession, startNewSession, deleteSession } from '../stores/workout.js';
   import { weightUnit, pageBanners, bannerStyle, autoFillLastWeights, showCompletionSummary, exerciseReorderMethod, autoCollapseCompleted, autoNameWorkouts, bodyStatsVisible, confirmExerciseRemoval, autoGenerateWarmups, exerciseLoadTypes, exerciseSetTypes, exerciseDistanceUnits, cardioEnabled } from '../stores/settings.js';
+  import { currentUser } from '../stores/auth.js';
   import WorkoutSummary from '../components/diary/WorkoutSummary.svelte';
   import { celebrateWorkoutComplete, requestPermission } from '../lib/notifications.js';
   import { prFlags, earlierWorkouts } from '../lib/pr-sets.js';
@@ -1012,7 +1013,7 @@
       // without warm-ups of its own. It means nothing for a hold, a carry
       // or a row, whatever load it is done with.
       if ($autoGenerateWarmups && !warmups.length && ![...(ex.sets || []), ...sets].some(s => setKind(ex, s) !== 'reps')) {
-        warmups.push(...generateWarmupSets(sets[0]?.weight, $weightUnit));
+        warmups.push(...generateWarmupSets(sets[0]?.weight, $weightUnit, $currentUser?.gender));
       }
       sets = [...warmups, ...sets];
       // Regenerated sets would otherwise lose the only evidence an exercise

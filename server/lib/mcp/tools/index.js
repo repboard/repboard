@@ -24,6 +24,7 @@ import { registerListProgressPhotos } from './list-progress-photos.js';
 import { registerGetCardio } from './get-cardio.js';
 import { registerGetWods } from './get-wods.js';
 import { registerGetExcusedDays } from './get-excused-days.js';
+import { registerGetProfile } from './get-profile.js';
 import { registerLogSet } from './log-set.js';
 import { registerLogBodyStat } from './log-body-stat.js';
 import { registerAddProgressPhoto } from './add-progress-photo.js';
@@ -44,6 +45,7 @@ export function registerReadTools(server, ctx) {
   registerGetCardio(server, ctx);
   registerGetWods(server, ctx);
   registerGetExcusedDays(server, ctx);
+  registerGetProfile(server, ctx);
 }
 
 export function registerWriteTools(server, ctx) {

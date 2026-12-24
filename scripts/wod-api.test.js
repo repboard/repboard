@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 
-let db = null, dir = null, log = null, wods = null;
+let db = null, dir = null, log = null, wods = null, profile = null;
 try {
   createRequire(new URL('../server/package.json', import.meta.url))('better-sqlite3');
   dir = mkdtempSync(join(tmpdir(), 'wod-api-'));
@@ -18,6 +18,7 @@ try {
 } catch { /* better-sqlite3 not built for this Node: the cases skip */ }
 if (db) {
   log = (await import('../server/lib/mcp/tools/log-wod.js')).logWodCore;
+  profile = (await import('../server/lib/mcp/tools/get-profile.js')).getProfileCore;
   wods = (await import('../server/lib/mcp/tools/get-wods.js')).getWodsCore;
 }
 test.after(() => { try { db?.close(); } catch {} if (dir) rmSync(dir, { recursive: true, force: true }); });
@@ -48,6 +49,20 @@ run('a benchmark by name alone: its format, description and cap come with it', (
   assert.deepEqual(JSON.parse(rows()[0].wod), r.wod);
   const cindy = log(me, { name: 'Cindy', rounds: 15, reps: 4, date: '2026-12-02' });
   assert.deepEqual([cindy.wod.format, cindy.wod.cap_sec, cindy.wod.score], ['amrap', 1200, { rounds: 15, reps: 4 }]);
+});
+
+run('a benchmark comes with the weights of the profile it is logged for', () => {
+  const fran = (gender) => {
+    const id = user();
+    db.prepare('UPDATE users SET gender = ? WHERE id = ?').run(gender, id);
+    const first = log(id, { name: 'Fran', time: '4:32', date: D });
+    assert.deepEqual(log(id, { name: 'Fran', time: '4:32', date: D }).wod, first.wod, 'a repeat changes nothing');
+    assert.equal(rows(id).length, 1);
+    return [first.wod.description.split('\n')[1], profile(id)];
+  };
+  assert.deepEqual(fran('male'), ['Thrusters 43 kg (95 lb)', { gender: 'male', rx_weight: 'first' }]);
+  assert.deepEqual(fran('female'), ['Thrusters 30 kg (65 lb)', { gender: 'female', rx_weight: 'second' }]);
+  for (const g of ['other', '', null]) assert.deepEqual(fran(g), ['Thrusters 43/30 kg (95/65 lb)', { gender: null, rx_weight: null }]);
 });
 
 run('what is sent wins over the benchmark; a benchmark name in another format is not the benchmark', () => {

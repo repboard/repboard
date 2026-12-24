@@ -442,7 +442,8 @@
       "male":   "Male",
       "female": "Female",
       "other":  "Other",
-      "unset":  "Prefer not to say"
+      "unset":  "Prefer not to say",
+      "hint":   "Sets Rx weights and the bar (men {men}, women {women})."
     },
     "change_password":       "Change Password",
     "current_password":      "Current Password",

@@ -111,6 +111,12 @@ export function withNameIds(exercises, index, fold) {
   });
 }
 
+/** The empty barbell: 20 kg, or 15 kg when the profile says female (45 and 35 lb). */
+export function barWeight(unit = 'lbs', gender = null) {
+  if (unit === 'kg') return gender === 'female' ? 15 : 20;
+  return gender === 'female' ? 35 : 45;
+}
+
 /**
  * Generate a reasonable warm-up progression from a working weight.
  * Classic 5-step ramp: bar x 8, 50% x 5, 70% x 3, 85% x 2, then the working set.
@@ -124,9 +130,9 @@ export function withNameIds(exercises, index, fold) {
  * the bar. A light load gets fewer steps (25 kg: bar x 8, 22.5 x 2), not a
  * ramp that goes down.
  */
-export function generateWarmupSets(workingWeight, unit = 'lbs') {
+export function generateWarmupSets(workingWeight, unit = 'lbs', gender = null) {
   const W = parseFloat(workingWeight) || 0;
-  const bar = unit === 'kg' ? 20 : 45;
+  const bar = barWeight(unit, gender);
   const step = unit === 'kg' ? 2.5 : 5;
   const roundTo = (n) => Math.round(n / step) * step;
   if (W <= bar) return [];

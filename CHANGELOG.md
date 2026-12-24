@@ -21,6 +21,8 @@
 - **The shared workout picture shows the WOD**: its name, Rx or scaled, and your score, above the lifts.
 - **Fixed: % Work missed a lift logged under a longer name**: "Front squat" now finds Front Squat (Clean Grip), gym names work ("back squat", "RDL"), and when the exact lift has no history it offers the similar ones you have done.
 - **Fixed: imports from Hevy and Strong filed common lifts under the wrong exercise**: "Deadlift (Barbell)" became Deadlift with Bands and "Squat (Barbell)" became Squat Jerk. They now match the barbell lift. Workouts imported before keep the name they were given.
+- **Built-in WODs show your weight**: with Male or Female set in your profile, Fran says 43 kg or 30 kg, not 43/30. Otherwise both show. An assistant connected over MCP can read which applies (`get_profile`).
+- **The plate calculator and warm-up sets use a 15 kg bar** (35 lb) when your profile says Female. They always assumed 20 kg.
 - **The Users settings are now Account**: with one account it shows yours, and inviting other people waits behind a row.
 - **Removed: the NutriTrace connection and the donation links.** RepBoard no longer sends calories to a NutriTrace server, and Support no longer links to LiftTrace's Ko-fi and GitHub Sponsors pages. About still credits LiftTrace.
 - **Fixed: a workout deleted on another device stayed on the phone** if it had been edited there offline before the delete.

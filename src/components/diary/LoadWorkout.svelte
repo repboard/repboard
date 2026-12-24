@@ -2,6 +2,7 @@
   import { createEventDispatcher } from 'svelte';
   import { _ } from 'svelte-i18n';
   import { LtApi } from '../../lib/api.js';
+  import { currentUser } from '../../stores/auth.js';
   import { benchmarkList, ownWorkouts, plannedCopy } from '../../lib/load-list.js';
   import { includesFolded } from '../../lib/search-text.js';
   import { formatDay } from '../../lib/format-day.js';
@@ -68,9 +69,9 @@
   }
 
   $: yours = ownWorkouts(recentRows);
-  $: girls = benchmarkList(history, 'girls');
-  $: heroes = benchmarkList(history, 'heroes');
-  $: hyrox = benchmarkList(history, 'hyrox');
+  $: girls = benchmarkList(history, 'girls', $currentUser?.gender);
+  $: heroes = benchmarkList(history, 'heroes', $currentUser?.gender);
+  $: hyrox = benchmarkList(history, 'hyrox', $currentUser?.gender);
 
   // Until the user picks a tab, open on Yours when there is any, else Girls.
   $: if (!userPickedTab) tab = yours.length ? 'yours' : 'girls';
