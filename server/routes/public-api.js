@@ -54,6 +54,8 @@ import { startProgramWorkoutCore } from '../lib/mcp/tools/start-program-workout.
 import { logBodyStatCore } from '../lib/mcp/tools/log-body-stat.js';
 import { getCardioCore } from '../lib/mcp/tools/get-cardio.js';
 import { logCardioCore } from '../lib/mcp/tools/log-cardio.js';
+import { getWodsCore } from '../lib/mcp/tools/get-wods.js';
+import { logWodCore } from '../lib/mcp/tools/log-wod.js';
 import { getExcusedDaysCore } from '../lib/mcp/tools/get-excused-days.js';
 import { resolvePhotoFileForUser } from '../lib/body-stat-media.js';
 import { errorCode } from '../lib/mcp/_util.js';
@@ -190,6 +192,11 @@ router.get('/cardio', requireScope('mcp:read'), core(req =>
   })
 ));
 
+// History of named WODs, attempts and bests per scaling.
+router.get('/wods', requireScope('mcp:read'), core(req =>
+  getWodsCore(req.apiUser.id, { name: req.query.name })
+));
+
 // Days marked as excused, with the reason (issue #121).
 router.get('/excused-days', requireScope('mcp:read'), core(req =>
   getExcusedDaysCore(req.apiUser.id, { start: req.query.start, end: req.query.end })
@@ -214,6 +221,11 @@ router.post('/body-stats/photos', requireWriteEnabled, requireScope('mcp:write')
 
 router.put('/body-stats/:date', requireWriteEnabled, requireScope('mcp:write'), core(req =>
   logBodyStatCore(req.apiUser.id, { ...req.body, date: req.params.date })
+));
+
+// Logs a WOD on the date's workout; the date in the path wins over the body.
+router.post('/workouts/:date/wod', requireWriteEnabled, requireScope('mcp:write'), core(req =>
+  logWodCore(req.apiUser.id, { ...(req.body || {}), date: req.params.date })
 ));
 
 // Refused while the user has cardio turned off; a repeated external_id
