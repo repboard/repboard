@@ -1,10 +1,10 @@
-# Contributing to LiftTrace
+# Contributing to RepBoard
 
-Thanks for your interest in LiftTrace.
+Thanks for your interest in RepBoard.
 
 ## Reporting bugs
 
-- Open an issue at [github.com/traceapps/lifttrace/issues](https://github.com/traceapps/lifttrace/issues).
+- Open an issue at [github.com/repboard/repboard/issues](https://github.com/repboard/repboard/issues).
 - Include your version (Settings → About), what you expected, and what you saw.
 - For sync issues, include your browser and server version.
 - Don't paste server logs publicly without redacting — `LOG_LEVEL=debug` includes auth tokens that happened to be in flight.
@@ -12,11 +12,11 @@ Thanks for your interest in LiftTrace.
 ## Suggesting features
 
 - Open an issue describing the use case before writing code — it helps avoid building something that won't get merged.
-- Check [FUTURE.md](FUTURE.md) in the dev repo first; the feature may already be planned or intentionally deferred. (FUTURE.md is dev-only and not shipped to the public repo.)
+- Check the open issues first; it may already be planned.
 
 ## Pull requests
 
-- **Target the `dev` branch, not `main`.** All work lands on `dev` first, gets tested there, and is bundled into `main` at release time. PRs opened against `main` will be asked to retarget.
+- **Target `main`.** There is no `dev` branch; a merge to `main` publishes the `edge` image.
 - Keep changes focused — one concern per PR.
 - Match the existing code style (Svelte 5 in compat mode, no runes, no TypeScript).
 - For server changes, ensure all SQL is parameterized and every new route has appropriate `requireAuth` / `requireAdmin` middleware.
@@ -25,19 +25,11 @@ Thanks for your interest in LiftTrace.
 
 ## Translations
 
-LiftTrace uses [svelte-i18n](https://github.com/kaisermann/svelte-i18n) with one JSON file per locale in `src/i18n/`. The English file at `src/i18n/en.json` is the source of truth.
+RepBoard uses [svelte-i18n](https://github.com/kaisermann/svelte-i18n) with one JSON file per locale in `src/i18n/`. The English file at `src/i18n/en.json` is the source of truth.
 
-### Two ways to contribute (pick either)
+Translations come in as pull requests that change the JSON file. The translations RepBoard started with were made by LiftTrace's contributors.
 
-**A. Weblate (preferred, no code required).** LiftTrace is hosted at [hosted.weblate.org/projects/lifttrace/](https://hosted.weblate.org/projects/lifttrace/). Pick a language and translate strings in the web UI; Weblate commits your work to `dev`. If your language isn't in the list, click **Add new translation**. If you already have a completed JSON file, seed the language with **Files → Upload translation → Add as translation** on the language page.
-
-[![Translation status](https://hosted.weblate.org/widget/lifttrace/multi-auto.svg)](https://hosted.weblate.org/engage/lifttrace/)
-
-**B. Direct JSON PR.** Follow the steps below. This still works and Weblate will pick up the file on its next sync.
-
-Full guidance for both paths: [traceapps.github.io/docs/contribute/translations/](https://traceapps.github.io/docs/contribute/translations/).
-
-### Adding a new language via direct PR
+### Adding a new language
 
 1. Copy `src/i18n/en.json` to `src/i18n/<code>.json` where `<code>` is a BCP-47 short code (`fr`, `de`, `nl`, `es`, `pt_BR`, `ja`, `zh_Hans`, `zh_Hant`, etc.).
 2. Translate the values. Leave the keys exactly as they are. Keep `{placeholder}` tokens, plural blocks (`{count, plural, one {...} other {...}}`) and any HTML tags (`<strong>`, `<code>`, `<br>`) intact, with the placeholders in the right grammatical position for your language.
@@ -52,13 +44,9 @@ Full guidance for both paths: [traceapps.github.io/docs/contribute/translations/
    ```
    The label is what shows in the Settings → Regional & Units → Language picker. Use the language's native name (`Français` not `French`).
 4. Run `npm run i18n:check` to confirm no keys are missing or orphaned.
-5. Open a PR against `dev`.
-
-Note: the `index.js` step is required whether you go through Weblate or PR directly, because Weblate only touches the JSON file. If Weblate adds a new language, an app-side commit will follow to register it in the picker.
+5. Open a PR against `main`.
 
 ### Updating an existing language
-
-If you translated through Weblate: keep using Weblate. Direct edits to a file that Weblate is watching will be overwritten by the next Weblate sync.
 
 If new keys are added to `en.json` between releases, your locale file will report them as "missing" in `npm run i18n:check`. The app falls back to English for those strings until you translate them. No urgency; translate at your own pace.
 
@@ -68,9 +56,9 @@ The English source text may also change occasionally without renaming the key. T
 
 - **Domain conventions matter.** For lifting terminology, use the words gym-goers actually use in your country, not literal translations. RPE, AMRAP, 1RM, PR, superset, drop set, deload are loan-words in most languages; leave them as English unless your gym scene actively uses a local equivalent.
 - **Weight units stay numeric.** Users pick lb or kg in Settings; don't bake the unit into translated strings.
-- **Match the tone.** LiftTrace's English copy is informal and direct ("Tap to start a set"). Try to keep that register rather than translating to a more formal style.
+- **Match the tone.** RepBoard's English copy is informal and direct ("Tap to start a set"). Try to keep that register rather than translating to a more formal style.
 - **Length awareness.** Some buttons are tight on small screens. If your translation is significantly longer than the English, test on a phone-sized viewport.
-- **Do not translate proper nouns or product names.** `LiftTrace`, `Trace` (the AI assistant), `wger`, `Strong`, `Hevy`, `FitNotes`, `Jefit`, `Subsonic`, `Jellyfin`, `Plex`, `Emby` stay as-is. The one exception: when Android or the service itself shows its name translated in your language, use that name, so it matches what people see on their phone (Android shows Health Connect as "Santé Connect" in French).
+- **Do not translate proper nouns or product names.** `RepBoard`, `Trace` (the AI assistant), `wger`, `Strong`, `Hevy`, `FitNotes`, `Jefit`, `Subsonic`, `Jellyfin`, `Plex`, `Emby` stay as-is. The one exception: when Android or the service itself shows its name translated in your language, use that name, so it matches what people see on their phone (Android shows Health Connect as "Santé Connect" in French).
 
 ### For code contributors: instrumenting new strings
 
@@ -105,7 +93,7 @@ Then in `src/i18n/en.json`:
 Guidelines:
 
 - **Group by area**, not by page. `settings.notifications.section` is better than `settings_notifications_section`.
-- **Only add English** in your PR. Do not machine-translate or hand-translate into other languages you don't natively speak; that misrepresents contributor work. The `en.json` addition is enough; translators fill in the other languages through Weblate. `svelte-i18n`'s `fallbackLocale: 'en'` renders English until a translation lands.
+- **Only add English** in your PR. Do not machine-translate or hand-translate into other languages you don't natively speak; that misrepresents contributor work. The `en.json` addition is enough; translators fill in the other languages. `svelte-i18n`'s `fallbackLocale: 'en'` renders English until a translation lands.
 - **Skip developer-facing strings.** Error stacks, log messages, JSON payload keys, class names. Only pull out what a user reads on screen.
 - **Interpolation** uses `{$_('key', { values: { name: user.name } })}` and `{name}` in the JSON value. Prefer this over string concatenation so translators can reorder words.
 - **Run `npm run i18n:check`** before opening the PR. It flags orphaned keys and missing translations across every locale file, catching typos and stale entries.

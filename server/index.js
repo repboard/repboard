@@ -100,7 +100,7 @@ const router = express.Router();
 // in a frame (lib/frame-ancestors.js), so no other site can frame it to
 // trick a click. First, so every answer has it, a refused body included.
 const FRAMING = framingHeaders(process.env.FRAME_ANCESTORS);
-for (const w of parseFrameAncestors(process.env.FRAME_ANCESTORS).warnings) console.warn(`[lifttrace] FRAME_ANCESTORS: ${w}`);
+for (const w of parseFrameAncestors(process.env.FRAME_ANCESTORS).warnings) console.warn(`[repboard] FRAME_ANCESTORS: ${w}`);
 router.use((req, res, next) => { res.set(FRAMING); next(); });
 
 // Global JSON body limit defaults to 1 MB. The handful of routes that
@@ -322,7 +322,7 @@ process.on('uncaughtException', (err) => {
 });
 
 app.listen(PORT, async () => {
-  logger.info(`LiftTrace running on port ${PORT}`);
+  logger.info(`RepBoard running on port ${PORT}`);
   if (appMetrics) {
     const port = metricsPort(process.env.METRICS_PORT);
     startMetricsServer(appMetrics, { port }).once('listening', () => logger.info(`Metrics on port ${port} at /metrics`));

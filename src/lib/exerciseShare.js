@@ -62,7 +62,7 @@ export function buildExerciseShare(exercise) {
     .replace(/[^a-z0-9_-]+/gi, '-')
     .replace(/^-+|-+$/g, '')
     .toLowerCase() || 'exercise';
-  const filename = `${safeName}.lifttrace-exercise.json`;
+  const filename = `${safeName}.repboard-exercise.json`;
   return { payload, filename, json: JSON.stringify(payload, null, 2) };
 }
 
@@ -87,7 +87,7 @@ export async function exportExercise(exercise) {
     });
     try {
       await Share.share({
-        title: 'LiftTrace exercise',
+        title: 'RepBoard exercise',
         text: exercise.name || filename,
         url: writeRes?.uri,
         dialogTitle: 'Share exercise',
@@ -118,7 +118,7 @@ export function parseSharePayload(raw) {
     obj = raw;
   }
   if (!obj || typeof obj !== 'object') throw new Error('File is empty or not an object');
-  if (obj.format !== FORMAT) throw new Error('File is not a LiftTrace exercise export');
+  if (obj.format !== FORMAT) throw new Error('File is not a RepBoard or LiftTrace exercise export');
   if (obj.version !== VERSION) throw new Error(`Unsupported format version ${obj.version}`);
   if (!obj.exercise || typeof obj.exercise !== 'object') throw new Error('Missing exercise data');
   if (!obj.exercise.name || typeof obj.exercise.name !== 'string') throw new Error('Exercise has no name');

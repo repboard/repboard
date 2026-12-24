@@ -137,7 +137,7 @@ async function handleCallback(req, res) {
     // the app loads it a second time (Brave, #364). Offer the link it was
     // sent as a button instead of a dead end.
     const again = recentAppLink(state);
-    if (again) return sendAppLinkPage(res, again, 'LiftTrace');
+    if (again) return sendAppLinkPage(res, again, 'RepBoard');
     return res.status(400).send('Invalid or expired state');
   }
   // Back to the app, kept for that second load (lib/oidc-app-link.js).
@@ -242,11 +242,11 @@ async function handleCallback(req, res) {
     // Older app builds (no app_challenge) still get the token in the link,
     // said in the log, unless OIDC_APP_LINK_TOKEN=off (lib/oidc.js).
     if (!appLinkTokenAllowed()) {
-      logger.warn(`[oidc] refused an older LiftTrace app's single sign-on for ${result.user.username} (id ${result.user.id}): it takes the session in the sign-in link, and OIDC_APP_LINK_TOKEN is off`);
-      const msg = encodeURIComponent('Update LiftTrace to sign in with single sign-on.');
+      logger.warn(`[oidc] refused an older RepBoard app's single sign-on for ${result.user.username} (id ${result.user.id}): it takes the session in the sign-in link, and OIDC_APP_LINK_TOKEN is off`);
+      const msg = encodeURIComponent('Update RepBoard to sign in with single sign-on.');
       return toApp(`lifttrace://oidc-callback/?error=${msg}`);
     }
-    logger.warn(`[oidc] an older LiftTrace app signed ${result.user.username} (id ${result.user.id}) in with the session in the sign-in link. Update the app; OIDC_APP_LINK_TOKEN=off refuses this.`);
+    logger.warn(`[oidc] an older RepBoard app signed ${result.user.username} (id ${result.user.id}) in with the session in the sign-in link. Update the app; OIDC_APP_LINK_TOKEN=off refuses this.`);
     const token = signToken(result.user);
     let deepLink = `lifttrace://oidc-callback/?token=${encodeURIComponent(token)}`;
     if (tokenSet?.id_token) {

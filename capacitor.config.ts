@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'com.lifttrace.app',
-  appName: 'LiftTrace',
+  appName: 'RepBoard',
   webDir: 'dist',
   // In dev, point to your local Vite dev server for live-reload on device.
   // Uncomment + set your machine's LAN IP when doing native dev builds:

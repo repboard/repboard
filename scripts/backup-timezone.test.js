@@ -184,10 +184,10 @@ test('the schedule keeps the zone it was saved in, and names its files in it', {
   // A save without a zone (an older app, a retention change) leaves it alone.
   assert.equal(backup.setScheduleConfig({ retention: 5 }).timeZone, NY);
   const a = backup.createBackup({ now: Date.UTC(2026, 9, 22, 6, 0, 3) });
-  assert.equal(a.filename, 'lifttrace-backup-2026-10-22T02-00-03-0400.zip');
+  assert.equal(a.filename, 'repboard-backup-2026-10-22T02-00-03-0400.zip');
   // Two in the same second: a second file, not an overwrite.
   const b = backup.createBackup({ now: Date.UTC(2026, 9, 22, 6, 0, 3) });
-  assert.equal(b.filename, 'lifttrace-backup-2026-10-22T02-00-03-0400-2.zip');
+  assert.equal(b.filename, 'repboard-backup-2026-10-22T02-00-03-0400-2.zip');
   // The hour clocks go back happens twice: the offset tells the two apart.
   assert.notEqual(backupFileStamp(NY, Date.UTC(2026, 10, 1, 5, 30)), backupFileStamp(NY, Date.UTC(2026, 10, 1, 6, 30)));
   // A bad field saves nothing, not even the good ones beside it.

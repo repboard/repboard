@@ -131,10 +131,10 @@ export async function exportBackup({ share = true, includeUploads = true } = {})
   if (share) {
     try {
       await Share.share({
-        title: 'LiftTrace backup',
+        title: 'RepBoard backup',
         text: `Backup exported ${data.exportedAt}`,
         url: writeRes?.uri,
-        dialogTitle: 'Save LiftTrace backup',
+        dialogTitle: 'Save RepBoard backup',
       });
     } catch {} // user cancelled — file is still written
   }
@@ -154,7 +154,7 @@ export async function importBackup(jsonOrText) {
   if (!isNative) throw new Error('Local backup is Capacitor-only');
   const data = typeof jsonOrText === 'string' ? JSON.parse(jsonOrText) : jsonOrText;
   if (!data || data.app !== 'lifttrace' || !data.tables) {
-    throw new Error('Not a LiftTrace backup file');
+    throw new Error('Not a RepBoard or LiftTrace backup file');
   }
   // Wipe existing DB rows, then re-insert. Schema is preserved
   // (no DROP TABLE).

@@ -1,10 +1,10 @@
 # Outgoing Webhooks
 
-Point LiftTrace at a URL and it fires a signed HTTP POST the instant
+Point RepBoard at a URL and it fires a signed HTTP POST the instant
 something happens: a workout is completed, a personal record is set, a
 body stat is logged, or a cardio session is logged. The
 push counterpart to the [public REST API](public-api.md), for wiring
-LiftTrace into n8n, Home Assistant, or any other automation without
+RepBoard into n8n, Home Assistant, or any other automation without
 polling. Off by default.
 
 ## Enabling it

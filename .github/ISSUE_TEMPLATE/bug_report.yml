@@ -1,5 +1,5 @@
 name: Bug Report
-description: Something in LiftTrace is broken or not working the way it should.
+description: Something in RepBoard is broken or not working the way it should.
 title: '[Bug] '
 labels:
 - bug
@@ -9,13 +9,13 @@ body:
     value: |
       Thanks for taking the time to report this. Only a few fields are required, but the more you fill in, the faster it gets fixed.
 
-      **The most useful thing you can add is a log.** In LiftTrace, open **Settings > Diagnostics**, turn on **Verbose Diagnostic Logging**, make the problem happen, then open **View Diagnostic Logs** and paste it below. Self-hosting questions may already be answered in the [troubleshooting guide](https://traceapps.github.io/docs/reference/troubleshooting/).
+      **The most useful thing you can add is a log.** In RepBoard, open **Settings > Diagnostics**, turn on **Verbose Diagnostic Logging**, make the problem happen, then open **View Diagnostic Logs** and paste it below. Self-hosting questions may already be answered in the [troubleshooting guide](https://traceapps.github.io/docs/reference/troubleshooting/).
 - type: checkboxes
   id: searched
   attributes:
     label: Before You Post
     options:
-    - label: I searched the open and closed [issues](https://github.com/TraceApps/lifttrace/issues?q=is%3Aissue) and [pull requests](https://github.com/TraceApps/lifttrace/pulls?q=is%3Apr), and nobody has reported this yet. A closed one may already have the fix, waiting for the next release.
+    - label: I searched the open and closed [issues](https://github.com/repboard/repboard/issues?q=is%3Aissue) and [pull requests](https://github.com/repboard/repboard/pulls?q=is%3Apr), and nobody has reported this yet. A closed one may already have the fix, waiting for the next release.
       required: true
 - type: dropdown
   id: platform
@@ -32,7 +32,7 @@ body:
 - type: input
   id: version
   attributes:
-    label: LiftTrace Version
+    label: RepBoard Version
     description: Shown in **Settings > About**.
     placeholder: e.g. v1.2.0
   validations:
@@ -60,7 +60,7 @@ body:
   attributes:
     label: Logs
     description: |
-      **App log:** in LiftTrace, open **Settings > Diagnostics**, turn on **Verbose Diagnostic Logging**, make the problem happen, then open **View Diagnostic Logs** and copy it.
+      **App log:** in RepBoard, open **Settings > Diagnostics**, turn on **Verbose Diagnostic Logging**, make the problem happen, then open **View Diagnostic Logs** and copy it.
 
       **Server log:** `docker logs <container name> --tail 200`
 

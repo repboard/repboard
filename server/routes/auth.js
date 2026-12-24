@@ -114,7 +114,7 @@ function warnIfPlainHttp(req) {
   _plainHttpWarnedAt = Date.now();
   let page = origin;
   try { page = new URL(origin).origin; } catch {}
-  console.warn(`[WARN] Sign-in from a plain-HTTP page (${page}). The sign-in cookie only works over HTTPS, so the browser drops it and the user lands back on the login page. Serve LiftTrace over HTTPS, or set INSECURE_COOKIES=1 on a trusted LAN. See https://traceapps.github.io/docs/getting-started/lan-http/`);
+  console.warn(`[WARN] Sign-in from a plain-HTTP page (${page}). The sign-in cookie only works over HTTPS, so the browser drops it and the user lands back on the login page. Serve RepBoard over HTTPS, or set INSECURE_COOKIES=1 on a trusted LAN. See https://traceapps.github.io/docs/getting-started/lan-http/`);
 }
 
 function safeUser(u) {
@@ -156,8 +156,8 @@ export function reissueSession(req, res, user) {
 // with a plain error, so an app or a cached web page from before two-step
 // sign-in says so instead of signing in without the code.
 export const TWO_STEP_OLD_CLIENT = {
-  verify: 'This account uses two-step sign-in. Update LiftTrace (or reload this page) to enter your code.',
-  setup: 'Your admin requires two-step sign-in. Update LiftTrace (or reload this page) to set it up.',
+  verify: 'This account uses two-step sign-in. Update RepBoard (or reload this page) to enter your code.',
+  setup: 'Your admin requires two-step sign-in. Update RepBoard (or reload this page) to set it up.',
 };
 function sendTwoStepChallenge(res, user, kind, extra = {}) {
   res.status(401).json({ error: TWO_STEP_OLD_CLIENT[kind], two_step: kind, pending_token: issuePending(user, kind), ...extra });

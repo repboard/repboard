@@ -111,7 +111,7 @@ router.post('/push-test', wrap(async (req, res) => {
   }
 
   const svc = service || getSetting('notifPushService') || 'none';
-  const t = title || 'LiftTrace';
+  const t = title || 'RepBoard';
   const m = message || 'Test notification — push service connected!';
   const p = priority || 5;
 

@@ -361,7 +361,7 @@
     },
     "welcome": {
       "title": "Welcome to RepBoard",
-      "desc":  "Trace every rep. Your personal weightlifting companion — private, self-hosted, and built for serious lifters."
+      "desc":  "Track every rep. One private, self-hosted log for your lifting, WODs and race training."
     },
     "name": {
       "title":       "What should we call you?",
@@ -632,9 +632,9 @@
   "settings_about": {
     "app_name":              "RepBoard",
     "open_source":           "Open source",
-    "family_line_prefix":    "Part of the ",
-    "family_line_suffix":    " family",
-    "description":           "Track Every Rep — Personal Weightlifting Tracker. RepBoard is a self-hosted workout tracker built for privacy. Your data lives on your server, not in the cloud. Features workout diary, benchmark workouts, multi-source exercise library, AI coaching, statistics, and more.",
+    "family_line_prefix":    "Forked from ",
+    "family_line_suffix":    ", by TraceApps",
+    "description":           "Lifting, WODs and race training in one log. RepBoard is a self-hosted workout tracker built for privacy. Your data lives on your server, not in the cloud. Features workout diary, benchmark workouts, multi-source exercise library, AI coaching, statistics, and more.",
     "feature_self_hosted":   "Self-hosted — your data, your server",
     "feature_pwa":           "PWA — installable on any device",
     "feature_privacy":       "No tracking, no ads, no third-party analytics",
@@ -644,16 +644,14 @@
     "disclaimer_ai":         "Trace AI answers can be incorrect or incomplete; treat them as a starting point, not a substitute for human judgment or professional advice. Exercise library data is sourced from public databases (wger, Free Exercise DB, optionally ExerciseDB via RapidAPI) and may contain inaccuracies. Use at your own risk."
   },
   "settings_support": {
-    "lead":                  "RepBoard is free and always will be. Support is optional and never unlocks anything.",
+    "lead":                  "RepBoard is free and always will be. It is built on LiftTrace, and these links support TraceApps, who made it. Support is optional and never unlocks anything.",
     "kofi":                  "Ko-fi",
     "github_sponsors":       "GitHub Sponsors",
     "other_ways":            "Other Ways to Help",
     "star":                  "Star on GitHub",
     "star_desc":             "Stars are how self-hosted projects get found.",
     "report_bug":            "Report a Bug",
-    "report_bug_desc":       "A clear report fixes it for everyone who hits the same thing.",
-    "translate":             "Help Translate",
-    "translate_desc":        "Make RepBoard usable in your language, on Weblate."
+    "report_bug_desc":       "A clear report fixes it for everyone who hits the same thing."
   },
   "exercise_card": {
     "load_type":             "Load Type",
@@ -1296,7 +1294,7 @@
     "https_guide": "How to Set Up HTTPS",
     "unreachable": "Couldn't reach {url}. Check the address, and that this phone is on the same network or VPN as the server.",
     "not_encrypted": "Not Encrypted",
-    "invalid_address": "Enter an address that starts with http:// or https://, such as https://lifttrace.example.com.",
+    "invalid_address": "Enter an address that starts with http:// or https://, such as https://repboard.example.com.",
     "blocked": "Plain HTTP to {origin} isn't allowed. Use an https:// address, or a server on your own network."
   },
   "server_signin": {
@@ -1918,7 +1916,7 @@
     },
     "presets": {
       "custom_name": "Custom / Generic OIDC",
-      "auth0_help": "Auth0 adds custom claims under a namespaced URL like \"https://lifttrace.app/roles\". Leave the admin claim blank for now and contact your tenant admin to set up a rule that exposes role membership.",
+      "auth0_help": "Auth0 adds custom claims under a namespaced URL like \"https://repboard.example.com/roles\". Leave the admin claim blank for now and contact your tenant admin to set up a rule that exposes role membership.",
       "authelia_help": "Authelia's issuer URL is the root URL where Authelia is served, with no path suffix.",
       "authentik_help": "Issuer URL is the \"OpenID Configuration Issuer\" shown on the Provider page in Authentik. Make sure your Application uses an OAuth2/OIDC Provider and you've added the redirect URI shown above to its allowed list.",
       "google_help": "Google's issuer URL is fixed. Group/role claims are not available with standard scopes, so admin role mapping is hidden for this provider; promote Google users manually after first login.",
@@ -2110,13 +2108,13 @@
       "ntfy_url":           "ntfy Server URL",
       "ntfy_url_ph":        "https://ntfy.sh",
       "ntfy_topic":         "Topic",
-      "ntfy_topic_ph":      "lifttrace",
+      "ntfy_topic_ph":      "repboard",
       "ntfy_token":         "Access Token (Optional)",
       "ntfy_token_ph":      "Bearer token",
       "apprise_url":        "Apprise Server URL",
       "apprise_url_ph":     "http://apprise:8000",
       "apprise_tag":        "Tag (Optional)",
-      "apprise_tag_ph":     "lifttrace",
+      "apprise_tag_ph":     "repboard",
       "hide":               "Hide",
       "show":               "Show"
     },

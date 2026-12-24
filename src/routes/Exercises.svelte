@@ -429,7 +429,7 @@
     <Dialog
       bind:open={urlPromptOpen}
       title="Import exercise from URL"
-      message="Paste a link to a LiftTrace exercise JSON file (raw.githubusercontent.com or github.com/blob URLs both work)."
+      message="Paste a link to a RepBoard or LiftTrace exercise JSON file (raw.githubusercontent.com or github.com/blob URLs both work)."
       confirmText="Import"
       on:confirm={onUrlConfirm}
     >

@@ -113,7 +113,7 @@ test('the shared two-step files match the hashes every Trace app pins', () => {
     ['../src/components/two-step/TwoStepSettings.svelte', '568d7431866b0e1eca3ecf49b503fe08b22550ae2ec8385ad0fcc12f458c2d69'],
   ]) assert.equal(sha(read(f)), hash, f);
   // Read with NutriTrace's name in place of this app's.
-  const asNutriTrace = (text) => text.replace(/LiftTrace/g, 'NutriTrace').replace(/lifttrace/g, 'nutritrace');
+  const asNutriTrace = (text) => text.replace(/LiftTrace|RepBoard/g, 'NutriTrace').replace(/lifttrace|repboard/g, 'nutritrace');
   for (const [f, hash] of [
     ['../server/lib/two-step.js', 'cd610317cd253a8b8e6ce6fc26b19e25cb42aecfa33ecf90b9cb11274dfe90ed'],
     ['../server/lib/two-step-key.js', 'ccc31ba25a22f235b2bbbc58ae88e6abc12717a3f1ca1594a023d3c3c6f3071f'],

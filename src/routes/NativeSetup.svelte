@@ -314,7 +314,7 @@
           <span class="material-symbols-rounded setup-card-icon">cloud_sync</span>
           <div class="setup-card-title">{$_('native_setup.connect_server')}</div>
           <p class="setup-card-desc">
-            Sync with your LiftTrace server. Your workouts are available on
+            Sync with your RepBoard server. Your workouts are available on
             every device and the web app.
           </p>
         </button>
@@ -327,7 +327,7 @@
           <input
             class="input"
             type="url"
-            placeholder="https://lifttrace.example.com"
+            placeholder="https://repboard.example.com"
             bind:value={serverUrl}
             on:input={() => corsProblem = ''}
             autocapitalize="off"

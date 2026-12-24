@@ -2,7 +2,7 @@
 
 A versioned REST API at `/api/v1`, for scripts and automations that want
 plain JSON over HTTP rather than the [Model Context Protocol](https://traceapps.github.io/docs/lifttrace/mcp/)
-LiftTrace also speaks. Off by default. Pull-based, if you want to be
+RepBoard also speaks. Off by default. Pull-based, if you want to be
 notified the instant something happens instead of polling, see
 [outgoing webhooks](webhooks.md).
 
@@ -100,14 +100,14 @@ On a day with more than one workout, a set goes to:
 
 ### Cardio
 
-Cardio is opt-in in LiftTrace, and the API follows the same switch:
+Cardio is opt-in in RepBoard, and the API follows the same switch:
 `POST /api/v1/cardio` and the `log_cardio` MCP tool refuse to log while
 **Track Cardio** (Settings > Workout) is off for the token's account, so
 nothing is logged that the app wouldn't show. The refusal is a `400`:
 
 ```json
 {
-  "error": "Cardio is off for this account. Turn on Track Cardio in LiftTrace under Settings > Workout. ...",
+  "error": "Cardio is off for this account. Turn on Track Cardio in RepBoard under Settings > Workout. ...",
   "code": "cardio_disabled"
 }
 ```
@@ -121,7 +121,7 @@ The switch syncs to your server, which is how the API knows. Up to 1.4.0
 it was kept on each device only; a device that has it on tells the server
 the first time it opens after updating. An Android app from 1.4.0 or
 earlier never does, so if you turned it on there and the API still says
-cardio is off, update the app, or turn on Track Cardio in LiftTrace in a
+cardio is off, update the app, or turn on Track Cardio in RepBoard in a
 browser too. Until it's updated, that app also takes the switch from the
 server each time it opens, so turning it on or off there doesn't stay;
 use the browser or an updated app.
@@ -139,36 +139,36 @@ yet.
 ```bash
 # Today's workout
 curl -H "Authorization: Bearer lt_pat_..." \
-  https://your-lifttrace.example.com/api/v1/workouts/2026-09-12
+  https://repboard.example.com/api/v1/workouts/2026-09-12
 
 # Log a timed hold (Home Assistant style)
 curl -X POST -H "Authorization: Bearer lt_pat_..." -H "Content-Type: application/json" \
   -d '{"exercise_id": 17, "duration_sec": 31}' \
-  https://your-lifttrace.example.com/api/v1/workouts/2026-09-12/sets
+  https://repboard.example.com/api/v1/workouts/2026-09-12/sets
 
 # Log a set
 curl -X POST -H "Authorization: Bearer lt_pat_..." -H "Content-Type: application/json" \
   -d '{"exercise_id": 42, "reps": 5, "weight": 100}' \
-  https://your-lifttrace.example.com/api/v1/workouts/2026-09-12/sets
+  https://repboard.example.com/api/v1/workouts/2026-09-12/sets
 
 # Personal records for squat
 curl -H "Authorization: Bearer lt_pat_..." \
-  "https://your-lifttrace.example.com/api/v1/records?exercise_name=squat"
+  "https://repboard.example.com/api/v1/records?exercise_name=squat"
 
 # Every session in March, full detail
 curl -H "Authorization: Bearer lt_pat_..." \
-  "https://your-lifttrace.example.com/api/v1/workouts?start=2026-03-01&end=2026-03-31"
+  "https://repboard.example.com/api/v1/workouts?start=2026-03-01&end=2026-03-31"
 
 # Weigh-ins since the start of the year (no end bound)
 curl -H "Authorization: Bearer lt_pat_..." \
-  "https://your-lifttrace.example.com/api/v1/body-stats?start=2026-01-01"
+  "https://repboard.example.com/api/v1/body-stats?start=2026-01-01"
 
 # Log a run, safe to re-send: the same external_id never logs it twice
 curl -X POST -H "Authorization: Bearer lt_pat_..." -H "Content-Type: application/json" \
   -d '{"date": "2026-09-28", "activity": "Running", "duration_min": 33, "distance": 2.47, "distance_unit": "mi", "avg_hr": 138, "external_id": "strava:20368911854"}' \
-  https://your-lifttrace.example.com/api/v1/cardio
+  https://repboard.example.com/api/v1/cardio
 
 # Runs in September
 curl -H "Authorization: Bearer lt_pat_..." \
-  "https://your-lifttrace.example.com/api/v1/cardio?start=2026-09-01&end=2026-09-30&activity=run"
+  "https://repboard.example.com/api/v1/cardio?start=2026-09-01&end=2026-09-30&activity=run"
 ```

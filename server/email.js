@@ -58,7 +58,7 @@ function createTransport(overrides) {
 
 export async function sendMail({ to, subject, html, text }) {
   const cfg = getSmtpConfig();
-  const from = cfg.smtp_from || cfg.smtp_user || 'LiftTrace <noreply@lifttrace.app>';
+  const from = cfg.smtp_from || cfg.smtp_user || 'RepBoard <noreply@localhost>';
   const transport = createTransport();
   await transport.sendMail({ from, to, subject, html, text });
 }
@@ -70,7 +70,7 @@ export async function sendMail({ to, subject, html, text }) {
  *  email was actually sent to so the UI can show it. */
 export async function testSmtp({ overrides, to, origin, recipientName } = {}) {
   const cfg = _mergedCfg(overrides);
-  const from = cfg.smtp_from || cfg.smtp_user || 'LiftTrace <noreply@lifttrace.app>';
+  const from = cfg.smtp_from || cfg.smtp_user || 'RepBoard <noreply@localhost>';
   const recipient = to || cfg.smtp_from || cfg.smtp_user;
   if (!recipient) throw new Error('No recipient. Fill in a From address (or make sure your account has an email set).');
   const transport = createTransport(overrides);
@@ -78,9 +78,9 @@ export async function testSmtp({ overrides, to, origin, recipientName } = {}) {
   await transport.sendMail({
     from,
     to: recipient,
-    subject: 'LiftTrace SMTP Test',
+    subject: 'RepBoard SMTP Test',
     html: emailWrapper(origin || '', body, null),
-    text: `Hey${recipientName ? ' ' + recipientName : ''},\n\nThis is a test email from your LiftTrace instance. If you're reading this, your SMTP settings work end-to-end. Password resets, invites, and other transactional emails will be delivered through this config.\n\nSafe to delete this email.`,
+    text: `Hey${recipientName ? ' ' + recipientName : ''},\n\nThis is a test email from your RepBoard instance. If you're reading this, your SMTP settings work end-to-end. Password resets, invites, and other transactional emails will be delivered through this config.\n\nSafe to delete this email.`,
   });
   return { to: recipient };
 }
@@ -92,7 +92,7 @@ function _testEmailBody(name) {
   return `${greeting(name)}
     <p style="margin:0 0 10px;font-size:22px;font-weight:700;color:#FFFFFF;">SMTP test successful</p>
     <p style="margin:0 0 16px;font-size:15px;color:#8A93A8;line-height:1.7;">
-      This is a test email from your <strong style="color:#FFFFFF;">LiftTrace</strong> instance. If you're reading this,
+      This is a test email from your <strong style="color:#FFFFFF;">RepBoard</strong> instance. If you're reading this,
       your SMTP settings work end-to-end.
     </p>
     <p style="margin:0 0 24px;font-size:15px;color:#8A93A8;line-height:1.7;">
@@ -121,15 +121,15 @@ function emailWrapper(origin, bodyHtml, footerNote) {
   <tr><td align="center" style="padding:48px 16px 40px;">
     <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="520" style="max-width:520px;width:100%;">
       <tr><td align="center" style="background-color:#0D1610;padding:36px 40px 30px;border-radius:16px 16px 0 0;border:1px solid #2A1A0A;border-bottom:none;">
-        ${logoUrl ? `<img src="${logoUrl}" alt="LiftTrace" width="60" height="60" style="width:60px;height:60px;border-radius:14px;margin:0 auto 18px;display:block;" />` : `<div style="width:60px;height:60px;border-radius:14px;background:rgba(255,116,51,0.15);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-size:32px;color:#FF7433;">&#x1F4AA;</div>`}
-        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:26px;font-weight:700;color:#FFFFFF;letter-spacing:-0.4px;">LiftTrace</div>
+        ${logoUrl ? `<img src="${logoUrl}" alt="RepBoard" width="60" height="60" style="width:60px;height:60px;border-radius:14px;margin:0 auto 18px;display:block;" />` : `<div style="width:60px;height:60px;border-radius:14px;background:rgba(255,116,51,0.15);display:flex;align-items:center;justify-content:center;margin:0 auto 18px;font-size:32px;color:#FF7433;">&#x1F4AA;</div>`}
+        <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:26px;font-weight:700;color:#FFFFFF;letter-spacing:-0.4px;">RepBoard</div>
         <div style="font-family:-apple-system,sans-serif;font-size:11px;font-weight:600;color:#FF7433;letter-spacing:0.22em;text-transform:uppercase;margin-top:8px;">Trace Every Rep</div>
       </td></tr>
       <tr><td style="background:linear-gradient(90deg,#0D1610,#FF7433 40%,#FF7433 60%,#0D1610);height:2px;border-left:1px solid #2A1A0A;border-right:1px solid #2A1A0A;"></td></tr>
       <tr><td style="background-color:#111318;padding:36px 40px;border-left:1px solid #1E2330;border-right:1px solid #1E2330;font-family:-apple-system,sans-serif;">${bodyHtml}</td></tr>
       <tr><td style="background-color:#0D0F14;padding:22px 40px 28px;border-radius:0 0 16px 16px;border:1px solid #1A1F2E;border-top:1px solid #252D3D;">
         ${footerNote ? `<p style="margin:0 0 10px;font-size:12px;color:#4A5268;text-align:center;line-height:1.6;">${footerNote}</p>` : ''}
-        <p style="margin:0;font-size:11px;color:#323850;text-align:center;">&copy; ${year} LiftTrace &middot; Self-hosted &middot; Your data, your rules</p>
+        <p style="margin:0;font-size:11px;color:#323850;text-align:center;">&copy; ${year} RepBoard &middot; Self-hosted &middot; Your data, your rules</p>
       </td></tr>
     </table>
   </td></tr>
@@ -155,31 +155,31 @@ export async function sendPasswordReset(email, resetUrl) {
   const name = user?.nickname || user?.full_name || null;
   const body = `${greeting(name)}
     <p style="margin:0 0 10px;font-size:22px;font-weight:700;color:#FFFFFF;">Password reset requested</p>
-    <p style="margin:0 0 28px;font-size:15px;color:#8A93A8;line-height:1.7;">Click the button below to choose a new password for your LiftTrace account. If you didn't request this, you can safely ignore this email.</p>
+    <p style="margin:0 0 28px;font-size:15px;color:#8A93A8;line-height:1.7;">Click the button below to choose a new password for your RepBoard account. If you didn't request this, you can safely ignore this email.</p>
     ${ctaButton(resetUrl, 'Reset My Password')}
     <p style="margin:24px 0 0;font-size:13px;color:#5A6278;text-align:center;">This link expires in <strong style="color:#8A93A8;">1 hour</strong>.</p>
     ${fallbackUrl(resetUrl)}`;
   await sendMail({
     to: email,
-    subject: 'Reset your LiftTrace password',
+    subject: 'Reset your RepBoard password',
     html: emailWrapper(origin, body, 'You received this because a password reset was requested for your account.'),
-    text: `Reset your LiftTrace password:\n${resetUrl}\n\nThis link expires in 1 hour. If you didn't request this, ignore this email.`,
+    text: `Reset your RepBoard password:\n${resetUrl}\n\nThis link expires in 1 hour. If you didn't request this, ignore this email.`,
   });
 }
 
 export async function sendInvite(email, inviteUrl, inviterName) {
   const origin = new URL(inviteUrl).origin;
   const body = `<p style="margin:0 0 6px;font-size:22px;font-weight:700;color:#FFFFFF;">You're invited!</p>
-    <p style="margin:0 0 12px;font-size:15px;color:#8A93A8;line-height:1.7;">${inviterName ? `<strong style="color:#FFFFFF;">${_escapeHtml(inviterName)}</strong> has invited you to join` : "You've been invited to join"} <strong style="color:#FFFFFF;">LiftTrace</strong> — a self-hosted weightlifting tracker built for privacy.</p>
+    <p style="margin:0 0 12px;font-size:15px;color:#8A93A8;line-height:1.7;">${inviterName ? `<strong style="color:#FFFFFF;">${_escapeHtml(inviterName)}</strong> has invited you to join` : "You've been invited to join"} <strong style="color:#FFFFFF;">RepBoard</strong> — a self-hosted training log built for privacy.</p>
     <p style="margin:0 0 28px;font-size:14px;color:#6B7590;line-height:1.6;">Track every rep, set, and PR. Get AI coaching. Your data stays on your server.</p>
     ${ctaButton(inviteUrl, 'Accept Invitation')}
     <p style="margin:24px 0 0;font-size:13px;color:#5A6278;text-align:center;">This invitation expires in <strong style="color:#8A93A8;">7 days</strong>.</p>
     ${fallbackUrl(inviteUrl)}`;
   await sendMail({
     to: email,
-    subject: "You've been invited to LiftTrace",
+    subject: "You've been invited to RepBoard",
     html: emailWrapper(origin, body, null),
-    text: `${inviterName || 'Someone'} invited you to LiftTrace — a self-hosted weightlifting tracker.\n\nAccept your invitation: ${inviteUrl}\n\nThis link expires in 7 days.`,
+    text: `${inviterName || 'Someone'} invited you to RepBoard — a self-hosted training log.\n\nAccept your invitation: ${inviteUrl}\n\nThis link expires in 7 days.`,
   });
 }
 
@@ -192,13 +192,13 @@ export async function sendTwoStepNotice(email, { title, message, appUrl }) {
   try { origin = appUrl ? new URL(appUrl).origin : ''; } catch { origin = ''; }
   const body = `<p style="margin:0 0 10px;font-size:22px;font-weight:700;color:#FFFFFF;">${_escapeHtml(title)}</p>
     <p style="margin:0 0 16px;font-size:15px;color:#8A93A8;line-height:1.7;">${_escapeHtml(message)}</p>
-    <p style="margin:0 0 28px;font-size:15px;color:#8A93A8;line-height:1.7;">If this wasn't you, change your password and tell your LiftTrace admin.</p>
+    <p style="margin:0 0 28px;font-size:15px;color:#8A93A8;line-height:1.7;">If this wasn't you, change your password and tell your RepBoard admin.</p>
     ${appUrl ? ctaButton(appUrl, 'Open RepBoard') : ''}`;
   await sendMail({
     to: email,
-    subject: `LiftTrace: ${title}`,
+    subject: `RepBoard: ${title}`,
     html: emailWrapper(origin, body, null),
-    text: `${message}\n\nIf this wasn't you, change your password and tell your LiftTrace admin.${appUrl ? `\n\n${appUrl}` : ''}`,
+    text: `${message}\n\nIf this wasn't you, change your password and tell your RepBoard admin.${appUrl ? `\n\n${appUrl}` : ''}`,
   });
 }
 
@@ -302,7 +302,7 @@ export function renderWeeklySummary(name, summary, origin = '', { unit = 'lbs', 
     ${fallbackUrl(statsUrl)}`;
 
   return {
-    subject: 'LiftTrace: your week in review',
+    subject: 'RepBoard: your week in review',
     html: emailWrapper(origin, body, 'You received this because weekly summaries are enabled in your settings.'),
     text: `Your week (${range}): ${summaryLine(summary, { unit, locale })}\n\nView this week: ${statsUrl}`,
   };

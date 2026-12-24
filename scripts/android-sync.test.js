@@ -163,7 +163,7 @@ for (const service of ['ntfy', 'gotify', 'apprise']) {
     assert.deepEqual(out.signedIn[0], out.web[0]);
     // Otherwise the phone sends it itself: the server's request, but for the
     // app's name the server puts in front of the title. Never queued.
-    const title = (t) => String(t).replace(/^LiftTrace \S /u, '');
+    const title = (t) => String(t).replace(/^RepBoard \S /u, '');
     const unprefixed = (r) => {
       if (r.type !== 'application/json') return { ...r, title: r.title == null ? null : title(r.title) };
       const b = JSON.parse(r.body);

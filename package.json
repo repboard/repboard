@@ -1,10 +1,10 @@
 {
   "name": "lifttrace",
   "version": "1.5.0-dev04",
-  "description": "Track every rep, set, and PR — your complete weightlifting companion",
+  "description": "Self-hosted log for lifting, WODs and race training",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/TraceApps/lifttrace.git"
+    "url": "git+https://github.com/repboard/repboard.git"
   },
   "license": "AGPL-3.0",
   "private": true,

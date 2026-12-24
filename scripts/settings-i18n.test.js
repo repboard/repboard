@@ -21,7 +21,7 @@ const FILES = [
 const KEEP = new Set([
   'RepBoard', 'LiftTrace', 'TraceApps', '(AGPL-3.0)', 'RGB', '/api/mcp',
   'https://nutritrace.example.com', 'write:workouts', 'nt_pat_…', 'you@example.com',
-  'https://lifttrace.example.com', '#rrggbb',
+  'https://repboard.example.com', '#rrggbb',
   'console.anthropic.com', 'platform.openai.com', 'aistudio.google.com',
   'docker-compose pull && docker-compose up -d',
   'issuer:', 'authorization_endpoint:', 'token_endpoint:', 'end_session_endpoint:',

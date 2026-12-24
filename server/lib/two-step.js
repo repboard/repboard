@@ -37,7 +37,7 @@ import { sealSecret, openSecret, keyAvailable } from './two-step-key.js';
 import { emailUnconfirmed } from './link-grant.js';
 import { sessionVersion, bumpSessionVersion } from './session-version.js';
 
-export const APP_NAME = 'LiftTrace';
+export const APP_NAME = 'RepBoard';
 export const RECOVERY_CODE_COUNT = 10;
 export const PENDING_MINUTES = { verify: 5, setup: 15 };
 
@@ -320,7 +320,7 @@ export function confirmSetup(user, code, { ip = null, jti = null, req = null } =
   const step = verifyTotp(opened.secret, code);
   if (step == null) {
     noteWrongCode({ userId: user.id, ip, jti });
-    return { error: "That code isn't right. Check that the app shows LiftTrace and your phone's clock is set automatically, then try the newest code.", status: 400 };
+    return { error: "That code isn't right. Check that the app shows RepBoard and your phone's clock is set automatically, then try the newest code.", status: 400 };
   }
   db.prepare(`UPDATE user_two_step SET enabled = 1, last_step = ?, enabled_at = datetime('now') WHERE user_id = ?`).run(step, user.id);
   const codes = _newRecoveryCodes(user.id);
@@ -389,13 +389,13 @@ export function logAfterRestore() {
 
 // ── Log and email ─────────────────────────────────────────────────────────
 const NOTICES = {
-  enabled:                 { log: 'turned on',                                       title: 'Two-Step Sign-In Turned On',      say: 'Two-step sign-in was turned on for your LiftTrace account.' },
-  disabled:                { log: 'turned off by its owner',                         title: 'Two-Step Sign-In Turned Off',     say: 'Two-step sign-in was turned off for your LiftTrace account.' },
-  recovery_codes_replaced: { log: 'got new recovery codes (the old ones stopped working)', title: 'New Recovery Codes',          say: 'New recovery codes were made for your LiftTrace account. The old ones no longer work.' },
-  recovery_code_used:      { log: 'signed in with a recovery code',                  title: 'Recovery Code Used',              say: 'Someone signed in to your LiftTrace account with one of your recovery codes.' },
-  reset_by_admin:          { log: 'reset by an admin',                               title: 'Two-Step Sign-In Reset',          say: 'An admin reset two-step sign-in for your LiftTrace account. You can sign in with your password alone until you set it up again.' },
-  reset_by_owner:          { log: 'reset with the RECOVERY_TOKEN',                   title: 'Two-Step Sign-In Reset',          say: "Two-step sign-in for your LiftTrace account was reset with the server's recovery token. You can sign in with your password alone until you set it up again." },
-  reset_by_command:        { log: 'reset from the command line (npm run reset-2fa)', title: 'Two-Step Sign-In Reset',          say: "Two-step sign-in for your LiftTrace account was reset on the server. You can sign in with your password alone until you set it up again." },
+  enabled:                 { log: 'turned on',                                       title: 'Two-Step Sign-In Turned On',      say: 'Two-step sign-in was turned on for your RepBoard account.' },
+  disabled:                { log: 'turned off by its owner',                         title: 'Two-Step Sign-In Turned Off',     say: 'Two-step sign-in was turned off for your RepBoard account.' },
+  recovery_codes_replaced: { log: 'got new recovery codes (the old ones stopped working)', title: 'New Recovery Codes',          say: 'New recovery codes were made for your RepBoard account. The old ones no longer work.' },
+  recovery_code_used:      { log: 'signed in with a recovery code',                  title: 'Recovery Code Used',              say: 'Someone signed in to your RepBoard account with one of your recovery codes.' },
+  reset_by_admin:          { log: 'reset by an admin',                               title: 'Two-Step Sign-In Reset',          say: 'An admin reset two-step sign-in for your RepBoard account. You can sign in with your password alone until you set it up again.' },
+  reset_by_owner:          { log: 'reset with the RECOVERY_TOKEN',                   title: 'Two-Step Sign-In Reset',          say: "Two-step sign-in for your RepBoard account was reset with the server's recovery token. You can sign in with your password alone until you set it up again." },
+  reset_by_command:        { log: 'reset from the command line (npm run reset-2fa)', title: 'Two-Step Sign-In Reset',          say: "Two-step sign-in for your RepBoard account was reset on the server. You can sign in with your password alone until you set it up again." },
 };
 
 /** Logs the event (no secrets, no codes) and emails the person when the server sends email. */

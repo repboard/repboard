@@ -50,7 +50,7 @@ async function _pushToService(userId, title, message, priority = 5) {
   const service = _getSetting(userId, 'notifPushService');
   if (!service || service === 'none') return;
 
-  const fullTitle = `LiftTrace — ${title}`;
+  const fullTitle = `RepBoard — ${title}`;
 
   try {
     if (service === 'gotify') {

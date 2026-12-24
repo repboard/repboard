@@ -1,7 +1,7 @@
 services:
-  lifttrace:
-    image: ghcr.io/traceapps/lifttrace:latest
-    container_name: lifttrace
+  repboard:
+    image: ghcr.io/repboard/repboard:edge
+    container_name: repboard
     ports:
       - "3002:3002"
     volumes:
@@ -31,7 +31,7 @@ services:
       # Optional — lockout recovery token (required for login page recovery)
       - RECOVERY_TOKEN=${RECOVERY_TOKEN:-}
       # Optional — mount at a subpath instead of root (for reverse-proxy setups)
-      # - BASE_URL=/lifttrace
+      # - BASE_URL=/repboard
       # Optional — log level: error | warn | info (default) | debug
       - LOG_LEVEL=${LOG_LEVEL:-info}
       # Optional: defaults for everyone who hasn't chosen their own (each
@@ -79,8 +79,8 @@ services:
       # Env-defined providers show with a lock badge in Settings → Admin → OIDC
       # providers and are read-only there — edit via .env / docker-compose / k8s secrets.
       # Any server env var may also be supplied via <NAME>_FILE, for example:
-      # - SMTP_PASS_FILE=/run/secrets/lifttrace_smtp_pass
-      # - AI_API_KEY_FILE=/run/secrets/lifttrace_ai_api_key
-      # - TOKEN_ENC_KEY_FILE=/run/secrets/lifttrace_token_enc_key
-      # - RECOVERY_TOKEN_FILE=/run/secrets/lifttrace_recovery_token
+      # - SMTP_PASS_FILE=/run/secrets/repboard_smtp_pass
+      # - AI_API_KEY_FILE=/run/secrets/repboard_ai_api_key
+      # - TOKEN_ENC_KEY_FILE=/run/secrets/repboard_token_enc_key
+      # - RECOVERY_TOKEN_FILE=/run/secrets/repboard_recovery_token
     restart: unless-stopped

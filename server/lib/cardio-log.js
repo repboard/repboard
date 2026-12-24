@@ -14,8 +14,8 @@ export const MAX_EXTERNAL_ID_LENGTH = 200;
 // from before it never tells the server. Someone with it on there is told
 // how to get it to the server.
 export const CARDIO_OFF_MESSAGE =
-  'Cardio is off for this account. Turn on Track Cardio in LiftTrace under Settings > Workout. ' +
-  'Already on in the Android app? Update the app, or turn it on in LiftTrace in a browser too, so your server knows.';
+  'Cardio is off for this account. Turn on Track Cardio in RepBoard under Settings > Workout. ' +
+  'Already on in the Android app? Update the app, or turn it on in RepBoard in a browser too, so your server knows.';
 
 // Sent with CARDIO_OFF_MESSAGE as `code` (REST body, MCP structuredContent),
 // so a script can tell this refusal from a bad value without matching text.

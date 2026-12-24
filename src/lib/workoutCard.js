@@ -108,7 +108,7 @@ export async function renderWorkoutCard(workout, unit = 'lbs') {
   ctx.font = '700 32px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
   ctx.fillStyle = accent;
   ctx.textAlign = 'left';
-  ctx.fillText('LIFTTRACE', 64, 96);
+  ctx.fillText('REPBOARD', 64, 96);
 
   // Trophy flourish top-right
   ctx.font = '700 32px system-ui, -apple-system, sans-serif';
@@ -280,7 +280,7 @@ export async function renderWorkoutCard(workout, unit = 'lbs') {
   ctx.font = '600 22px system-ui, -apple-system, sans-serif';
   ctx.fillStyle = text3;
   ctx.textAlign = 'center';
-  ctx.fillText('lifttrace · track every rep', W / 2, H - 50);
+  ctx.fillText('repboard · track every rep', W / 2, H - 50);
 
   return new Promise(resolve => canvas.toBlob(b => resolve(b), 'image/png', 0.95));
 }
@@ -303,7 +303,7 @@ export async function shareWorkoutCard(workout, unit = 'lbs') {
   const blob = await renderWorkoutCard(workout, unit);
   if (!blob) return false;
 
-  const filename = `lifttrace-${(workout.name || 'workout').replace(/\s+/g, '-').toLowerCase()}-${workout.date || 'today'}.png`;
+  const filename = `repboard-${(workout.name || 'workout').replace(/\s+/g, '-').toLowerCase()}-${workout.date || 'today'}.png`;
   const file = new File([blob], filename, { type: 'image/png' });
 
   // Try Web Share API with file support (mobile)

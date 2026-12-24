@@ -39,7 +39,7 @@ const TODAY = new Date().toLocaleDateString('sv-SE');
 const setCardio = (on, user = null) => store.set(user ? `wl_u${user}_cardioEnabled` : 'wl_cardioEnabled', JSON.stringify(on));
 
 test('the refusal says what the API says, without the Android-only advice', () => {
-  assert.equal(CARDIO_OFF, 'Cardio is off for this account. Turn on Track Cardio in LiftTrace under Settings > Workout.');
+  assert.equal(CARDIO_OFF, 'Cardio is off for this account. Turn on Track Cardio in RepBoard under Settings > Workout.');
 });
 
 test('log_cardio is refused while Track Cardio is off, and nothing is sent', async () => {

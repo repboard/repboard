@@ -14,6 +14,7 @@
 - **Removed: the Android and Wear OS apps.** On a phone, RepBoard is the installed web app, which works offline. Play Through Do Not Disturb went with them. The shared code an iOS app would need stays.
 - **Fixed: Settings > Updates checked for LiftTrace releases**, and would have told an admin to install LiftTrace. It checks RepBoard's now.
 - **A logo of its own**: an R whose bowl is a weight plate, on the home screen, browser tab, sidebar and sign-in pages. If the app is already on your home screen, remove it and add it again to see the new icon.
+- **RepBoard's name throughout**: emails, notifications, the shared workout picture, exports and docs say RepBoard, and bug and star links go to this project. About credits LiftTrace, and the support links say they go to TraceApps. An authenticator app set up earlier keeps showing LiftTrace, and its codes still work. Names your data and integrations depend on are unchanged: the database file, export formats and webhook headers. New server backups are named `repboard-backup-…`; older ones still restore and count towards the number kept.
 - **Fixed: a workout deleted on another device stayed on the phone** if it had been edited there offline before the delete.
 
 ---
