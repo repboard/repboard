@@ -13,6 +13,7 @@
 - **Removed: programs.** Program screens, the starter programs, schedules and week tracking are gone, with their MCP tools (`list_programs`, `get_active_program`, `start_program_workout`), REST routes and the `program.advanced` webhook. Load Workout still reuses any workout you've named, and now adds warm-up sets when Auto Warm-Ups is on. Workouts done from a LiftTrace program stay whole: its database still opens and its backups still restore, without the programs.
 - **Removed: the Android and Wear OS apps.** On a phone, RepBoard is the installed web app, which works offline. Play Through Do Not Disturb went with them. The shared code an iOS app would need stays.
 - **Fixed: Settings > Updates checked for LiftTrace releases**, and would have told an admin to install LiftTrace. It checks RepBoard's now.
+- **A logo of its own**: an R whose bowl is a weight plate, on the home screen, browser tab, sidebar and sign-in pages. If the app is already on your home screen, remove it and add it again to see the new icon.
 - **Fixed: a workout deleted on another device stayed on the phone** if it had been edited there offline before the delete.
 
 ---

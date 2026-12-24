@@ -89,7 +89,7 @@
 <div class="login-page">
   <div class="login-card card">
     <div class="login-logo">
-      <img src={iconUrl('/icons/logo.png')} alt="LiftTrace" class="logo-img" />
+      <img src={iconUrl('/icons/logo.png')} alt="RepBoard" class="logo-img" />
       <h1 class="login-title">{$_('accept_invite.title')}</h1>
     </div>
 

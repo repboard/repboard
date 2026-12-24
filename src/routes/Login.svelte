@@ -147,7 +147,7 @@
     const shortcutWaiting = isShortcutHash(window.location.hash);
     try {
       const bio = await import('../lib/biometric.js');
-      const ok = await bio.authenticate('Sign in to LiftTrace');
+      const ok = await bio.authenticate('Sign in to RepBoard');
       if (!ok) return;
       const saved = await bio.readSavedToken();
       if (!saved) { showError($_('login.no_saved')); return; }
@@ -376,7 +376,7 @@
 <div class="login-page">
   <div class="login-card card">
     <div class="login-logo">
-      <img src={iconUrl('/icons/logo.png')} alt="LiftTrace" class="logo-img" />
+      <img src={iconUrl('/icons/logo.png')} alt="RepBoard" class="logo-img" />
       <h1 class="login-title">{$_('login.app_name')}</h1>
       <p class="text-3 text-sm">{$_('login.subtitle')}</p>
     </div>
