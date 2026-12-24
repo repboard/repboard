@@ -22,11 +22,37 @@
       "not_understood": "Diese Zeile konnte nicht verstanden werden. Versuche es mit „Back squat 5x3 @ 75%“ oder „Deadlift 2@70%, 2@75%, 1@80%“."
     }
   },
+  "load_workout": {
+    "title": "Training laden",
+    "search_label": "Eigene Trainings und Benchmarks durchsuchen",
+    "search_placeholder": "Eigene Trainings und Benchmarks durchsuchen",
+    "tab_yours": "Deine",
+    "tab_girls": "Girls",
+    "tab_heroes": "Heroes",
+    "tab_hyrox": "Hyrox",
+    "no_results": "Nichts passt zu „{query}“.",
+    "yours_empty": "Trainings, die du benennst, erscheinen hier. Tippe im Tagebuch auf den Titel eines Trainings, um es zu benennen.",
+    "load": "Laden",
+    "best": "Beste: {score} {scaling}",
+    "exercises": "{count, plural, one {# Übung} other {# Übungen}}",
+    "times_done": "{count, plural, one {Schon # Mal gemacht} other {Schon # Mal gemacht}}",
+    "last_done": "Zuletzt am {date}",
+    "no_best_yet": "Noch nicht gemacht",
+    "exercise_list": "Übungen",
+    "wod_name": "WOD: {name}",
+    "rx": "Rx",
+    "scaled": "Skaliert"
+  },
   "settings_workout": {
     "logging": {
       "weight_step": "Gewichtsschritt",
       "weight_step_desc": "Die kleinste Änderung des Gesamtgewichts, die du auflegen kannst; vorgeschlagene Gewichte werden darauf gerundet.",
       "weight_step_default": "Standard ({step} {unit})"
+    }
+  },
+  "diary": {
+    "confirm": {
+      "load_over_msg": "Das überschreibt den Inhalt des geöffneten Trainings."
     }
   }
 }

@@ -231,6 +231,7 @@
       "replace_confirm": "Reemplazar",
       "replace_suggested_msg": "Cargar el entrenamiento sugerido sobrescribirá tu entrenamiento de hoy.",
       "replace_template_msg": "Elegir una plantilla nueva sobrescribirá tu entrenamiento de hoy.",
+      "load_over_msg": "Esto sobrescribirá lo que hay en el entrenamiento abierto.",
       "replace_prescribed_msg": "Cargar el entrenamiento prescrito sobrescribirá tu entrenamiento de hoy.",
       "remove_exercise_title": "¿Quitar el ejercicio?",
       "remove_exercise_msg": "{name} se quitará del entrenamiento de hoy.",
@@ -1062,6 +1063,27 @@
     "pounds": "Libras",
     "kilograms": "Kilogramos",
     "weight_ph": "Introduce el peso"
+  },
+  "load_workout": {
+    "title": "Cargar entrenamiento",
+    "search_label": "Buscar entrenamientos y benchmarks",
+    "search_placeholder": "Buscar entrenamientos y benchmarks",
+    "tab_yours": "Propios",
+    "tab_girls": "Girls",
+    "tab_heroes": "Heroes",
+    "tab_hyrox": "Hyrox",
+    "no_results": "Nada coincide con «{query}».",
+    "yours_empty": "Los entrenamientos que nombres aparecerán aquí. Toca el título de un entrenamiento en el diario para nombrarlo.",
+    "load": "Cargar",
+    "best": "Mejor: {score} {scaling}",
+    "exercises": "{count, plural, one {# ejercicio} other {# ejercicios}}",
+    "times_done": "{count, plural, one {Hecho # vez} other {Hecho # veces}}",
+    "last_done": "Última vez el {date}",
+    "no_best_yet": "Aún no hecho",
+    "exercise_list": "Ejercicios",
+    "wod_name": "WOD: {name}",
+    "rx": "Rx",
+    "scaled": "Escalado"
   },
   "coaching": {
     "toast": {

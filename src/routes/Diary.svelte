@@ -21,6 +21,8 @@
   import { nextUp, lastTimeFor } from '../lib/rest-next.js';
   import BodyStats from '../components/diary/BodyStats.svelte';
   import GymTools from '../components/diary/GymTools.svelte';
+  import LoadWorkout from '../components/diary/LoadWorkout.svelte';
+  import { plannedCopy } from '../lib/load-list.js';
   import { showSuccess, showError, showToast } from '../stores/toast.js';
   import { localDateStr } from '../lib/db.js';
   import { trainedDates, excusedOnly, workoutCounts } from '../lib/trained-day.js';
@@ -62,6 +64,7 @@
   }
   async function saveWod(wod) { await saveWorkout($currentDate, { ...($todayLog || {}), exercises: $todayLog?.exercises || [], wod }); loadWorkoutDates(); }
   let showLoadWorkout = false;
+  let showProgramWorkouts = false;
   let showWorkoutActions = false;
   let showDatePicker = false;
 
@@ -1286,9 +1289,64 @@
     }
   }
 
+  // ── Load Workout: a benchmark, or one of the user's own ───────────
+  function openLoadWorkout() { showLoadWorkout = true; }
+
+  // Onto the workout on screen, or a new session? Asked only when it would
+  // overwrite lifts or a WOD already there; null when cancelled.
+  async function _askWhereToLoad({ lifts, wod }) {
+    if (loadWorkoutForcedMode) {
+      const mode = loadWorkoutForcedMode;
+      loadWorkoutForcedMode = null;
+      return mode;
+    }
+    const overwrites = (lifts && ($todayLog?.exercises?.length || 0) > 0) || (wod && !!$todayLog?.wod);
+    return overwrites ? _askReplaceOrNewSession('diary.confirm.load_over_msg') : 'replace';
+  }
+
+  /** A planned WOD, no score yet. The day's lifts stay as they are. */
+  async function loadWod(wod) {
+    const mode = await _askWhereToLoad({ wod: true });
+    if (!mode) return;
+    showLoadWorkout = false;
+    try {
+      if (mode === 'new_session') {
+        await startNewSession($currentDate, { name: wod.name || '', exercises: [], wod });
+        notes = '';
+      } else {
+        await saveWorkout($currentDate, {
+          ...($todayLog || {}),
+          name: $todayLog?.name || wod.name || '',
+          exercises: $todayLog?.exercises || [],
+          wod,
+        });
+      }
+      loadWorkoutDates();
+      // Its card is below the lifts, or below an empty day's buttons.
+      await tick();
+      document.querySelector('.wod-card')?.scrollIntoView({ block: 'center' });
+      showSuccess($_('diary_extra.toast.loaded_named', { values: { name: wod.name || $_('diary_extra.toast.workout_fallback') } }));
+    } catch (e) { showError(e?.message || $_('common.errors.save_failed')); }
+  }
+
+  /** One of the user's own workouts, to do again. */
+  async function loadOwnWorkout(workout) {
+    // One with only a WOD leaves the day's lifts alone.
+    if (!exercisesOf(workout).length) {
+      const wod = plannedCopy(workout.wod);
+      if (wod) await loadWod(wod);
+      return;
+    }
+    const mode = await _askWhereToLoad({ lifts: true, wod: !!plannedCopy(workout.wod) });
+    if (!mode) return;
+    showLoadWorkout = false;
+    try { await quickLoad(workout, mode); }
+    catch (e) { showError(e?.message || $_('common.errors.save_failed')); }
+  }
+
   // ── Load Workout from Program ──────────────────────────────────────
-  async function openLoadWorkout() {
-    showLoadWorkout = true;
+  async function openProgramWorkouts() {
+    showProgramWorkouts = true;
     loadingPrograms = true;
     try {
       programs = await LtApi.getPrograms();
@@ -1360,7 +1418,7 @@
       mode = await _askReplaceOrNewSession(confirmMsgKey);
       if (!mode) return; // cancelled
     }
-    showLoadWorkout = false;
+    showProgramWorkouts = false;
     // Current plan week for a multi-week program — drives week-aware prefill.
     // Only meaningful when this template's program is the active one.
     const planWeek = selectedProgram?.is_active ? (selectedProgram?.current_week || null) : null;
@@ -1471,7 +1529,7 @@
     };
   });
 
-  async function quickLoad(recent) {
+  async function quickLoad(recent, mode = 'replace') {
     const exs = exercisesOf(recent);
     // Auto-fill from last session if enabled
     const filled = await Promise.all(exs.map(async ex => {
@@ -1507,13 +1565,22 @@
         : (ex.sets || []).map(s => setKind({}, s)).find(k => k !== 'reps');
       return kind && kind !== 'reps' ? { ...ex, set_type: kind, sets } : { ...ex, sets };
     }));
-    await saveWorkout($currentDate, {
-      ...($todayLog || {}),
+    const payload = {
+      ...(mode === 'new_session' ? {} : ($todayLog || {})),
       name: recent.name || '',
       template_id: recent.template_id || null,
       program_id: recent.program_id || null,
       exercises: withFreshIds(filled),
-    });
+    };
+    // Its WOD comes too, to be scored again.
+    const wod = plannedCopy(recent.wod);
+    if (wod) payload.wod = wod;
+    if (mode === 'new_session') {
+      await startNewSession($currentDate, payload);
+      notes = '';
+    } else {
+      await saveWorkout($currentDate, payload);
+    }
     showSuccess($_('diary_extra.toast.loaded_workout', { values: { name: recent.name || $_('diary_extra.toast.workout_fallback') } }));
   }
 
@@ -2885,7 +2952,7 @@
              still cover the manual path. -->
         <div class="quick-starts">
           {#if $activeProgram}
-            <button class="quick-card" on:click={openLoadWorkout}>
+            <button class="quick-card" on:click={openProgramWorkouts}>
               <span class="qc-tag">{$_('diary_extra.active_program')}</span>
               <span class="qc-title">{$activeProgram.name}</span>
               <span class="qc-meta">{$_('diary_extra.tap_pick_workout')}</span>
@@ -3363,7 +3430,13 @@
   />
 
   <!-- Load Workout sheet -->
-  <Sheet open={showLoadWorkout} on:close={() => { showLoadWorkout = false; selectedProgram = null; loadWorkoutForcedMode = null; }}>
+  <LoadWorkout bind:open={showLoadWorkout}
+    on:wod={(e) => loadWod(e.detail)}
+    on:workout={(e) => loadOwnWorkout(e.detail)}
+    on:close={() => { loadWorkoutForcedMode = null; }} />
+
+  <!-- A program's workouts, from the Diary's active-program card -->
+  <Sheet open={showProgramWorkouts} on:close={() => { showProgramWorkouts = false; selectedProgram = null; }}>
     <div class="load-workout">
       <h3 class="lw-title">{$_('diary_extra.load_workout')}</h3>
 
