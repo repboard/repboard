@@ -54,6 +54,7 @@
     }
   }
   import { heightCm as heightCmStore, currentWeightKg, heightUnit, weightUnit } from '../stores/settings.js';
+  import { barWeight } from '../lib/planned-workout.js';
   import { cmToFtIn, ftInToCm, toKg } from '../lib/workout.js';
 
   // "Local" editor mode = no server-backed user account exists. Covers two
@@ -429,7 +430,7 @@
           <option value="non-binary">Non-binary</option>
           <option value="other">{$_('profile.gender.other')}</option>
         </select>
-        <span class="security-hint">{$_('profile.gender.hint')}</span>
+        <span class="security-hint">{$_('profile.gender.hint', { values: { men: `${barWeight($weightUnit, 'male')} ${$weightUnit}`, women: `${barWeight($weightUnit, 'female')} ${$weightUnit}` } })}</span>
       </div>
       <div class="form-group">
         <label class="form-label">{$_('wizard.profile.height')}</label>

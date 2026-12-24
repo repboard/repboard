@@ -4,6 +4,8 @@
   import { _ } from 'svelte-i18n';
   import { portal } from '../../lib/portal.js';
   import { weightUnit } from '../../stores/settings.js';
+  import { currentUser } from '../../stores/auth.js';
+  import { barWeight as emptyBar } from '../../lib/planned-workout.js';
 
   export let open = false;
   /**
@@ -17,7 +19,7 @@
   let tab = 'plates'; // 'plates' | 'convert' | 'percent'
 
   // ── Plate Calculator ────────────────────────────────────────
-  $: barWeight = $weightUnit === 'kg' ? 20 : 45;
+  $: barWeight = emptyBar($weightUnit, $currentUser?.gender);
   $: plates = $weightUnit === 'kg'
     ? [25, 20, 15, 10, 5, 2.5, 1.25]
     : [45, 35, 25, 10, 5, 2.5];

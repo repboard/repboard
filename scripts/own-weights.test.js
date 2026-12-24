@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { BENCHMARKS, ownWeights } from '../src/lib/wod-benchmarks.js';
+import { barWeight, generateWarmupSets } from '../src/lib/planned-workout.js';
 import { benchmarkList, plannedCopy } from '../src/lib/load-list.js';
 
 const of = (name) => BENCHMARKS.find((b) => b.name === name).description;
@@ -35,4 +36,13 @@ test('both screens read the profile', () => {
   const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
   assert.match(read('../src/components/diary/WodCard.svelte'), /ownWeights\(b\.description, \$currentUser\?\.gender\)/);
   assert.equal(read('../src/components/diary/LoadWorkout.svelte').match(/benchmarkList\(history, '\w+', \$currentUser\?\.gender\)/g).length, 3);
+});
+
+test('the empty bar is 15 kg for women, 20 kg otherwise', () => {
+  assert.deepEqual([barWeight('kg', 'female'), barWeight('lbs', 'female')], [15, 35]);
+  for (const g of ['male', 'other', '', null, undefined]) assert.deepEqual([barWeight('kg', g), barWeight('lbs', g)], [20, 45]);
+  const ramp = (...a) => generateWarmupSets(...a).map((s) => s.weight);
+  assert.deepEqual(ramp(60, 'kg', 'female'), [15, 30, 42.5, 50]);
+  assert.deepEqual(ramp(60, 'kg'), [20, 30, 42.5, 50]);
+  assert.deepEqual(ramp(20, 'kg', 'female'), [15, 17.5]);
 });

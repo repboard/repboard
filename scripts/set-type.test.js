@@ -321,7 +321,7 @@ test('auto warm-ups never ramp a timed exercise', () => {
   const diary = read('../src/routes/Diary.svelte');
   const quick = diary.slice(diary.indexOf('async function quickLoad'), diary.indexOf('// ── Exercise management'));
   assert.match(quick, /if \(\$autoGenerateWarmups && !warmups\.length && !\[\.\.\.\(ex\.sets \|\| \[\]\), \.\.\.sets\]\.some\(s => setKind\(ex, s\) !== 'reps'\)\)/);
-  assert.match(quick, /warmups\.push\(\.\.\.generateWarmupSets\(sets\[0\]\?\.weight, \$weightUnit\)\);/);
+  assert.match(quick, /warmups\.push\(\.\.\.generateWarmupSets\(sets\[0\]\?\.weight, \$weightUnit, \$currentUser\?\.gender\)\);/);
 });
 
 test('muscle balance volume skips holds on server and Android', () => {

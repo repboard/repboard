@@ -7,6 +7,7 @@
   import { getCollapseState, setCollapsed } from '../../lib/cardCollapse.js';
   import { generateWarmupSets, volumeDelta, resolveLoadType, resolveSetType, setKind, fmtSetLabel, rowShape, distanceUnitOf, fmtSetDuration, holdSides, parseDuration, lastCompletedSession, setReps } from '../../lib/workout.js';
   import { exerciseLoadTypes, exerciseSetTypes, exerciseDistanceUnits, trackRpe } from '../../stores/settings.js';
+  import { currentUser } from '../../stores/auth.js';
   import LoadTypeMenu from '../ui/LoadTypeMenu.svelte';
 
   export let exercise;
@@ -273,7 +274,7 @@
     return n;
   }
   function addWarmups() {
-    const generated = generateWarmupSets(workingWeight, unit);
+    const generated = generateWarmupSets(workingWeight, unit, $currentUser?.gender);
     if (generated.length === 0) return;
     dispatch('update', { ...exercise, sets: [...generated, ...sets] });
   }
