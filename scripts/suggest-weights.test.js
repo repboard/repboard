@@ -89,3 +89,10 @@ test('missing data never throws, and inputs are left as they were', () => {
   const records = Object.freeze([Object.freeze(rec(2, 'Front Squat', 100))]);
   assert.equal(suggest('Front squat 1x1 @ 50%', { exercises: Object.freeze([...exercises]), records }).step, 2.5, 'step has a default');
 });
+
+test('names in other alphabets match too', () => {
+  const others = lib('Приседания со штангой', '深蹲');
+  const records = others.map(e => rec(e.id, e.name, 100));
+  assert.equal(suggest('приседания со штангой 1x1 @ 50%', { exercises: others, records, step: 2.5 }).match?.id, 1);
+  assert.equal(suggest('深蹲 1x1 @ 50%', { exercises: others, records, step: 2.5 }).match?.id, 2);
+});

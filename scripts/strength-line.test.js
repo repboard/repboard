@@ -92,3 +92,18 @@ test('a percentage of something else, or an absurd count, is not understood', ()
   }
   assert.equal(parse('Back squat 50x1 @ 50%').sets.length, 50);
 });
+
+test('two-digit counts are read whole, and a number alone is not an exercise', () => {
+  const build = parse('Clean: build to 80% over 10 sets of 2');
+  assert.deepEqual([build.sets.length, build.sets[0], build.sets[9]], [10, { reps: 2, percent: 35 }, { reps: 2, percent: 80 }]);
+  assert.equal(parse('Clean: build to 80% over 5 sets of 2 reps').sets[0].reps, 2);
+  assert.deepEqual(parse('Back squat 12 sets of 10 @ 50%').sets, same(12, 10, 50));
+  for (const line of ['15x3 @ 75%', '12@70%', '15 sets of 3 @ 75%']) assert.equal(parse(line), null, line);
+});
+
+test('no lookbehind, which older Safari cannot load', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['strength-line', 'suggest-weights']) {
+    assert.doesNotMatch(readFileSync(new URL(`../src/lib/${f}.js`, import.meta.url), 'utf8'), /\(\?<[!=]/, f);
+  }
+});

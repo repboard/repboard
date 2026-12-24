@@ -42,8 +42,9 @@ function validPercent(value) {
 
 function cleanExercise(raw) {
   const exercise = raw.trim().replace(/[:\-]+$/, '').trim();
-  // An exercise name never contains @ or % (those belong to the sets part).
-  if (!exercise || /[@%]/.test(exercise)) return null;
+  // An exercise name has a letter in it, and never @ or % (those belong to
+  // the sets part).
+  if (!/\p{L}/u.test(exercise) || /[@%]/.test(exercise)) return null;
   return exercise;
 }
 
@@ -54,7 +55,9 @@ function normalise(text) {
   line = line.replace(/%\s*(?:of\s+)?(?:your\s+)?1\s*(?:rm|rep\s*max)\b/gi, '%');
   // "5 sets of 3 reps" is "5x3", except in a build, where "over N sets of R"
   // is a count of sets with R reps, not sets x reps.
-  line = line.replace(/(?<!\bover\s+)(\d+)\s+sets?\s+of\s+(\d+)(?:\s+reps?)?\b/gi, '$1x$2');
+  // No lookbehind: Safari before 16.4 can't load a file that has one.
+  line = line.replace(/(\bover\s+)?\b(\d+)\s+sets?\s+of\s+(\d+)(?:\s+reps?)?\b/gi,
+    (all, over, sets, reps) => (over ? `${over}${sets} sets of ${reps}` : `${sets}x${reps}`));
   line = line.replace(/(\d+)\s*[x×]\s*(\d+)\s+reps?\b/gi, '$1x$2');
   return line;
 }

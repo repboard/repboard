@@ -39,7 +39,7 @@ function nameWords(name) {
   folded = folded.replace(/\bc\s+and\s+j\b/g, ' clean and jerk ');
   folded = folded.replace(/&/g, ' and ');
   const words = [];
-  for (const token of folded.replace(/[^a-z0-9]+/g, ' ').split(/\s+/)) {
+  for (const token of folded.replace(/[^\p{L}\p{N}]+/gu, ' ').split(/\s+/)) {
     if (!token) continue;
     for (const word of SHORT_FORMS[token] || [token]) words.push(singular(word));
   }
