@@ -265,7 +265,7 @@
               <div class="ex-info">
                 <span class="ex-name">{ex.name}</span>
                 <span class="ex-meta">
-                  {ex.category || 'Uncategorized'}
+                  {CATEGORIES.find(c => c.id === ex.category)?.label || ex.category || 'Uncategorized'}
                   {#if ex.equipment?.length} · {ex.equipment.join(', ')}{/if}
                 </span>
               </div>

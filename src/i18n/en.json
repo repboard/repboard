@@ -761,6 +761,7 @@
     "recent_history":        "Recent History"
   },
   "workout_summary": {
+    "title":                 "Workout saved",
     "sets":                  "Sets",
     "exercises":             "Exercises",
     "custom":                "Custom",
@@ -1406,7 +1407,7 @@
     "recent_prs":           "Recent PRs",
     "estimate":             "est.",
     "estimate_from":        " · from {v}",
-    "records_note":         "Your best single for each lift. No single logged yet? It shows an estimate from your heaviest set, marked est. Tap a lift for its 3, 5 and 10 rep bests.",
+    "records_note":         "Your best single for each lift, or an estimate from your best set, marked est., if you have no single or have since lifted heavier for reps. Tap a lift for its 3, 5 and 10 rep bests.",
     "heaviest_load":        " · Heaviest {v}",
     "total":                "Total",
     "muscle_balance_desc":  "Shaded by effective sets, relative to the hardest-worked muscle in this range.",

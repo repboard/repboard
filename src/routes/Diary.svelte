@@ -2118,14 +2118,6 @@
         </button>
       {/if}
 
-      <!-- Save workout: everything filled in counts from then on. Saved
-           with nothing new, it opens the summary again. -->
-      {#if canSave}
-        <button class="finish-btn" class:reopen={!unsaved} on:click={saveSession}>
-          <span class="material-symbols-rounded">{unsaved ? 'save' : 'task_alt'}</span>
-          <span class="finish-text">{unsaved ? $_('diary_extra.save_workout') : $_('diary_extra.view_summary')}</span>
-        </button>
-      {/if}
     {/if}
   </div>
 
@@ -2142,6 +2134,15 @@
            for the next visit to the Diary. -->
       <CardioCard on:change={loadWorkoutDates} />
     </div>
+  {/if}
+
+  <!-- Save workout: everything filled in counts from then on. Saved
+       with nothing new, it opens the summary again. -->
+  {#if exercises.length && canSave}
+    <div class="cardio-slot"><button class="finish-btn" class:reopen={!unsaved} on:click={saveSession}>
+      <span class="material-symbols-rounded">{unsaved ? 'save' : 'task_alt'}</span>
+      <span class="finish-text">{unsaved ? $_('diary_extra.save_workout') : $_('diary_extra.view_summary')}</span>
+    </button></div>
   {/if}
 
   </div><!-- /.diary-main-col -->
@@ -3653,7 +3654,7 @@
        scrolling past the last exercise. */
     :global(html.wide-content) .diary-body .exercise-list :global(.notes-card),
     :global(html.wide-content) .diary-body .exercise-list :global(.notes-trigger),
-    :global(html.wide-content) .diary-body .exercise-list :global(.finish-btn) {
+    :global(html.wide-content) .diary-body .finish-btn {
       display: none;
     }
     /* HUD finish button — accent-tinted CTA that mirrors the mobile

@@ -10,6 +10,7 @@
   import { LtApi } from '../../lib/api.js';
   import { showError } from '../../stores/toast.js';
   import { estimateWorkoutCalories, toKg, ageFromDob, exerciseVolume, fmtSetLabel, distanceUnitOf } from '../../lib/workout.js';
+  import { cleanWod, fmtScore } from '../../lib/wod.js';
 
   export let open = false;
   export let workout = null;  // { name, exercises, date }
@@ -79,6 +80,9 @@
     return { volume: Math.round(volume), sets, exercises: exercisesWithCompletedSets };
   })();
 
+  $: wod = workout ? cleanWod(workout.wod) : null;
+  $: wodScore = wod ? fmtScore(wod.format, wod.score) : '';
+
   // Group consecutive exercises that share a superset_id into a single
   // visual block so the summary preserves the training structure (an A1/A2
   // pair reads as a unit, not as two unrelated rows). Filters out
@@ -133,7 +137,7 @@
           {#each Array(14) as _, i}<span class="conf c{i % 7}" style:--i={i}></span>{/each}
         </div>
         <span class="material-symbols-rounded ws-hero-icon">emoji_events</span>
-        <h3 class="ws-title">Workout Complete!</h3>
+        <h3 class="ws-title">{$_('workout_summary.title')}</h3>
         {#if workout.name}
           <span class="ws-name">{workout.name}</span>
         {/if}
@@ -148,6 +152,14 @@
           </div>
         {/if}
       </div>
+
+      {#if wodScore}
+        <div class="ws-wod">
+          <span class="ws-ex-name">{wod.name || $_('wod.title')}</span>
+          {#if wod.scaling}<span class="ws-wod-tag">{wod.scaling === 'rx' ? $_('wod.scaling.rx') : $_('wod.scaling.scaled')}</span>{/if}
+          <span class="ws-wod-score">{wodScore}</span>
+        </div>
+      {/if}
 
       <div class="ws-stats-grid">
         <div class="ws-stat">
@@ -343,6 +355,13 @@
     padding: 8px 0; border-bottom: 1px solid var(--border);
   }
   .ws-ex-row:last-child { border-bottom: none; }
+  .ws-wod {
+    display: flex; align-items: center; gap: 10px; margin: 0 20px 12px; padding: 14px 16px;
+    background: var(--surface-2); border-radius: var(--radius-md);
+  }
+  .ws-wod .ws-ex-name { flex: 0 1 auto; }
+  .ws-wod-tag { font-size: 12px; font-weight: 700; color: var(--accent); }
+  .ws-wod-score { margin-left: auto; font-size: 22px; font-weight: 800; color: var(--text-1); font-variant-numeric: tabular-nums; }
   .ws-ex-name { font-size: 14px; font-weight: 600; color: var(--text-1); flex: 1; min-width: 0; }
   .ws-ex-sets { font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; text-align: right; }
 

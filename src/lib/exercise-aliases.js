@@ -5,7 +5,6 @@ import { foldText } from './search-text.js';
 
 const ALIASES = {
   'barbell squat': 'back squat',
-  'barbell full squat': 'back squat',
   'front barbell squat': 'front squat',
   'standing military press': 'strict press overhead press shoulder to overhead',
   'barbell deadlift': 'deadlift dl',
