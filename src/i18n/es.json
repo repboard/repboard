@@ -640,6 +640,7 @@
   },
   "exercise_detail": {
     "deleted": "Ejercicio eliminado",
+    "rep_maxes": "Máximos por repeticiones",
     "top_set_over_time": "Mejor serie a lo largo del tiempo",
     "similar_exercises": "Ejercicios similares",
     "try_again": "Reintentar",

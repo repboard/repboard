@@ -28,6 +28,7 @@ import { newTempId } from './offline-edits.js';
 import { trainedDates, currentStreak, longestStreak, trainedDaysByWeek, weekdayCounts, hasWorkingSet, cleanExcuse, isCalendarDate } from './trained-day.js';
 import { nameIndex, withNameIds } from './planned-workout.js';
 import { foldText } from './search-text.js';
+import { foldRepMax } from './rep-max.js';
 
 const ME = 1; // single-user id in standalone mode
 
@@ -1339,7 +1340,7 @@ const Stats = {
         const id = ex.exercise_id || ex.exercise_name;
         if (!records[id]) {
           records[id] = {
-            name: ex.exercise_name, maxWeight: 0, date: '', e1rm: 0,
+            name: ex.exercise_name, maxWeight: 0, date: '', e1rm: 0, repMax: {},
             maxDuration: 0, maxDurationWeight: 0, maxHoldWeight: 0, durationDate: '',
             maxDistance: 0, maxDistanceWeight: 0, maxDistanceLoad: 0, distanceDate: '',
             maxCalories: 0, maxCaloriesWeight: 0, maxCaloriesLoad: 0, caloriesDate: '',
@@ -1367,6 +1368,7 @@ const Stats = {
           const wt = Number(s.weight) || 0;
           const reps = Number(setReps(s)) || 0;
           if (wt <= 0) continue;
+          foldRepMax(records[id].repMax, wt, reps, w.date);
           const e1rm = reps === 1 ? wt : Math.round(wt * (1 + reps / 30));
           if (wt > records[id].maxWeight) {
             records[id].maxWeight = wt;

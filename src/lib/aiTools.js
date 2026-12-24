@@ -318,7 +318,7 @@ export const TOOLS = [
   {
     name: 'get_prs',
     description:
-      "List personal records, top weight, top reps at that weight, and estimated 1RM per exercise, highest estimated 1RM first. Filter by exercise_name and/or date range. Use for 'what's my bench PR?' / 'recent PRs' / 'top lifts this month'. When more records match than limit, the answer is { count, offset, returned, next_offset, complete, more, records }: call again with offset set to next_offset for the rest.",
+      "List personal records, top weight, top reps at that weight, and estimated 1RM per exercise, highest estimated 1RM first. Rep exercises also carry rep_maxes, the heaviest actual lift for at least 1, 3, 5 and 10 reps. Filter by exercise_name and/or date range. Use for 'what's my bench PR?' / 'recent PRs' / 'top lifts this month'. When more records match than limit, the answer is { count, offset, returned, next_offset, complete, more, records }: call again with offset set to next_offset for the rest.",
     parameters: {
       type: 'object',
       properties: {
@@ -1020,6 +1020,7 @@ function _prShape(r) {
     weight: r.maxWeight,
     reps: r.maxReps,
     one_rep_max_estimate: r.e1rm,
+    ...(r.repMax && Object.keys(r.repMax).length ? { rep_maxes: r.repMax } : {}),
     date: r.date || null,
   };
 }
