@@ -4,6 +4,9 @@
 
 - **Forked from LiftTrace** on 18 December 2026, from `dev` at `fe2f72c` (v1.5.0-dev04). The project is renamed RepBoard and will be reshaped for CrossFit- and Hyrox-style training. LiftTrace's changelog follows unchanged.
 - **Images publish to `ghcr.io/repboard/repboard`**: `edge` from `main`, and a version tag (plus `latest`) for each release tag.
+- **Rep-max records**: the heaviest 1, 3, 5 and 10 reps lifted on each exercise, with dates.
+- **WODs**: record a workout of the day with its format (for time, AMRAP, EMOM or ladder), Rx or scaled, and score, from a list of benchmarks or your own. Statistics shows every attempt and your best at each. On the web app and server only.
+- **WODs over MCP and the REST API**: `log_wod` records one and `get_wods` reads the history. A benchmark needs only its name and score, and a WOD already scored is replaced only when asked.
 
 ---
 
