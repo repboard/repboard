@@ -42,7 +42,7 @@
   .rep-max-tile {
     display: flex; flex-direction: column; align-items: center; gap: 2px;
     min-width: 0;
-    padding: 8px 2px;
+    padding: 8px 0;
     background: var(--surface-2); border: 1px solid var(--border);
     border-radius: var(--radius-md);
     text-align: center;
@@ -58,7 +58,7 @@
     max-width: 100%;
   }
   .rep-max-date {
-    font-size: 11px; color: var(--text-3);
+    font-size: 10px; letter-spacing: 0; color: var(--text-3);
     font-variant-numeric: tabular-nums;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     max-width: 100%;
