@@ -39,6 +39,7 @@
   import SupersetCard from '../components/diary/SupersetCard.svelte';
   import WorkoutTimer from '../components/diary/WorkoutTimer.svelte';
   import CardioCard from '../components/diary/CardioCard.svelte';
+  import WodCard from '../components/diary/WodCard.svelte';
   import BodyStatsWidget from '../components/diary/BodyStatsWidget.svelte';
   import ExercisePicker from '../components/exercises/ExercisePicker.svelte';
   import ExerciseInfoSheet from '../components/exercises/ExerciseInfoSheet.svelte';
@@ -59,6 +60,7 @@
   async function handleSmartLogSave(mergedExercises) {
     await saveWorkout($currentDate, { ...($todayLog || {}), exercises: mergedExercises });
   }
+  async function saveWod(wod) { await saveWorkout($currentDate, { ...($todayLog || {}), exercises: $todayLog?.exercises || [], wod }); loadWorkoutDates(); }
   let showLoadWorkout = false;
   let showWorkoutActions = false;
   let showDatePicker = false;
@@ -3088,6 +3090,8 @@
       {/if}
     {/if}
   </div>
+
+  <div class="cardio-slot"><WodCard wod={$todayLog?.wod ?? null} onSave={saveWod} /></div>
 
   <!-- Cardio sessions for the current date. Opt-in per user (see
        settings.cardioEnabled — off by default for pure lifters).
