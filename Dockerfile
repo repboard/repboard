@@ -27,6 +27,7 @@ COPY src/lib/exercise-sources/ /src/lib/exercise-sources/
 # use; the server imports it the same way.
 COPY src/lib/trained-day.js /src/lib/trained-day.js
 COPY src/lib/workout-merge.js /src/lib/workout-merge.js
+COPY src/lib/wod.js /src/lib/wod.js
 COPY --from=build /app/dist ./dist
 # Also ship the root package.json so the server can read APP_VERSION
 # from it at runtime. The `COPY server/package*.json ./` step above

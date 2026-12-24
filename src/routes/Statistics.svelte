@@ -19,7 +19,7 @@
   import { estimateWorkoutCalories, ageFromDob, isRepSet, fmtSetDuration, fmtDistance, fmtCalories, fromMeters, distanceUnitOf } from '../lib/workout.js';
   import { fmtVol, fmtWeekLabel, hasRecord, recordDate } from '../lib/statsFormat.js';
   import { localDateStr } from '../lib/db.js';
-  import { trainedDates, weeklyGoal, weekStartOf, shiftDate, hasWorkingSet, exercisesOf, excusedOnly } from '../lib/trained-day.js';
+  import { trainedDates, weeklyGoal, weekStartOf, shiftDate, workoutCounts, exercisesOf, excusedOnly } from '../lib/trained-day.js';
   import { excusedMap } from '../lib/excused-view.js';
   import { showError } from '../stores/toast.js';
   import { foldText } from '../lib/search-text.js';
@@ -282,7 +282,7 @@
           // (issue #124, PR #120). Empty workouts are dropped from the
           // cached records too; the phone's standalone mode already leaves
           // them out.
-          const logs = (await recent.json()).filter(l => exercisesOf(l).length > 0);
+          const logs = (await recent.json()).filter(l => exercisesOf(l).length > 0 || l.wod?.score);
           const cardioRows = $cardioEnabled ? await LtApi.listCardio().catch(() => []) : [];
           workoutDates = trainedDates({ workouts: logs, cardio: cardioRows, cardioOn: $cardioEnabled });
           excusedRows = await LtApi.listExcusedDays().catch(() => excusedRows);
@@ -386,7 +386,7 @@
     const priorEndStr = localDateStr(priorEnd);
     const priorStartStr = localDateStr(priorStart);
     const priorWorkouts = recentWorkouts.filter(w =>
-      hasWorkingSet(exercisesOf(w)) && w.date >= priorStartStr && w.date <= priorEndStr
+      workoutCounts(w) && w.date >= priorStartStr && w.date <= priorEndStr
     );
     // Trained days, as the range's own count (frequency) is.
     const priorDays = [...workoutDates].filter(d => d >= priorStartStr && d <= priorEndStr).length;

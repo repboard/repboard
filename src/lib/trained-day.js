@@ -4,7 +4,7 @@
  *
  * A day was trained when it has at least one completed working set (a
  * warm-up alone doesn't count, and neither does a workout opened, cleared or
- * never started), or a cardio session while Track Cardio is on. Several
+ * never started), a WOD with a score, or a cardio session while Track Cardio is on. Several
  * workouts on one day are still one trained day.
  *
  * Every place that decides it uses this file: the server's statistics,
@@ -65,9 +65,16 @@ export function hasWorkingSet(exercises) {
   return exercises.some(ex => (ex?.sets || []).some(s => s && s.completed && !s.warmup));
 }
 
+/** A WOD with a score on the row (src/lib/wod.js; only valid ones are stored). */
+function hasScoredWod(row) {
+  let wod = row?.wod;
+  if (typeof wod === 'string') { try { wod = JSON.parse(wod); } catch { return false; } }
+  return !!wod?.score;
+}
+
 /** Does this workout row make its day a trained day? */
 export function workoutCounts(row) {
-  return !!row && !row.deleted_at && hasWorkingSet(exercisesOf(row));
+  return !!row && !row.deleted_at && (hasWorkingSet(exercisesOf(row)) || hasScoredWod(row));
 }
 
 /**

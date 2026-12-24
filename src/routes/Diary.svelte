@@ -23,7 +23,7 @@
   import GymTools from '../components/diary/GymTools.svelte';
   import { showSuccess, showError, showToast } from '../stores/toast.js';
   import { localDateStr } from '../lib/db.js';
-  import { trainedDates, excusedOnly, hasWorkingSet } from '../lib/trained-day.js';
+  import { trainedDates, excusedOnly, workoutCounts } from '../lib/trained-day.js';
   import { LtApi } from '../lib/api.js';
   import { syncTouched } from '../lib/sync-refresh.js';
   import { confirmDialog } from '../stores/confirmDialog.js';
@@ -247,7 +247,7 @@
   $: excuseLabel = (reason) => $_('excused.banner', { values: { reason: $_(`excused.reason.${reason}`) } });
   // This day trained: by the rule, or by the workout on screen, which a
   // save may not have brought into the date sets yet.
-  $: trainedHere = activeDateSet.has($currentDate) || hasWorkingSet($todayLog?.exercises);
+  $: trainedHere = activeDateSet.has($currentDate) || workoutCounts($todayLog);
 
   let showExcuseSheet = false;
   let excuseSaving = false;
@@ -1215,7 +1215,7 @@
     } else if (action === 'clear') {
       // `completed` goes too: the row outlives the clear, and a finished
       // flag left on an empty row keeps counting as a trained day.
-      await saveWorkout($currentDate, { ...($todayLog || {}), name: '', template_id: null, program_id: null, exercises: [], notes: '', completed: false });
+      await saveWorkout($currentDate, { ...($todayLog || {}), name: '', template_id: null, program_id: null, exercises: [], notes: '', wod: null, completed: false });
       notes = '';
       loadWorkoutDates();
       showSuccess($_('diary.toast.workout_cleared'));

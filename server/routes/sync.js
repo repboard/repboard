@@ -33,6 +33,7 @@
  * Mirrors NutriTrace's server/routes/sync.js — same shape, same write
  * semantics, different table list.
  */
+import { cleanWod } from '../../src/lib/wod.js';
 import { Router } from 'express';
 import zlib from 'node:zlib';
 import db from '../db.js';
@@ -779,6 +780,7 @@ router.post('/push', wrap((req, res) => {
         result.workout_log.push({ client_id: w.client_id, server_id: existing.id });
         continue;
       }
+      if (w.wod !== undefined) { const c = cleanWod(w.wod); w.wod = c ? JSON.stringify(c) : null; }
       const takeEx = !!existing && takesExercises(w, existing);
       let times = null;
       if (existing && !w.deleted_at) {
@@ -827,8 +829,8 @@ router.post('/push', wrap((req, res) => {
               delSetsByEx, priorSetTsByEx
             ) : { merged: serverExs, newTombstoneExerciseUuids: [], newTombstoneSetUuidsByExercise: {} };
             db.prepare(
-              `UPDATE workout_log SET name=?, exercises=?, notes=?, duration_min=?, completed=?, template_id=?, program_id=?, program_week=?, field_times=?, deleted_at=NULL, updated_at=datetime('now') WHERE id=?`
-            ).run(w.name || null, JSON.stringify(merged), w.notes || null, w.duration_min ?? null, w.completed ? 1 : 0, w.template_id || null, w.program_id || null, w.program_week ?? null, times, existing.id);
+              `UPDATE workout_log SET name=?, exercises=?, notes=?, duration_min=?, completed=?, template_id=?, program_id=?, program_week=?, wod=?, field_times=?, deleted_at=NULL, updated_at=datetime('now') WHERE id=?`
+            ).run(w.name || null, JSON.stringify(merged), w.notes || null, w.duration_min ?? null, w.completed ? 1 : 0, w.template_id || null, w.program_id || null, w.program_week ?? null, w.wod ?? null, times, existing.id);
             for (const uuid of newTombstoneExerciseUuids) insertTs.run(u, w.date, existing.id, 'exercise', '', uuid);
             for (const [exUuid, uuids] of Object.entries(newTombstoneSetUuidsByExercise)) {
               for (const uuid of uuids) insertTs.run(u, w.date, existing.id, 'set', exUuid, uuid);
@@ -845,9 +847,9 @@ router.post('/push', wrap((req, res) => {
         // possible value.
         const exs = ensureExerciseUuids(w.exercises || []);
         const r = db.prepare(
-          `INSERT INTO workout_log (user_id, date, name, exercises, notes, duration_min, completed, template_id, program_id, program_week, session_seq, field_times, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
-        ).run(u, w.date, w.name || null, JSON.stringify(exs), w.notes || null, w.duration_min ?? null, w.completed ? 1 : 0, w.template_id || null, w.program_id || null, w.program_week ?? null, w.session_seq ?? 0, createdTimes(edit));
+          `INSERT INTO workout_log (user_id, date, name, exercises, notes, duration_min, completed, template_id, program_id, program_week, wod, session_seq, field_times, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+        ).run(u, w.date, w.name || null, JSON.stringify(exs), w.notes || null, w.duration_min ?? null, w.completed ? 1 : 0, w.template_id || null, w.program_id || null, w.program_week ?? null, w.wod ?? null, w.session_seq ?? 0, createdTimes(edit));
         result.workout_log.push({ client_id: w.client_id, server_id: r.lastInsertRowid });
       }
     }

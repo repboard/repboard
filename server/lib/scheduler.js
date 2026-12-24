@@ -240,8 +240,8 @@ async function _processUser(userId) {
     const due = _dueDay(localTime, targetTime, 30);
     if (due !== null && (_localWeekday(tz) + 7 + due) % 7 === targetDay && !_ranRecently(userId, 'weeklySummary', 6 * 24 * 3600000)) {
       const workouts = userId
-        ? db.prepare('SELECT date, exercises, duration_min FROM workout_log WHERE user_id = ? AND deleted_at IS NULL').all(userId)
-        : db.prepare('SELECT date, exercises, duration_min FROM workout_log WHERE deleted_at IS NULL').all();
+        ? db.prepare('SELECT date, exercises, wod, duration_min FROM workout_log WHERE user_id = ? AND deleted_at IS NULL').all(userId)
+        : db.prepare('SELECT date, exercises, wod, duration_min FROM workout_log WHERE deleted_at IS NULL').all();
       // Name-only exercises (#171) count as their library exercise.
       for (const w of workouts) { try { w.exercises = JSON.parse(w.exercises || '[]'); } catch { w.exercises = []; } }
       linkRowNames(workouts, userId);

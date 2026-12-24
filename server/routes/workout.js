@@ -15,6 +15,11 @@ import { answerGone, createdBefore, rememberCreated, rowForKey } from '../lib/cr
 import { applyToBody, deleteLoses, refuseDelete, stampMerged, createdTimes, editBringsBack, deletedTimes } from '../lib/newer-wins.js';
 import { syncOf } from '../lib/sync-fields.js';
 import { timesAtDelete } from '../lib/deleted-rows.js';
+import { cleanWod } from '../../src/lib/wod.js';
+
+// A WOD as kept in the row: checked, as JSON text; null for none. Left out of
+// a save (undefined), it stays as it is.
+const _wodText = (v) => { const w = cleanWod(v); return w ? JSON.stringify(w) : null; };
 
 const router = Router();
 router.use(requireAuth);
@@ -29,7 +34,7 @@ router.get('/recent', wrap((req, res) => {
   const rows = userId != null
     ? db.prepare('SELECT * FROM workout_log WHERE user_id = ? AND deleted_at IS NULL ORDER BY date DESC LIMIT ?').all(userId, limit)
     : db.prepare('SELECT * FROM workout_log WHERE user_id IS NULL AND deleted_at IS NULL ORDER BY date DESC LIMIT ?').all(limit);
-  for (const r of rows) r.exercises = JSON.parse(r.exercises || '[]');
+  for (const r of rows) { r.exercises = JSON.parse(r.exercises || '[]'); r.wod = cleanWod(r.wod); }
   res.json(rows);
 }));
 
@@ -82,6 +87,7 @@ function _resolveWorkout(userId, date, explicitId, opts = {}) {
 function _enrichWorkout(workout, userId) {
   if (!workout) return workout;
   workout.exercises = JSON.parse(workout.exercises || '[]');
+  workout.wod = cleanWod(workout.wod);
   // Surface the program's plan length alongside the stamped program_week so
   // the diary can render "Week N of M" without a second request. Only for a
   // program this account may see (or the one its prescribed day is from).
@@ -257,6 +263,7 @@ router.put('/:date', wrap((req, res) => {
   // the delete, or now (online, or an app that doesn't say when), does.
   if (existing?.deleted_at && !editBringsBack(req, existing)) return res.status(410).json({ error: 'Deleted after this change was made', gone: true });
   const body = { ...req.body };
+  if (body.wod !== undefined) body.wod = _wodText(body.wod);
   const listed = !req.get('x-edited-at') && Array.isArray(req.body.changed_fields) ? req.body.changed_fields : null;
   let fieldTimesNext = applyToBody(req, existing, body, {
     ...syncOf('workout_log'),
@@ -269,6 +276,7 @@ router.put('/:date', wrap((req, res) => {
   if (existing?.deleted_at) fieldTimesNext = stampMerged(req, fieldTimesNext, ['deleted_at']);
   if (Array.isArray(body.exercises) || body.deleted_uuids) fieldTimesNext = stampMerged(req, fieldTimesNext, ['exercises']);
   const { name, notes, duration_min, completed, program_week } = body;
+  const wod = body.wod === undefined ? existing?.wod ?? null : body.wod;
   // Only a program, day and exercises this account may see (program-access.js).
   const { template_id, program_id, exercises } = cleanWorkoutRefs(userId, body, existing);
   // Note (issue #85): serverExercises is intentionally NOT pre-backfilled
@@ -334,9 +342,9 @@ router.put('/:date', wrap((req, res) => {
       // sync.js line 368). Without this, GETs would keep filtering it
       // out even after the user re-adds a workout on that date.
       db.prepare(
-        `UPDATE workout_log SET template_id=?, program_id=?, name=?, exercises=?, notes=?, duration_min=?, completed=?, program_week=?, deleted_at=NULL, field_times=?
+        `UPDATE workout_log SET template_id=?, program_id=?, name=?, exercises=?, notes=?, duration_min=?, completed=?, program_week=?, wod=?, deleted_at=NULL, field_times=?
          WHERE id=?`
-      ).run(template_id || null, program_id || null, name || null, exercisesJson, notes || null, duration_min || null, completed ? 1 : 0, program_week ?? null, fieldTimesNext, existing.id);
+      ).run(template_id || null, program_id || null, name || null, exercisesJson, notes || null, duration_min || null, completed ? 1 : 0, program_week ?? null, wod, fieldTimesNext, existing.id);
     } else {
       // A brand-new row: either the very first session for this date
       // (default path, session_seq=0 — identical to pre-#76 behavior) or
@@ -349,9 +357,9 @@ router.put('/:date', wrap((req, res) => {
         : null;
       const nextSeq = seqRow ? seqRow.n : 0;
       const info = db.prepare(
-        `INSERT INTO workout_log (user_id, date, template_id, program_id, name, exercises, notes, duration_min, completed, program_week, session_seq, field_times)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(userId, date, template_id || null, program_id || null, name || null, exercisesJson, notes || null, duration_min || null, completed ? 1 : 0, program_week ?? null, nextSeq, createdTimes(req));
+        `INSERT INTO workout_log (user_id, date, template_id, program_id, name, exercises, notes, duration_min, completed, program_week, wod, session_seq, field_times)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(userId, date, template_id || null, program_id || null, name || null, exercisesJson, notes || null, duration_min || null, completed ? 1 : 0, program_week ?? null, wod, nextSeq, createdTimes(req));
       targetId = info.lastInsertRowid;
       if (new_session) rememberCreated(req, userId, 'workout_log', targetId);
     }

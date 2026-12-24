@@ -148,6 +148,7 @@ export const LtApi = {
   getVolume: (start, end) => fetch(`/api/stats/volume?start=${start}&end=${end}`, opts).then(_json),
   getFrequency: (start, end, cardio) => fetch(`/api/stats/frequency?start=${start}&end=${end}${cardio == null ? '' : '&' + _cardio(cardio)}`, opts).then(_json),
   getRecords: () => fetch('/api/stats/records', opts).then(_json),
+  getWodHistory: () => fetch('/api/stats/wods', opts).then(_json),
   getProgress: (exerciseId, start, end) => fetch(`/api/stats/progress/${exerciseId}?start=${start}&end=${end}`, opts).then(_json),
   getStreaks: (cardio) => fetch(`/api/stats/streaks${cardio == null ? '' : '?' + _cardio(cardio)}`, opts).then(_json),
   getMuscleGroupVolume: (start, end) => fetch(`/api/stats/muscle-group-volume?start=${start}&end=${end}`, opts).then(_json),

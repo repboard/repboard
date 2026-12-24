@@ -1809,6 +1809,8 @@ async function handle(method, path, body, query) {
     if (id === 'volume')                 return Stats.volume(from, to);
     if (id === 'frequency')              return Stats.frequency(from, to, query?.cardio);
     if (id === 'records')                return Stats.records();
+    // WODs are kept by the server only: the web app is the one RepBoard ships.
+    if (id === 'wods')                   return [];
     if (id === 'muscle-group-volume')    return Stats.muscleGroupVolume(from, to);
     if (id === 'muscle-effective-sets')  return Stats.muscleEffectiveSets(from, to);
     if (id === 'weekday-distribution')   return Stats.weekdayDistribution(from, to, query?.cardio);
