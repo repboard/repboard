@@ -126,5 +126,8 @@
     "signing_in": "Aanmelden…",
     "forgot_password": "Wachtwoord vergeten?",
     "locked_out": "Kan je niet meer aanmelden?"
+  },
+  "exercise_detail": {
+    "rep_maxes": "Herhalingsmaxima"
   }
 }

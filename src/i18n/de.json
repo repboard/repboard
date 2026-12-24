@@ -5,5 +5,8 @@
     "count": "{count}",
     "some_failed": "{count} ist fehlgeschlagen",
     "failed": "fehlgeschlagen"
+  },
+  "exercise_detail": {
+    "rep_maxes": "Wiederholungsmaxima"
   }
 }

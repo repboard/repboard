@@ -889,6 +889,7 @@
   },
   "exercise_detail": {
     "deleted": "Упражнение удалено",
+    "rep_maxes": "Рекорды по повторениям",
     "top_set_over_time": "Лучший подход по времени",
     "longest_hold_over_time": "Максимальное удержание по времени",
     "similar_exercises": "Похожие упражнения",

@@ -2055,6 +2055,7 @@
   },
   "exercise_detail": {
     "deleted": "Esercizio eliminato",
+    "rep_maxes": "Massimi per ripetizioni",
     "top_set_over_time": "Serie migliore nel tempo",
     "similar_exercises": "Esercizi simili",
     "try_again": "Riprova",
