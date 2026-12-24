@@ -370,19 +370,10 @@
       }).catch(e => console.warn('[local-backup] scheduler start failed:', e?.message));
     }
 
-    // The watch asks this phone instead of a server in Local mode (#156): it
-    // is answered here, and told so on launch and whenever the app comes back.
-    if (isNative) import('./lib/wear-pairing.js').then(({ serveWatch }) => serveWatch()).catch(() => {});
     if (isNative && getNativeMode() === 'local') {
-      setTimeout(() => import('./lib/wear-pairing.js').then(({ pairWatch }) => pairWatch()).catch(() => {}), 2500);
       import('@capacitor/app').then(({ App: CapApp }) => {
         CapApp.addListener('resume', () => {
-          import('./lib/wear-pairing.js').then(({ pairWatch, keepAwakeForWatch }) => { pairWatch(); keepAwakeForWatch(false); }).catch(() => {});
           import('./lib/notifications.js').then(({ rescheduleRemindersSoon }) => rescheduleRemindersSoon()).catch(() => {});
-        });
-        // Off screen with the watch in use: stay awake for it.
-        CapApp.addListener('pause', () => {
-          import('./lib/wear-pairing.js').then(({ keepAwakeForWatch }) => keepAwakeForWatch(true)).catch(() => {});
         });
       }).catch(() => {});
     }
@@ -430,17 +421,6 @@
         document.addEventListener('visibilitychange', () => {
           if (document.hidden) stopPolling(); else startPolling();
         });
-        // A set logged on the watch is on the phone when you look, not at
-        // the next poll: the watch says when it has saved.
-        import('./lib/wear-pairing.js').then(({ onWatchSaved }) => onWatchSaved(() => {
-          // Only on screen: in the background it waits, since coming back
-          // syncs anyway, and a sync per set logged would wake the radio
-          // with nobody looking.
-          if (document.hidden) return;
-          const user = getStore(currentUser);
-          if (user?.id == null || !accountReadyFor(getStore(accountGate), user.id)) return;
-          sync.fullSync(true).catch(() => {});
-        })).catch(() => {});
         // Resume from background → fire a visible sync (matches NT's
         // App.resume listener wiring).
         try {
@@ -448,9 +428,6 @@
           CapApp.addListener('resume', () => {
             startPolling();
             sync.fullSync().catch(() => {});
-            // Coming back is a good moment to top up the watch's token, and it
-            // catches a watch paired after this app was last opened.
-            import('./lib/wear-pairing.js').then(({ pairWatch }) => pairWatch()).catch(() => {});
             // A new day may have started: the reminders follow it.
             import('./lib/notifications.js').then(({ rescheduleRemindersSoon }) => rescheduleRemindersSoon()).catch(() => {});
           });
@@ -467,30 +444,6 @@
             } catch {}
           });
         } catch {}
-        // And on launch, once auth has settled.
-        setTimeout(() => import('./lib/wear-pairing.js').then(({ pairWatch }) => pairWatch()).catch(() => {}), 2500);
-        // A rest can be started, extended or skipped on either device, so
-        // coming back to the front is the moment to settle which of the two
-        // spoke last. Nothing is asked of the watch unless its app has been
-        // opened lately.
-        document.addEventListener('visibilitychange', async () => {
-          if (document.visibilityState !== 'visible') return;
-          try {
-            const { syncRest } = await import('./stores/restTimer.js');
-            await syncRest();
-          } catch {}
-        });
-        setTimeout(() => import('./stores/restTimer.js').then(({ syncRest }) => syncRest()).catch(() => {}), 3000);
-        // The rest's notification was tapped: the Diary, on that workout's
-        // day. Heard even when the tap is what started the app.
-        import('./lib/rest-cue.js').then(({ onRestOpened }) => onRestOpened((date) => {
-          try { if (date) sessionStorage.setItem('lt:diary-open-date', date); } catch {}
-          if ($location !== '/') {
-            import('svelte-spa-router').then(({ push }) => push('/')).catch(() => {});
-          } else {
-            window.dispatchEvent(new CustomEvent('lt:diary-open-date'));
-          }
-        })).catch(() => {});
         // Web/PWA fallbacks — same reason as above but for the browser
         // page lifecycle (tab hidden, page unload). Cheap idempotent
         // flush; no-op if nothing pending.
@@ -516,8 +469,7 @@
       } catch {}
     }
 
-    // Native: schedule local notifications via Capacitor (until the
-    // WorkManager bridge in Phase 10 takes over). Also re-runs on settings
+    // Native: schedule local notifications via Capacitor. Also re-runs on settings
     // change so toggling reminders off cancels them immediately.
     try {
       const { scheduleNativeReminders, rescheduleRemindersSoon } = await import('./lib/notifications.js');
@@ -525,11 +477,11 @@
       // shouldn't wait on that (#169).
       scheduleNativeReminders();
       // Which days they fire on follows your training (reminder-plan.js):
-      // set again when it changes here, from the watch, each time the app
+      // set again when it changes here, each time the app
       // comes back (a new day: the resume listeners above), and after a sync
       // that brought something. A sync with nothing new still does every
       // half hour, for cardio logged elsewhere, which pulls don't carry (#169).
-      for (const ev of ['lt:training-changed', 'lt:watch-saved']) window.addEventListener(ev, rescheduleRemindersSoon);
+      window.addEventListener('lt:training-changed', rescheduleRemindersSoon);
       let _remindersSyncedAt = Date.now();
       window.addEventListener('lt:sync-complete', (e) => {
         if (!e.detail?.changed && Date.now() - _remindersSyncedAt < 30 * 60 * 1000) return;
@@ -742,21 +694,7 @@
       window.location.hash = '#/wizard';
     }
 
-    if (isNative) {
-      // Update-notification tap listener: registered at boot so a
-      // shade-notification tap that cold-starts the app still routes
-      // to Settings for the install action.
-      import('./lib/notifications.js').then(({ registerUpdateTapListener }) => {
-        registerUpdateTapListener(() => {
-          import('svelte-spa-router').then(({ push }) => push('/settings/updates'));
-        });
-      }).catch(() => { /* ignore */ });
-
-      // Clean stale APKs from Directory.Data/updates/ on boot.
-      import('./lib/updates.js').then(({ cleanUpdateCache }) => {
-        cleanUpdateCache();
-      }).catch(() => { /* ignore */ });
-    } else {
+    if (!isNative) {
       // PWA: register the service worker via virtual:pwa-register so we
       // get onNeedRefresh callbacks. Without this, registerType:'prompt'
       // downloads new bundles but never tells the app they're ready.

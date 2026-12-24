@@ -1,9 +1,9 @@
 /**
  * app-shortcut.js (from TraceApps/nutritrace#278): the app icon's shortcuts.
  *
- * Long-press the app icon (Android, or the installed web app) for Start
- * Workout or Log Weight. Android opens lifttrace://new/<kind>
- * (res/xml/shortcuts.xml), which App.svelte sends to /?new=<kind>; the web
+ * Long-press the app icon (the phone app, or the installed web app) for Start
+ * Workout or Log Weight. The phone app opens lifttrace://new/<kind>,
+ * which App.svelte sends to /?new=<kind>; the web
  * app's manifest opens ./#/?new=<kind> directly. The Diary reads it there
  * (shortcutFromQuery) and opens it on today:
  *

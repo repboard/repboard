@@ -138,7 +138,7 @@ export function mergeEntries(serverEntries, clientEntries, deletedUuids, tombsto
     // A client that says what it changed (`changedUuids`) only overrides
     // those: the rest of what it sends is the copy it loaded, carried along,
     // and may be older than the server's. A phone still showing a set as not
-    // done, saving something else, put it back over the watch's "done".
+    // done, saving something else, put it back over another device's "done".
     const theirs = changedUuids ? changedUuids.has(entry.uuid) : _tsOf(entry) >= _tsOf(existing);
     const winner = (!existing || theirs) ? entry : existing;
     posByUuid.set(entry.uuid, ordered.length);
@@ -160,7 +160,7 @@ export function mergeEntries(serverEntries, clientEntries, deletedUuids, tombsto
 
 /**
  * What a save says it changed: `{ exercises: [uuid], sets: { exerciseUuid:
- * [uuid] } }`, or null when it doesn't say (an older app, the watch, Trace),
+ * [uuid] } }`, or null when it doesn't say (an older app, Trace),
  * which keeps the merge as it always was.
  */
 export function changedUuidsOf(raw) {

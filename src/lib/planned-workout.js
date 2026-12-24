@@ -67,7 +67,7 @@ export function parseDuration(input) {
  * `before` is the diary's date. History includes that day, so the session
  * being logged came back as its own "last time" once a set was ticked, and a
  * day viewed in the past compared itself with later ones. Only days before it
- * count, as on the watch's "Last time"; the PR badges and celebrations leave
+ * count; the PR badges and celebrations leave
  * the day out too, so a second session the same day is not "last time" either.
  */
 export function lastCompletedSession(history, { before } = {}) {

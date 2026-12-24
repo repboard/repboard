@@ -25,7 +25,6 @@ body:
     options:
     - Web browser
     - Installed web app (home screen)
-    - Android app
     - iPhone or iPad (web app)
     - Server or Docker setup
   validations:
@@ -67,16 +66,6 @@ body:
 
       Remove anything private before posting: body weight and other body stats, email addresses, auth tokens, AI API keys, OIDC client secrets, and your server's address.
     render: text
-  validations:
-    required: false
-- type: dropdown
-  id: android-mode
-  attributes:
-    label: Android App Mode
-    description: Only for the Android app.
-    options:
-    - Local mode (on this device only)
-    - Connected to a server
   validations:
     required: false
 - type: input

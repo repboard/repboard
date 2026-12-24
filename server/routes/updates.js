@@ -40,9 +40,9 @@ const CACHE_KEYS = {
   },
 };
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
-const GH_REPO_URL  = 'https://api.github.com/repos/TraceApps/lifttrace';
+const GH_REPO_URL  = 'https://api.github.com/repos/repboard/repboard';
 const DEV_TAG_RE   = /^v\d+\.\d+\.\d+-dev\.?\d+$/;
-const UA = `TraceApps-LiftTrace-Server/${APP_VERSION}`;
+const UA = `RepBoard-Server/${APP_VERSION}`;
 
 function _getCfg(key) {
   const row = db.prepare('SELECT value FROM app_config WHERE key = ?').get(key);
@@ -73,6 +73,9 @@ async function _fetchLatest(channel) {
     data = devReleases[0];
   } else {
     const res = await fetch(`${GH_REPO_URL}/releases/latest`, { headers });
+    // No release yet. An answer, not a failure: it replaces a LiftTrace
+    // release still remembered in a database that came from it.
+    if (res.status === 404) return { tag: '', notesUrl: '', notes: '', publishedAt: '' };
     if (!res.ok) throw new Error(`GitHub API ${res.status}`);
     data = await res.json();
   }
@@ -124,7 +127,7 @@ router.get('/server-status', requireAuth, requireAdmin, wrap(async (req, res) =>
   let publishedAt = cachedPub   || '';
   let checkedAt   = checkedAtRaw;
 
-  if (force || !cached || now - checkedAtMs > CACHE_TTL_MS) {
+  if (force || !checkedAtRaw || now - checkedAtMs > CACHE_TTL_MS) {
     try {
       const fresh = await _fetchLatest(channel);
       latest      = fresh.tag;
@@ -139,7 +142,7 @@ router.get('/server-status', requireAuth, requireAdmin, wrap(async (req, res) =>
       _setCfg(keys.checkedAt,   checkedAt);
     } catch (e) {
       // Serve stale cache on failure.
-      if (!cached) return res.status(503).json({ error: 'GitHub API unreachable and no cached version.' });
+      if (!checkedAtRaw) return res.status(503).json({ error: 'GitHub API unreachable and no cached version.' });
     }
   }
 

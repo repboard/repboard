@@ -1,22 +1,12 @@
 /**
- * Plain http:// from the Android app only to a server on the person's own
+ * Plain http:// from the phone app only to a server on the person's own
  * network (from TraceApps/nutritrace#194). The rule lives in
- * src/lib/local-address.js, and a Kotlin copy (LocalAddress.kt) guards the
- * watch app.
- *
- * Node cannot run the Kotlin, so the two copies are held to one table,
- * scripts/fixtures/local-address-cases.json, in two halves: the JS runs it
- * here, the Kotlin runs it in a JUnit test generated from it
- * (`./gradlew :wear:testDebugUnitTest`), and this file checks that the
- * generated test hasn't drifted from the table. The rule, its Kotlin copy and
- * the table are the same in every Trace app, held to the hashes below.
+ * src/lib/local-address.js, held to scripts/fixtures/local-address-cases.json.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { classifyServerAddress, addressOrigin, isLocalHostname } from '../src/lib/local-address.js';
-import { render, OUT, kstr } from './gen-local-address-kotlin-test.mjs';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const { cases } = JSON.parse(read('./fixtures/local-address-cases.json'));
@@ -58,22 +48,11 @@ test('the table covers every address class, allowed and refused', () => {
   assert.equal(expectOf('http://192.168.1.5:3001@evil.com'), 'public');
 });
 
-test('every case reads the host the table expects; Kotlin refuses only non-ASCII hosts', () => {
+test('every case reads the host the table expects', () => {
   for (const c of cases) {
     let host = null;
     try { const u = new URL(c.url); if (u.protocol === 'http:' || u.protocol === 'https:') host = u.hostname; } catch {}
     assert.equal(host, c.host, c.url);
-    if (c.kotlin) {
-      assert.equal(c.kotlin, 'invalid', c.url);
-      assert.match(decodeURIComponent(c.url), /[^\x00-\x7f]/, `${c.url}: only a non-ASCII host gets a Kotlin override`);
-    }
-  }
-  assert.ok(cases.filter(c => c.kotlin).length >= 5);
-});
-
-test('https:// is never touched, whatever the host', () => {
-  for (const u of ['https://example.com', 'https://203.0.113.10', 'https://192.168.1.5@evil.com']) {
-    assert.equal(classifyServerAddress(u), 'https');
   }
 });
 
@@ -99,43 +78,4 @@ test('the rule file stands alone, so other apps can take it as is', () => {
   const src = read('../src/lib/local-address.js');
   assert.doesNotMatch(src, /^\s*import\s/m, 'no imports');
   assert.doesNotMatch(src, /NutriTrace|nt:/, 'nothing app-specific');
-});
-
-test('the Kotlin fixture test is generated from the current table', () => {
-  assert.equal(readFileSync(OUT, 'utf8'), render(),
-    'fixtures changed: run `node scripts/gen-local-address-kotlin-test.mjs` and commit the result');
-});
-
-test('every case reaches the Kotlin test, with the same expected answer', () => {
-  const kt = readFileSync(OUT, 'utf8');
-  for (const c of cases) {
-    const host = c.kotlin || c.host === null ? 'null' : kstr(c.host);
-    assert.ok(kt.includes(`Triple(${kstr(c.url)}, ${kstr(c.kotlin || c.expect)}, ${host}),`), c.url);
-  }
-});
-
-test('the Kotlin copy keeps the same ranges and suffixes', () => {
-  const kt = read('../android/wear/src/main/java/com/lifttrace/app/wear/LocalAddress.kt');
-  assert.match(kt, /listOf\("\.local", "\.home\.arpa", "\.internal", "\.lan"\)/);
-  for (const r of [/x == 10/, /x == 172 && y in 16\.\.31/, /x == 192 && y == 168/, /x == 100 && y in 64\.\.127/, /x == 127/, /x == 169 && y == 254/,
-    /\(p\[0\] and 0xfe00\) == 0xfc00/, /\(p\[0\] and 0xffc0\) == 0xfe80/]) assert.match(kt, r);
-  const js = read('../src/lib/local-address.js');
-  assert.match(js, /const LOCAL_SUFFIXES = \['\.local', '\.home\.arpa', '\.internal', '\.lan'\];/);
-});
-
-// local-address.js, LocalAddress.kt (but its package line), the fixture table,
-// the sheet and its store are the same in NutriTrace, CookTrace, LiftTrace and
-// NoteTrace, and every app pins the same hashes. Change all four copies
-// together, then update the hashes in every app.
-test('the shared plain-HTTP files match the hashes every Trace app pins', () => {
-  const sha = (text) => createHash('sha256').update(text).digest('hex');
-  const kt = read('../android/wear/src/main/java/com/lifttrace/app/wear/LocalAddress.kt');
-  assert.match(kt, /^package com\.lifttrace\.app\.wear\n/);
-  assert.equal(sha(kt.slice(kt.indexOf('\n') + 1)), 'bfb071278898c51679ed7dd58d8d10251d555070c448a0dbaa05c29c6ceed643', 'LocalAddress.kt');
-  for (const [f, hash] of [
-    ['../src/lib/local-address.js', 'ee27b3544cc630dece2e06923ec3296dca735f52c7e6cf686b6a790d36570756'],
-    ['./fixtures/local-address-cases.json', 'c3b925bfad27e1689815669678db0399da106b1082aea710c950a5a84dc7e43f'],
-    ['../src/stores/plainHttp.js', 'b8fc00b5e1cdd1a2bd7bd141032471ed4465258d4c47ce0a35e6d2e3aa686307'],
-    ['../src/components/ui/PlainHttpSheetMount.svelte', 'e8d8d5853b0b7e40411d57a8da7c8ed405b0cb0288b0371506c3649f4d59aac2'],
-  ]) assert.equal(sha(read(f)), hash, f);
 });

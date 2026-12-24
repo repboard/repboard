@@ -16,8 +16,8 @@
   import { prFlags, celebrationFor, earlierWorkouts } from '../lib/pr-sets.js';
   import { estimateWorkoutCalories, ageFromDob, setKind, startSetType, distanceUnitOf, fmtSetAmount, lastCompletedSession, setReps } from '../lib/workout.js';
   import Spinner from '../components/ui/Spinner.svelte';
-  import { startRest as startRestTimer, stopRest, noteRestLastTime } from '../stores/restTimer.js';
-  import { nextUp, lastTimeFor } from '../lib/rest-next.js';
+  import { startRest as startRestTimer, stopRest } from '../stores/restTimer.js';
+  import { nextUp } from '../lib/rest-next.js';
   import BodyStats from '../components/diary/BodyStats.svelte';
   import GymTools from '../components/diary/GymTools.svelte';
   import LoadWorkout from '../components/diary/LoadWorkout.svelte';
@@ -629,16 +629,12 @@
     // when the store already holds the target date causes a visible flash
     // on the meal cards. Skip the refetch if the store is already on the
     // right date.
-    // Opened from the rest notification: that workout's day, not today's.
-    const targetDate = _takeOpenDate() || localDateStr();
+    const targetDate = localDateStr();
     if ($currentDate !== targetDate || !$todayLog) {
       await loadWorkout(targetDate);
     } else {
       currentDate.set(targetDate);
     }
-    // A tap on the rest notification that arrived during the load above.
-    const lateDate = _takeOpenDate();
-    if (lateDate && lateDate !== $currentDate) await loadWorkout(lateDate);
     notes = $todayLog?.notes || '';
     loading = false;
     // A shortcut that arrived during the first load.
@@ -683,42 +679,13 @@
       window.addEventListener('lt:sync-complete', _onSyncComplete);
     }
     window.addEventListener('lt:workout-opened', _onWorkoutOpened);
-    window.addEventListener('lt:watch-saved', _onWatchSaved);
   });
-
-  // Local mode: the watch saved a day through this phone (#156), so the day
-  // on screen is read again, as a sync does when there is a server.
-  function _onWatchSaved(e) {
-    const date = e?.detail?.date;
-    if (!date || date !== $currentDate) return;
-    loadWorkout(date, { preferFresher: true });
-    loadWorkoutDates();
-    loadPrevBests();
-  }
 
   // Another workout opened from outside the Diary (Trace
   // logging one): the notes box shows its notes, not the last one's, which a
   // tap away would have saved onto it.
   function _onWorkoutOpened() {
     notes = $todayLog?.notes || '';
-  }
-
-  // The rest notification names the day its workout is on (App.svelte).
-  // Listened for from the start, not after onMount's first load: a tap that
-  // arrives while that load is under way would otherwise be lost.
-  if (typeof window !== 'undefined') window.addEventListener('lt:diary-open-date', _onOpenDate);
-  function _takeOpenDate() {
-    try {
-      const d = sessionStorage.getItem('lt:diary-open-date');
-      if (d) sessionStorage.removeItem('lt:diary-open-date');
-      return /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? d : null;
-    } catch { return null; }
-  }
-  function _onOpenDate() {
-    // Still loading: onMount takes the day when that is done.
-    if (loading) return;
-    const d = _takeOpenDate();
-    if (d && d !== $currentDate) goToDiaryDate(d);
   }
 
   // ── App icon shortcuts (from TraceApps/nutritrace#278) ─────────────
@@ -818,8 +785,6 @@
     document.removeEventListener('visibilitychange', handleVisibility);
     window.removeEventListener('lt:sync-complete', _onSyncComplete);
     window.removeEventListener('lt:workout-opened', _onWorkoutOpened);
-    window.removeEventListener('lt:watch-saved', _onWatchSaved);
-    window.removeEventListener('lt:diary-open-date', _onOpenDate);
     window.removeEventListener('resize', _clampAddFab);
     _stopDayTick();
   });
@@ -1364,12 +1329,10 @@
             const firstInGroup = updatedExercises.find(e => e.superset_id === ex.superset_id);
             if (firstInGroup) nextEx = firstInGroup;
           }
-          // The set itself, for the rest bar and the rest notification: the
-          // same lift's next set, the next round of a superset, or, once this
+          // For the rest bar: the same lift's next set, the next round of a superset, or, once this
           // one is done, the next lift in the session (rest-next.js).
           const next = nextUp(updatedExercises, idx);
-          const restDay = $currentDate;
-          const rest = startRestTimer({
+          startRestTimer({
             exerciseId:   nextEx.exercise_id || null,
             // Nothing left to lift: no name, rather than the lift just
             // finished.
@@ -1377,23 +1340,12 @@
             // A plan's per-exercise rest (issue #13) overrides the global
             // default when present; otherwise fall back to the user's setting.
             durationSec:  Number(nextEx.rest_sec) > 0 ? Number(nextEx.rest_sec) : $restDuration,
-            date:         restDay,
-            next,
           });
-          // What you did on that set last time, by the Diary's own rule
-          // (lastCompletedSession), once the history is in.
-          if (rest && next && !next.warmup && !next.noSets && next.exerciseId) {
-            LtApi.getWorkoutHistory(next.exerciseId)
-              .then(history => noteRestLastTime(rest.startedAt, lastTimeFor(history, {
-                before: restDay, number: next.number, timed: next.timed, t: $_,
-              })))
-              .catch(() => {});
-          }
         }
 
         // PR check, once the set is saved: it awaits the history, and a
         // save built after that from the exercise as it was before put back
-        // whatever arrived meanwhile (the watch ticking another set of it).
+        // whatever arrived meanwhile (another device ticking another set of it).
         prCheck = async () => {
           // The same rule as the badge (src/lib/pr-sets.js): a record against
           // the history and the sets before it today. Skipped when planning
@@ -1459,16 +1411,6 @@
       if (!auto) showSummary = true;
       return;
     }
-    // A paired watch can have started, paused or stopped this session's
-    // timer while the phone sat open on this screen. Take its word before
-    // writing the length down, or a phone that kept counting would overwrite
-    // a length the watch has already saved.
-    if (isNative) {
-      try {
-        const { syncWorkoutTimer } = await import('../lib/wear-pairing.js');
-        await syncWorkoutTimer();
-      } catch { /* no watch */ }
-    }
     // Pause timer + persist elapsed
     let finalDuration = $todayLog?.duration_min || 0;
     const finishedDate = $currentDate;
@@ -1482,14 +1424,13 @@
       completed: 1,
     });
     // This workout's timer goes, so its pill doesn't offer a misleading
-    // "Resume"; one running for another day stays (#175). By date, not by
-    // object: the watch can hand back this timer while the save is out.
+    // "Resume"; one running for another day stays (#175).
     if ($timerState?.date === finishedDate) resetTimer();
     // Kill any rest still counting down.
     stopRest(false);
-    // Not when the server says it was finished already: the watch finished
-    // it while this Diary showed an older copy, and the server has said it
-    // and sent the calories (server/lib/watch-finish.js).
+    // Not when the server says it was finished already: another device
+    // finished it while this Diary showed an older copy, and has said so and
+    // sent the calories.
     const finishedHere = saveMadeTheFinish(saved) !== false;
     if (finishedHere) celebrateWorkoutComplete(workoutName);
     // Push the completed workout's estimated calories to NutriTrace if the

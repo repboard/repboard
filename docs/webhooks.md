@@ -36,14 +36,14 @@ signatures on the receiving end and cannot be retrieved again later.
 | `body_stat.logged` | Any body-stat value (weight, body fat, a measurement) is logged or updated, whether from the app, the `log_body_stat` MCP tool, or `PUT /api/v1/body-stats/:date`. Sent on every save, including a save that changes nothing. |
 | `progress_photo.logged` | A progress photo is attached to a date, whether from the app, an MCP tool, or the REST API. |
 | `pr.set` | A new personal record (max weight, estimated 1-rep max, longest hold or heaviest load held on a timed exercise, or longest distance, most calories or heaviest load on a distance or calorie exercise) is set on an exercise, whether from the app, the `log_set` MCP tool, or `POST /api/v1/workouts/:date/sets`. Uses the same record definition the Statistics page and `/api/v1/records` already use. One per exercise whose record moved; a save that moves no record (sent again, equal to the set that set it, or lighter) sends none, so a repeat of a record set is never a second `pr.set`. |
-| `cardio.logged` | A new cardio session is logged, whether from the Diary, Trace, the Android app, an MCP tool, or the REST API. Not sent when a session is edited, or when a re-sent `external_id` returns a session already logged. |
+| `cardio.logged` | A new cardio session is logged, whether from the Diary, Trace, the phone app, an MCP tool, or the REST API. Not sent when a session is edited, or when a re-sent `external_id` returns a session already logged. |
 
 ## What sends them, and what doesn't
 
 Webhooks are for something logged now. These send them:
 
-- The web app, the Android app connected to a server, and the watch.
-  Changes the Android app or the web app made offline send theirs when
+- The web app, and a phone app connected to a server.
+  Changes the phone app or the web app made offline send theirs when
   they reach the server. A change either app sends again (its answer was
   lost on the way back) doesn't send a second `workout.completed`,
   `pr.set` or `cardio.logged`, and makes no second workout or cardio
@@ -56,7 +56,7 @@ Webhooks are for something logged now. These send them:
 
 These bring in history, and send none:
 
-- **Upload**, when an Android app used without a server connects to one
+- **Upload**, when a phone app used without a server connects to one
   and sends the workouts, body stats and cardio it holds, including what
   was logged on the phone while it had no server. Uploading again sends
   none either. Coming back to the same account after Disconnect, what you
@@ -65,7 +65,7 @@ These bring in history, and send none:
   With an up-to-date server, the 1.4.0 app's Upload sends nothing for
   workouts and cardio but still sends `body_stat.logged` for each day of
   body stats, and an app before 1.4.0 sends them as it always did.
-- Restoring a backup, on the server or in the Android app.
+- Restoring a backup, on the server or in the phone app.
 - Importing workouts from Strong, Hevy, FitNotes, Jefit or a Garmin file
   (Settings, Import Workouts).
 

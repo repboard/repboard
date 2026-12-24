@@ -25,7 +25,7 @@ test('it stops when the page is hidden and starts when it is shown', () => {
 });
 
 test('it stops when the app is paused and starts again on resume', () => {
-  // Server mode's listeners: the last ones (Local mode's, for the watch, come first).
+  // Server mode's listeners: the last ones (Local mode's come first).
   const resume = source.slice(source.lastIndexOf("addListener('resume'"), source.lastIndexOf("addListener('pause'"));
   assert.match(resume, /startPolling\(\)/);
   const pause = source.slice(source.lastIndexOf("addListener('pause'"));

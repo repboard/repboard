@@ -37,10 +37,10 @@ test('a timer for another date keeps running and does not change the saved durat
   assert.deepEqual(f.calls, [['save', date, 12, 12, 1]]);
 });
 
-test("the watch's copy of this workout's timer, taken mid-save, is still cleared", async () => {
+test("this workout's timer, changed mid-save, is still cleared", async () => {
   const f = fixture(timer());
   const saving = f.finish();
-  f.state.$timerState = { ...timer(date), paused: true, fromWatch: true };
+  f.state.$timerState = { ...timer(date), paused: true };
   f.finishSave();
   await saving;
   assert.equal(f.state.$timerState, null);

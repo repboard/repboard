@@ -6,8 +6,8 @@ Thanks for your interest in LiftTrace.
 
 - Open an issue at [github.com/traceapps/lifttrace/issues](https://github.com/traceapps/lifttrace/issues).
 - Include your version (Settings → About), what you expected, and what you saw.
-- For sync issues, include whether you're on PWA or native Android, and your server version.
-- Don't paste server logs publicly without redacting — `LOG_LEVEL=debug` includes auth tokens that happened to be in flight and (on Android) device identifiers used for native sync.
+- For sync issues, include your browser and server version.
+- Don't paste server logs publicly without redacting — `LOG_LEVEL=debug` includes auth tokens that happened to be in flight.
 
 ## Suggesting features
 
@@ -21,7 +21,6 @@ Thanks for your interest in LiftTrace.
 - Match the existing code style (Svelte 5 in compat mode, no runes, no TypeScript).
 - For server changes, ensure all SQL is parameterized and every new route has appropriate `requireAuth` / `requireAdmin` middleware.
 - Update `CHANGELOG.md` under the unreleased section if your change is user-visible.
-- The Android shell lives in `android/`; if you change web assets the maintainer will run `npx cap sync android` and rebuild the APK.
 - No DCO or CLA required.
 
 ## Translations
@@ -122,8 +121,6 @@ Do not add translations for locales you don't natively speak, and do not merge m
 The full client-side string surface is extracted as of v1.1.0: navigation, all Settings sections, Diary, Exercises, Radio, Statistics, the wizard, auth flow, the AI assistant, action sheets, toasts, dialog copy. Any new user-facing string added to the app is expected to land as a key in `en.json` in the same commit (see instrumenting guidance above); hardcoded English literals get flagged in review. `npm run i18n:check` runs against every locale file to catch missing translations and orphaned keys.
 
 Server-side strings (email subject lines, push notification bodies, AI system prompts) are not currently translatable and stay English.
-
-The Wear OS watch app isn't on Weblate yet, so its text stays English.
 
 ## Screenshots
 

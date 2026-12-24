@@ -48,11 +48,16 @@ test('a device with no answer checks nothing; one that was already using the app
   assert.match(read('../src/App.svelte'), /migrateAutoCheck\(\)/, 'runs at startup');
 });
 
-test('the browser asks this instance, not GitHub', () => {
+test('the browser asks this instance, not GitHub, and the phone app asks nobody', () => {
   const check = client.slice(client.indexOf('export async function checkForUpdate'));
-  assert.match(check, /if \(!isNative\) return await _latestViaServer/);
-  const beforeFetch = check.slice(0, check.indexOf('api.github.com'));
-  assert.ok(beforeFetch.includes('_latestViaServer'), 'the server path comes first');
+  assert.match(check, /if \(isNative\) return null;[\s\S]*?return await _latestViaServer/);
+  assert.doesNotMatch(client, /api\.github\.com/);
+});
+
+test('the server asks about RepBoard, and no release yet is an answer', () => {
+  assert.match(route, /api\.github\.com\/repos\/repboard\/repboard'/);
+  assert.match(route, /if \(res\.status === 404\) return \{ tag: '',/);
+  assert.match(route, /if \(force \|\| !checkedAtRaw \|\|/, 'and is kept for the day like any other');
 });
 
 test('setup asks, with the toggle off to begin with', () => {

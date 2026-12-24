@@ -145,7 +145,7 @@ test('checkApiCardioInput refuses what the app route would quietly drop or chang
   assert.doesNotThrow(() => checkApiCardioInput(ok));
   assert.doesNotThrow(() => checkApiCardioInput({ activity: 'Row', duration_min: 20 }));
   assert.doesNotThrow(() => checkApiCardioInput({ ...ok, distance: null, avg_hr: null, notes: null, external_id: 42 }));
-  assert.doesNotThrow(() => checkApiCardioInput({ ...ok, avg_hr: 142.3 }), 'a watch average with decimals is rounded, not refused');
+  assert.doesNotThrow(() => checkApiCardioInput({ ...ok, avg_hr: 142.3 }), 'an average with decimals is rounded, not refused');
   const refused = [
     [{ ...ok, distance_unit: 'miles' }, /distance_unit must be "km" or "mi"/],
     [{ ...ok, distance: -1 }, /distance must be a number/],

@@ -11,7 +11,7 @@
  * person's cookie. Now the browser's own
  * headers decide: Sec-Fetch-Site same-origin or none, or an Origin that is
  * the app's own address, its WebView or PUBLIC_URL, or no browser headers
- * at all (the watch, MCP, scripts, other servers).
+ * at all (MCP, scripts, other servers).
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
@@ -176,7 +176,7 @@ test('the Android app (current and older WebView origins), and clients with no b
       assert.equal(r.status, 200, `${origin} ${JSON.stringify(h)}`);
     }
   }
-  // curl, the watch, MCP clients, scripts, another Trace server (Node's fetch sends Sec-Fetch-Mode only).
+  // curl, MCP clients, scripts, another Trace server (Node's fetch sends Sec-Fetch-Mode only).
   for (const h of [{}, { 'sec-fetch-mode': 'cors', 'user-agent': 'node' }, { authorization: 'Bearer nope' }]) {
     const r = await ask(single, { method: 'PUT', path: '/api/settings', headers: { ...h, 'content-type': 'application/json' }, body: JSON.stringify({ key: 'x', value: 2 }) });
     assert.notEqual(r.status, 403, JSON.stringify(h));

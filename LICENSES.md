@@ -4,7 +4,7 @@ LiftTrace's source code is licensed under [AGPL-3.0](LICENSE). Some of the integ
 
 ## Code
 
-- **LiftTrace**: AGPL-3.0 (see [LICENSE](LICENSE)). Applies to the entire codebase in this repository including the Android app source.
+- **LiftTrace**: AGPL-3.0 (see [LICENSE](LICENSE)). Applies to the entire codebase in this repository.
 
 ## Exercise data sources
 

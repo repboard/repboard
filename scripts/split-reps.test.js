@@ -10,7 +10,7 @@
  *   sides (setReps, mirrored in src/lib/workout.js and server/lib/volume.js),
  *   which also covers sets saved before this fix;
  * - everything that writes the sides (the Diary row, the planned workout
- *   fill, the watch) keeps `reps` the weaker side, so an older app, watch or
+ *   fill) keeps `reps` the weaker side, so an older app or
  *   server reading only `reps` reads it right from now on;
  * - merging the sides keeps the weaker side, as a hold per side (#143) does;
  * - volume still counts both sides (reps_l + reps_r).
@@ -143,13 +143,6 @@ test('Trace and the Android app\'s own records read the weaker side', () => {
   const native = read('../src/lib/api-native.js');
   const recs = native.slice(native.indexOf('Mirror of accumulateRecord'), native.indexOf('async progressFor('));
   assert.match(recs, /const reps = Number\(setReps\(s\)\) \|\| 0;/);
-});
-
-test('the watch writes reps as the weaker side and picks its best set by it', () => {
-  const kt = read('../android/wear/src/main/java/com/lifttrace/app/wear/Session.kt');
-  const write = kt.slice(kt.indexOf('private fun write('), kt.indexOf('fun applyChange'));
-  assert.match(write, /s\.put\("reps", change\.countedReps\)/);
-  assert.match(kt, /done\.maxWithOrNull\(compareBy\(\{ it\.weight \}, \{ it\.countedReps \}\)\)/);
 });
 
 // ── The real server ─────────────────────────────────────────────────────

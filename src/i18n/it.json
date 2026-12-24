@@ -1264,9 +1264,7 @@
         "minimal_desc": "Un solo clic leggero allo 0",
         "gym": "Palestra",
         "gym_desc": "Conto alla rovescia con colpi bassi, tromba crescente allo 0"
-      },
-      "dnd": "Suona anche con Non disturbare",
-      "dnd_desc": "Riproduce l'avviso di fine riposo come una sveglia, al volume della sveglia, così lo senti anche con Non disturbare attivo"
+      }
     },
     "clips": {
       "label": "Clip salvate",
@@ -1369,28 +1367,14 @@
     "last_checked": "Ultimo controllo",
     "check_now": "Controlla ora",
     "checking": "Controllo…",
-    "check_failed": "Controllo aggiornamento non riuscito. Riprova tra un attimo.",
     "up_to_date": "Stai utilizzando l'ultima versione",
     "available_headline": "{version} è disponibile",
     "released": "Rilasciata {when}",
     "release_notes_heading": "Novità",
-    "no_release_notes": "Non è stata pubblicata alcuna nota di rilascio per questa build.",
     "view_on_github": "Visualizza su GitHub",
-    "download_install": "Scarica e installa",
-    "downloading": "Download in corso... {percent}%",
-    "install_starting": "Apertura del programma di installazione…",
-    "install_failed": "Installazione non riuscita. Riprova.",
     "skip_this_version": "Salta questa versione",
-    "no_apk_asset": "Questa versione non ha un file APK allegato.",
     "banner_cta": "Tocca per vedere le novità e installare.",
     "banner_view": "Visualizza",
-    "storage": {
-      "heading": "APK di aggiornamento in cache",
-      "empty": "Nessun APK in cache. La pulizia è stata eseguita correttamente.",
-      "clear_now": "Svuota ora",
-      "clearing": "Svuotamento…",
-      "cleared": "Cache svuotata."
-    },
     "server": {
       "heading": "Server",
       "headline": "Aggiornamento del server {latest} disponibile",
@@ -1422,8 +1406,7 @@
     "turn_on": "Attiva",
     "not_now": "Non ora",
     "ready_headline": "Aggiornamento pronto",
-    "ready_cta": "Ricarica per avere l'ultima versione.",
-    "install_downloaded": "Installa"
+    "ready_cta": "Ricarica per avere l'ultima versione."
   },
   "accept_invite": {
     "title": "Crea un account",
@@ -1591,9 +1574,9 @@
     "confirm_password_ph": "Reinserisci la nuova password",
     "biometric_signin": "Accedi con biometria",
     "sign_out_everywhere": "Esci ovunque",
-    "sign_out_everywhere_hint": "Tutti gli altri browser, telefoni e orologi vengono disconnessi. Questo resta connesso.",
+    "sign_out_everywhere_hint": "Tutti gli altri browser e telefoni vengono disconnessi. Questo resta connesso.",
     "sign_out_everywhere_title": "Uscire ovunque?",
-    "sign_out_everywhere_message": "Tutti gli altri browser, telefoni e orologi connessi al tuo account vengono disconnessi e devono accedere di nuovo. Un orologio accede di nuovo tramite il telefono. Questo dispositivo resta connesso. I token API continuano a funzionare: revocali in Token API.",
+    "sign_out_everywhere_message": "Tutti gli altri browser e telefoni connessi al tuo account vengono disconnessi e devono accedere di nuovo. Questo dispositivo resta connesso. I token API continuano a funzionare: revocali in Token API.",
     "signed_out_everywhere": "Disconnesso da tutti gli altri dispositivi"
   },
   "settings_about": {
@@ -1991,26 +1974,15 @@
     "split_sides": "Dividi tempi Sx/Dx",
     "merge_sides": "Unisci tempi Sx/Dx"
   },
-  "watch": {
-    "keep_awake_text": "L'orologio sta registrando tramite questo telefono"
-  },
   "rest_bar": {
     "label": "RIPOSO",
     "paused_label": "IN PAUSA",
-    "title": "Riposo",
     "next": "Prossimo: {name}",
     "add": "+{s}s",
     "add_title": "Aggiungi {s} secondi",
     "skip": "Salta riposo",
     "pause": "Pausa",
-    "resume": "Riprendi",
-    "paused": "In pausa",
-    "paused_left": "Riposo in pausa, {time} rimasti",
-    "set_of": "Serie {n} di {count} · {name}",
-    "round_of": "Giro {n} di {count} · {name}",
-    "warmup": "Riscaldamento · {name}",
-    "reps": "{n} ripetizioni",
-    "last_time": "L'ultima volta {set}"
+    "resume": "Riprendi"
   },
   "settings_api_tokens": {
     "intro_before": "I token di accesso personali permettono a un client MCP esterno (come Claude Desktop",

@@ -30,7 +30,7 @@ LiftTrace is a self-hosted weightlifting and training tracker. Your data is stor
 
 LiftTrace connects to the following external services **only when you explicitly enable them**:
 
-- **GitHub.** Update checks, off until you turn them on: setup asks, and Settings, Updates can change it at any time. When on, your server asks github.com for the latest release every few hours, and the Android app asks for the latest app version, so you hear about new features, fixes and security updates. Nothing about you, your instance or your data is sent. Set `UPDATE_CHECK=off` to keep it off whatever the setting says.
+- **GitHub.** Update checks, off until you turn them on: setup asks, and Settings, Updates can change it at any time. When on, your server asks github.com for the latest release every few hours, so you hear about new features, fixes and security updates. Nothing about you, your instance or your data is sent. Set `UPDATE_CHECK=off` to keep it off whatever the setting says.
 - **wger / free-exercise-db / exercisedb** — Exercise library data, fetched once at server startup to seed the local exercise table. Subject to each project's respective terms.
 - **Radio Browser** ([radio-browser.info](https://www.radio-browser.info/)) — Internet radio station discovery, queried when you browse stations in the Radio tab.
 - **Subsonic / Jellyfin / Plex / Emby** — Music library sources for the Radio player. You connect to your own self-hosted server with your own credentials; LiftTrace stores those credentials encrypted on your server.
@@ -45,31 +45,6 @@ Your data is retained on your server until you delete it. You can:
 - Export all your data via JSON export or full backup (ZIP)
 - Delete your account and all associated data
 - Wipe the database entirely
-
-## Android App
-
-The LiftTrace Android app stores data locally on your device in a SQLite database within the app's private data directory. When connected to a server, data syncs bidirectionally. The app requests the following permissions:
-
-- **Internet** — Server sync, exercise library lookups, radio streaming, AI chat
-- **Notifications** — Rest timer cues, scheduled workout reminders
-- **Schedule / use exact alarm** — Precise rest timer beeps even when the app is backgrounded
-- **Receive boot completed** — Re-arm scheduled reminders after device reboot
-- **Camera** — Capture custom exercise images / videos, Trace image attachments
-- **Record audio** — Hold-to-speak voice logging on the Trace FAB
-- **External storage (Android 12 and below)** — Save shared workout cards and exported backups to your Downloads folder
-- **Modify audio settings** — Adjust output for the Radio player
-- **Foreground service (media playback)** — Keep the Radio player alive when the app is backgrounded or the screen is off
-- **Biometric (fingerprint / face)** — Optional biometric unlock for the app, declared by the biometric plugin
-
-LiftTrace does **not** request Health Connect or any wearable / fitness sync permissions.
-
-### Local data at rest
-
-LiftTrace does not add its own SQLite-level encryption (e.g. SQLCipher) on top of the database. Instead, it relies on Android's built-in file-based encryption (FBE), which has been the default on every Android device since Android 7 (2016). FBE encrypts the app's private data directory using a key derived from your device PIN, password, or biometric — meaning a locked phone is already encrypted at rest, and the contents of the database are inaccessible to anyone without your unlock credential. This matches the approach used by other self-hosted lifestyle apps (Immich, Joplin, Obsidian, AnkiDroid).
-
-This means: an attacker with physical access to your *locked* device cannot read your data. An attacker with physical access to your *unlocked* device can read it — but they could also simply open the app. If your threat model includes nation-state-level adversaries with extended access to your unlocked device, no workout tracker (and few apps in any category) will protect you, and you should be using a hardened device profile separate from this app.
-
-The local database is the same database used by all your data: workouts, exercises, settings, AI chat history. Full backups (ZIP exports) are also unencrypted by default — keep them in trusted storage if you back up off-device.
 
 ## Children's Privacy
 

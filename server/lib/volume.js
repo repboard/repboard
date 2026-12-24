@@ -81,8 +81,8 @@ export function isRepSet(exercise, set) {
 /**
  * An Alternating hold timed per side (issue #143): `duration_l_sec` and
  * `duration_r_sec`, with `duration_sec` holding the shorter side, so every
- * reader that knows only `duration_sec` (records, charts, an older app, the
- * watch, an older server) reads the weaker side's hold. Mirrored in
+ * reader that knows only `duration_sec` (records, charts, an older app or
+ * server) reads the weaker side's hold. Mirrored in
  * server/lib/volume.js and src/lib/workout.js, run through the same cases by
  * scripts/hold-sides.test.js.
  *
@@ -97,7 +97,7 @@ export function sideHoldSec(l, r) {
 /**
  * The sides of a hold timed per side, { l, r } in seconds, or null for a
  * single hold. A set whose `duration_sec` is no longer what its sides give
- * was changed by an app, watch or server that knows only `duration_sec`:
+ * was changed by an app or server that knows only `duration_sec`:
  * that newer single time is the one shown, and the sides it did not know
  * about stay on the set untouched.
  */

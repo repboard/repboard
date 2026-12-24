@@ -6,17 +6,15 @@
  *   'book'     the fold runs top to bottom; start/end are x positions
  *   'tabletop' the fold runs side to side;  start/end are y positions
  *
- * The Android app gets this from the Fold plugin (Jetpack WindowManager). A
- * browser that supports the Viewport Segments API reports it the same way.
+ * From the browser's Viewport Segments API, where it has one.
  * The <html> element gets fold-book or fold-tabletop and --fold-start/--fold-end.
  */
 import { writable } from 'svelte/store';
-import { isNative } from './platform.js';
 
 export const fold = writable(null);
 
-import { foldFromFeatures, foldFromSegments } from './fold-core.js';
-export { foldFromFeatures, foldFromSegments };
+import { foldFromSegments } from './fold-core.js';
+export { foldFromSegments };
 
 function apply(next) {
   const root = document.documentElement;
@@ -31,18 +29,9 @@ function apply(next) {
 }
 
 let started = false;
-export async function initFold() {
+export function initFold() {
   if (started || typeof window === 'undefined') return;
   started = true;
-  if (isNative) {
-    try {
-      const { registerPlugin } = await import('@capacitor/core');
-      const Fold = registerPlugin('Fold');
-      await Fold.addListener('change', (data) => apply(foldFromFeatures(data)));
-      apply(foldFromFeatures(await Fold.getState()));
-    } catch { /* an older app build without the plugin */ }
-    return;
-  }
   if (window.viewport && 'segments' in window.viewport) {
     const read = () => apply(foldFromSegments(window.viewport.segments));
     window.addEventListener('resize', read);

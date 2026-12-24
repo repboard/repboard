@@ -32,25 +32,6 @@ vite.config.ts.timestamp-*
 *.xls
 *.csv
 
-# Android / Capacitor build artifacts
-android/app/build/
-android/build/
-android/.gradle/
-android/local.properties
-android/captures/
-android/app/release/
-android/app/debug/
-android/keystore.properties
-*.keystore
-*.jks
-# Renamed release APKs that get dropped into the repo root for GitHub
-# Release uploads. Never want these in git history.
-lifttrace-*.apk
-android/app/src/main/assets/public/
-android/app/src/main/assets/capacitor.config.json
-android/app/src/main/assets/capacitor.plugins.json
-android/capacitor-cordova-android-plugins/
-
 # Editor swap files, local notes, linked node_modules
 *.kate-swp
 CLAUDE.md

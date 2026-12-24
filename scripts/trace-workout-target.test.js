@@ -424,7 +424,7 @@ test('a set unticked while the save that ticked it is still on its way stays unt
   assert.equal(rows.find(r => r.id === 2).exercises[0].sets[0].completed, false);
 });
 
-test("a refresh bringing the watch's tick while a Diary edit waits keeps both", async () => {
+test("a refresh bringing another device's tick while a Diary edit waits keeps both", async () => {
   day();
   rows[1].exercises[0].sets.push({ uuid: 'y1', reps: 8, weight: 60, completed: false });
   await store.loadWorkout(DAY);
@@ -432,14 +432,14 @@ test("a refresh bringing the watch's tick while a Diary edit waits keeps both", 
   const shown = get(store.todayLog);
   // The Diary ticks set 1; its save waits out the debounce.
   store.saveWorkout(DAY, { ...shown, exercises: shown.exercises.map((e, i) => (i ? e : { ...e, sets: e.sets.map((x, j) => (j ? x : { ...x, completed: true })) })) }).catch(() => {});
-  // Meanwhile the watch ticks y1, and a refresh shows it here.
+  // Meanwhile another device ticks y1, and a refresh shows it here.
   rows[1].exercises[0].sets.find(x => x.uuid === 'y1').completed = true;
   rows[1].updated_at = '2099-01-01 00:00:00';
   await store.loadWorkout(DAY, { preferFresher: true });
   await new Promise(r => setTimeout(r, 450));
   const sets = rows.find(r => r.id === 2).exercises[0].sets;
   assert.equal(sets[0].completed, true, "the Diary's tick");
-  assert.equal(sets.find(x => x.uuid === 'y1').completed, true, "and the watch's");
+  assert.equal(sets.find(x => x.uuid === 'y1').completed, true, "and the other device's");
 });
 
 test('a change queued with no connection is still listed by the next save, until one reaches the server', async () => {
@@ -492,8 +492,8 @@ test('a save the server refused does not shut out the refreshes after it', async
     store.saveWorkout(DAY, { ...get(store.todayLog), name: 'Refused' }).catch(() => {});
     await new Promise(r => setTimeout(r, 450));
   } finally { globalThis.fetch = real; }
-  rows[1].name = 'From the watch';
+  rows[1].name = 'From the phone';
   rows[1].updated_at = '2099-01-01 00:00:00';
   await store.loadWorkout(DAY, { preferFresher: true });
-  assert.equal(get(store.todayLog).name, 'From the watch');
+  assert.equal(get(store.todayLog).name, 'From the phone');
 });

@@ -7,14 +7,14 @@
  * second side had to be timed by hand. Now:
  * - a set keeps `duration_l_sec` and `duration_r_sec`, and `duration_sec`
  *   is the shorter side, so records (the longest hold tracks the weaker
- *   side), charts, an older app, the watch and an older server read it
+ *   side), charts, an older app and an older server read it
  *   unchanged;
  * - a set changed to one time by something that knows only duration_sec
  *   reads as that time, and the sides stay on it untouched;
  * - the hold timer runs lead-in, left, a switch countdown, right; stopping
  *   in each phase writes what was held and ticks only a full set;
  * - the REST API, MCP, Trace, the CSV export and the rest notification
- *   carry the sides; the watch keeps them.
+ *   carry the sides.
  *
  * The first half runs the pure modules; the second the real server on a
  * scratch database.
@@ -182,17 +182,14 @@ test('the Last row, the summary and exercise history show a hold per side as bot
   assert.equal(client.fmtSetLabel({ set_type: 'time' }, { duration_sec: 50, duration_l_sec: 45, duration_r_sec: 40 }), '0:50');
 });
 
-test('the rest notification and "last time" show a hold per side as both times', async () => {
-  const { nextUp, setWords } = await import('../src/lib/rest-next.js');
+test('what comes next carries a hold per side as both times', async () => {
+  const { nextUp } = await import('../src/lib/rest-next.js');
   const ex = sidePlank([
     { uuid: 'a', completed: true, duration_sec: 40, duration_l_sec: 45, duration_r_sec: 40 },
     { uuid: 'b', completed: false, duration_sec: 40, duration_l_sec: 45, duration_r_sec: 40 },
   ]);
   const next = nextUp([ex], 0);
   assert.deepEqual([next.durationL, next.durationR], [45, 40]);
-  assert.equal(setWords(next, { timed: true }), '0:45 / 0:40');
-  assert.equal(setWords(ex.sets[0], { timed: true }), '0:45 / 0:40', 'a raw set from history');
-  assert.equal(setWords({ duration_sec: 50, duration_l_sec: 45, duration_r_sec: 40 }, { timed: true }), '0:50');
 });
 
 test('Trace sees both sides and logs them, with duration_sec the shorter side', () => {
@@ -262,15 +259,6 @@ test('the card times an Alternating hold per side and applies the result through
   for (const k of ['side_left', 'side_right', 'switch_sides', 'switch_ready', 'skip_switch', 'left_held', 'sides_held', 'left_only_held', 'left_time', 'right_time', 'split_sides', 'merge_sides']) {
     assert.ok(en.hold_timer[k], `hold_timer.${k}`);
   }
-});
-
-test('the watch reads the sides and keeps them on what it writes', () => {
-  const kt = read('../android/wear/src/main/java/com/lifttrace/app/wear/Session.kt');
-  assert.match(kt, /durationLeft = if \(s\.isNull\("duration_l_sec"\)\) null/);
-  assert.match(kt, /durationLeft = existing\?\.durationLeft,/);
-  // write() puts only what it knows onto the set the server holds.
-  const write = kt.slice(kt.indexOf('private fun write('), kt.indexOf('fun applyChange'));
-  assert.doesNotMatch(write, /duration_l_sec|remove\(/);
 });
 
 // ── The real server ─────────────────────────────────────────────────────
@@ -373,7 +361,7 @@ test('REST and MCP log_set take both sides, store duration_sec as the shorter, a
   assert.equal(recs.find(x => Number(x.exercise_id) === ex.side).maxDuration, 50);
 });
 
-test('an older app, watch or server keeps the sides: a tick or edit by spreading, and one time reads as that time', opts, async () => {
+test('an older app or server keeps the sides: a tick or edit by spreading, and one time reads as that time', opts, async () => {
   const D = '2026-11-03';
   await rest('POST', `/workouts/${D}/sets`, { exercise_id: ex.side, duration_l_sec: 45, duration_r_sec: 40, completed: false });
   const w = (await app('GET', `/api/workout/${D}`)).workout;

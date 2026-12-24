@@ -29,8 +29,8 @@
  *      broken. So this reloads the page itself rather than trusting the
  *      handover to arrive.
  *
- * On native (Capacitor) this is a no-op: the APK path is what matters
- * there, and there is no bundle to swap.
+ * On native (Capacitor) this is a no-op: an app store updates
+ * the app, and there is no bundle to swap.
  */
 import { writable } from 'svelte/store';
 import { isNative } from './platform.js';

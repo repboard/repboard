@@ -5,18 +5,15 @@
  * Everywhere signs every session out (server/lib/session-version.js). The
  * device that made the change gets a new session in the same answer
  * (`session`: { token, csrf }), and adoptSession() puts it where this app
- * keeps its sign-in: the Android app's token (and the copy biometric unlock
- * keeps), a paired watch's (it is handed the new one), the browser's CSRF
- * token (the server set the new cookie). A watch on a phone that was signed
- * out has its token refused, keeps what it logged, and takes the phone's
- * next token once the phone signs in again.
+ * keeps its sign-in: the phone app's token (and the copy biometric unlock
+ * keeps), or the browser's CSRF token (the server set the new cookie).
  *
  * Every other device is told 401 with `session_ended` from then on.
  * endSessionHere() takes it to the sign-in page with a plain message
  * (stores/auth.js sessionEnded). Nothing waiting to go up is dropped: the
  * browser's queue is kept under the account (lib/offline-api.js), the
- * Android app's unsent changes stay on the phone (lib/local-account.js) and
- * a watch's on the watch, and all go up at the account's next sign-in.
+ * phone app's unsent changes stay on the phone (lib/local-account.js), and
+ * both go up at the account's next sign-in.
  */
 import { isNative, getServerUrl } from './platform.js';
 
@@ -31,8 +28,6 @@ export async function adoptSession(session) {
       const { readSavedToken, saveTokenForBiometric } = await import('./biometric.js');
       if (await readSavedToken()) await saveTokenForBiometric(session.token);
     } catch { /* no biometric unlock */ }
-    // A paired watch uses the phone's token: it gets the new one.
-    import('./wear-pairing.js').then(({ pairWatch }) => pairWatch()).catch(() => {});
   }
   if (typeof session.csrf === 'string' && session.csrf) {
     try { localStorage.setItem('lt:csrf', session.csrf); } catch { /* no storage */ }

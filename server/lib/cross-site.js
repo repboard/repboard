@@ -26,13 +26,13 @@
  * So a change (any method but GET, HEAD and OPTIONS) is let through when:
  *   1. Sec-Fetch-Site is 'same-origin' or 'none'; or
  *   2. Origin is one the app already allows for CORS (lib/cors.js: its
- *      Android WebView, PUBLIC_URL's address), or exactly this request's
+ *      phone app's WebView, PUBLIC_URL's address), or exactly this request's
  *      own address: the scheme and host it came in on, as a reverse proxy
  *      reports them (X-Forwarded-Proto, X-Forwarded-Host) or as the Host
  *      header says (the web app over plain http on a LAN sends no
  *      Sec-Fetch-Site); or
  *   3. it carries neither header: it isn't from a browser page (the
- *      Android app's native code, the watch apps, MCP clients, scripts,
+ *      phone app's native code, MCP clients, scripts,
  *      another Trace server). A browser always sends Origin on these
  *      methods, so a page can't pass this way.
  * Anything else gets a 403 and one warning in the log per address (at

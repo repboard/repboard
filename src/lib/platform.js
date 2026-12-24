@@ -175,7 +175,7 @@ export function iconUrl(path) {
 // WebView's own origin — historically https://localhost, now
 // https://app.lifttrace.local after the hostname flip for password-
 // manager identity. Any absolute URL that begins with this origin is
-// already a bundled asset served from the APK.
+// already a bundled asset in the app.
 const _webviewOrigin = typeof window !== 'undefined' ? window.location.origin : '';
 
 export function resolveAssetUrl(path) {

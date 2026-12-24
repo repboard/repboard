@@ -1,7 +1,7 @@
 /**
  * App icon shortcuts (from TraceApps/nutritrace#278): Start Workout and Log
- * Weight, from Android's launcher (res/xml/shortcuts.xml, lifttrace://new/…)
- * and the installed web app (the manifest's shortcuts, ./#/?new=…).
+ * Weight, from the installed web app (the manifest's shortcuts, ./#/?new=…)
+ * and a phone app's link (lifttrace://new/…).
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -78,36 +78,6 @@ test('the installed web app lists the two shortcuts, in order', () => {
     assert.equal(shortcutFromQuery(m[3].split('?')[1]), m[3].split('=')[1]);
     assert.ok(existsSync(new URL('../public/' + m[4], import.meta.url)), m[4]);
   }
-});
-
-test('Android\'s shortcuts.xml: ids, labels, icons and explicit intents', () => {
-  const xml = read('../android/app/src/main/res/xml/shortcuts.xml');
-  const strings = read('../android/app/src/main/res/values/strings.xml');
-  const blocks = [...xml.matchAll(/<shortcut\b([\s\S]*?)<\/shortcut>/g)].map(m => m[1]);
-  const ids = [];
-  const labels = [];
-  for (const b of blocks) {
-    const attr = n => (new RegExp(`android:${n}="([^"]*)"`).exec(b) || [])[1];
-    ids.push(attr('shortcutId'));
-    assert.equal(attr('enabled'), 'true');
-    const label = /^@string\/(\w+)$/.exec(attr('shortcutShortLabel'))?.[1];
-    const text = new RegExp(`<string name="${label}">([^<]+)</string>`).exec(strings)?.[1];
-    assert.ok(text && text.length <= 25, `${label} exists and fits a launcher's short label`);
-    labels.push(text);
-    const icon = /^@drawable\/(\w+)$/.exec(attr('icon'))?.[1];
-    assert.match(read(`../android/app/src/main/res/drawable/${icon}.xml`), /<vector[\s\S]*android:viewportWidth="24"[\s\S]*<path android:fillColor="@android:color\/white" android:pathData="M[^"]+" \/>/);
-    assert.equal(attr('action'), 'android.intent.action.VIEW');
-    assert.equal(attr('targetPackage'), 'com.lifttrace.app');
-    assert.equal(attr('targetClass'), 'com.lifttrace.app.AppShortcutActivity', 'through the pass-through activity (app-shortcut-activity.test.js)');
-    assert.equal(shortcutFromAppLink(parseAppLink(attr('data'))), attr('shortcutId'));
-  }
-  assert.deepEqual(ids, SHORTCUT_KINDS);
-  assert.deepEqual(labels, ['Start Workout', 'Log Weight']);
-  const manifest = read('../android/app/src/main/AndroidManifest.xml');
-  assert.match(manifest, /<category android:name="android.intent.category.LAUNCHER" \/>\s*<\/intent-filter>\s*<meta-data android:name="android.app.shortcuts" android:resource="@xml\/shortcuts" \/>/);
-  const browsable = manifest.match(/<intent-filter[^>]*>(?:(?!<\/intent-filter>)[\s\S])*BROWSABLE(?:(?!<\/intent-filter>)[\s\S])*<\/intent-filter>/g) || [];
-  assert.ok(browsable.length);
-  for (const f of browsable) assert.doesNotMatch(f, /android:host="new"/);
 });
 
 test('the app routes a shortcut link to the Diary, which opens it on today', () => {

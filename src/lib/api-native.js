@@ -604,7 +604,7 @@ const Workout = {
 
     // A save that says what it changed (the Diary's, stores/workout.js)
     // merges set by set with what is stored, as the server does, so a set
-    // the watch saved through this phone a moment ago (#156) isn't put back
+    // a sync brought in a moment ago (#156) isn't put back
     // by a Diary showing an older copy. One that doesn't say replaces, as before.
     let exercisesToStore = exercises;
     if (existing && body.changed_uuids && Array.isArray(body.exercises)) {

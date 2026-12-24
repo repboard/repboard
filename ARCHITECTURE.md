@@ -8,7 +8,7 @@ house conventions that aren't obvious from reading the source.
 
 - **Frontend:** Svelte 5 (compat mode: `runes: false` + `componentApi: 4`), Vite 6, svelte-spa-router v4 (hash routing)
 - **Server:** Node + Express 5, better-sqlite3, bcryptjs 3
-- **Mobile:** PWA + Capacitor 8 (Android)
+- **Mobile:** PWA. The app code also runs inside Capacitor 8 (on-device storage, sync, notifications), kept for an iOS app; there is no phone app to build today
 - **Deploy:** `docker compose up -d`, serves on port 3002 (host and container)
 - **License:** AGPL-3.0
 
@@ -18,8 +18,8 @@ The important reads:
 
 - `src/App.svelte`, root, all routes wired here
 - `src/lib/api.js` (via `src/lib/apiFetch.js` interceptor), routes API calls between HTTP and native SQLite per platform
-- `src/lib/db-native.js`, on-device SQLite for Android local mode
-- `src/lib/sync.js`, push/pull orchestrator for Android server mode
+- `src/lib/db-native.js`, on-device SQLite for the phone app's local mode
+- `src/lib/sync.js`, push/pull orchestrator for the phone app's server mode
 - `src/lib/sync-refresh.js`, what a pull changed (`lt:sync-complete` carries `kinds`) and `onSyncChanges(fn, kinds)`, which an open page uses to read its rows again; `onComeBack(fn)` for a page read from the server, read again when the app or window is back in front
 - `src/stores/workout.js`, `currentDate`, `todayLog`, `saveWorkout`
 - `src/stores/player.js`, music player state (Radio + library)
@@ -27,7 +27,6 @@ The important reads:
 - `server/routes/`, Express handlers, one file per entity
 - `src/routes/`, top-level Svelte page components
 - `src/components/settings/`, one file per settings section
-- `android/wear/src/main/java/com/lifttrace/app/wear/`, the Wear OS app: `Session.kt` (every decision the watch makes on its own, pure data in and out, unit-tested), `WearStore.kt` (state plus the outbox), `Pairing.kt` (prefs, cache and the Wearable Data Layer), `LiftApi.kt` (the same day read and written as everywhere else)
 
 Everything else is discoverable with `grep` and `ls`.
 
@@ -87,7 +86,7 @@ trained.
 
 ### Whose "today" it is
 
-The app sends its time zone with `GET /api/settings`, and the Android app
+The app sends its time zone with `GET /api/settings`, and the phone app
 with every sync pull; the server keeps the account's last valid zone
 in its `timezone` setting (`server/lib/user-zone.js`, written only when it
 changes, and a different zone only once the one kept is 12 hours old, so two
@@ -167,30 +166,12 @@ what enables background auto-advance. Pause detection at queue end
 is explicit because MSE keeps the source open past buffer exhaustion
 (the audio element never fires `ended`).
 
-### Unified Android player
+### Trace frequency visualizer
 
-Radio and library tracks both flow through the native
-`RadioPlayerPlugin` + `RadioPlaybackService` (Media3 ExoPlayer +
-MediaSession). One session, one notification. Lockscreen swaps
-`[Stop]` (radio) and `[Prev | Next | Stop]` (library) via
-`setCustomLayout` + JS `setLibraryLayout(boolean)`. Web path
-unchanged (still `<audio>` + MSE + Web Media Session API).
-
-### Trace frequency visualizer (two-path)
-
-Web: `getAudioForAnalyser()` in `player.js` returns the module-level
+`getAudioForAnalyser()` in `player.js` returns the module-level
 `<audio>` element; Trace creates a Web Audio `AnalyserNode`
 (`fftSize=64`, `smoothingTimeConstant=0.75`) connected to it and
 reads 32 frequency bins per RAF tick.
-
-Android: `<audio>` doesn't see ExoPlayer's output, so
-`FftAudioProcessor.java` taps PCM inside ExoPlayer's audio sink,
-applies a Blackman window, runs a 64-point FFT, smooths magnitudes
-on the linear scale BEFORE dB conversion, and emits via the `fft`
-plugin event at ~60Hz. JS-side `_onNativeFft` writes into
-`_targetBars`; a separate `_renderTick` RAF loop eases `_displayBars`
-toward target at `RENDER_LERP=0.08` per frame so the SVG ring stays
-fluid even when the WebView's render pipeline jitters.
 
 ### Radio station CORS proxy
 
@@ -281,12 +262,12 @@ a short exact-name list, so a built-in that is naturally distance-based
 (rower, sled, carry) starts that way only for someone who never logged it;
 the Diary reads the last session for this even with Auto-Fill off. Sets are
 JSON inside `workout_log.exercises`, and every client edits a set by
-spreading it, so an app or watch from before a kind existed keeps its field
+spreading it, so an app from before a kind existed keeps its field
 untouched; it shows the set as reps.
 
 An Alternating hold can be timed per side (issue #143): `duration_l_sec` and
 `duration_r_sec` on the set, with `duration_sec` always the shorter side
-(`sideHoldSec`), so records, PR badges, charts, an older app, the watch and an
+(`sideHoldSec`), so records, PR badges, charts, an older app and an
 older server read the weaker side without knowing about sides. `holdSides`
 (in `src/lib/workout.js` and `server/lib/volume.js`, held together by
 `scripts/hold-sides.test.js`) treats a set as per side only while its
@@ -305,34 +286,9 @@ before this rule kept `reps` at whatever it was when the set was split, so
 by `scripts/split-reps.test.js`) gives the weaker of the sides a set has and
 `reps` only for a set without them. Records, PR badges, the estimated 1RM,
 charts, Trace and the API read `setReps`; volume still counts both sides
-(`setVolume`). Writers (the Diary row, the planned workout fill, the watch)
-also keep `reps` the weaker side, for an older app or watch that reads only
+(`setVolume`). Writers (the Diary row, the planned workout fill)
+also keep `reps` the weaker side, for an older app that reads only
 `reps`. Stored history is not rewritten.
-
-### The watch is a client, not a satellite
-
-`android/wear` is a standalone Wear OS app that talks to the server itself
-over the same REST routes the phone and browser use: it reads one day and
-writes one day, so the merge on the server is the one already in use. The
-phone hands over the address and a token through the Wearable Data Layer and
-nothing is typed on the watch. Both APKs must carry the same package name and
-signing certificate or the Data Layer silently carries nothing.
-
-Four paths cross the Data Layer, each one record per device, each stamped by
-the clock of whoever wrote it, newest wins, and a deletion is the Data Layer
-tidying up after a device rather than a signal to act on:
-
-- `/lifttrace/pairing`, the server address and token
-- `/lifttrace/timer`, the session stopwatch
-- `/lifttrace/rest`, the rest between sets
-- `/lifttrace/awake`, written by the watch whenever its app opens, and the
-  gate the phone reads before sending a rest: a watch on a charger in another
-  room should not be woken for one, let alone buzz
-
-Anything that has to happen with the app off the screen is an AlarmManager
-exact alarm carrying a deadline, never something counting; anything repeating
-on screen is inside `repeatOnLifecycle(RESUMED)`. Both rules exist because
-breaking either one was measurable in the battery stats.
 
 ### The web app works offline
 
@@ -340,7 +296,7 @@ breaking either one was measurable in the battery stats.
 screen needed changing. Online, every call goes to the server and the answer
 is kept in an IndexedDB mirror. With no server, the mirror answers reads, and
 writes go into an outbox that shows at once and is replayed later against the
-same routes the Android app replays its queue against, so the server merges a
+same routes the phone app replays its queue against, so the server merges a
 browser's edits exactly as it merges a phone's. New rows get temporary ids
 mapped to real ones after they go up, and creates carry a `client_key`, as
 the phone's do (a cardio session, an exercise, a new
@@ -391,7 +347,7 @@ skips the coaching data and photos in the backup.
 
 ### Private media is never under /uploads
 
-`/uploads` is mounted ahead of the auth check so an Android WebView `<img>`
+`/uploads` is mounted ahead of the auth check so a WebView `<img>`
 can load it without a header, which makes anything there readable by URL.
 Set videos (`server/lib/set-media.js`) therefore live in a directory kept out
 of that mount and are streamed through a route that checks the owner. The
@@ -407,22 +363,22 @@ the request's Host headers, which the sender controls.
 
 ### Only the app's own addresses get CORS
 
-`server/lib/cors.js` (identical in all four Trace apps) decides which pages
+`server/lib/cors.js` decides which pages
 on another address may call the API with the person's sign-in. Allowed: the
-Android app's WebView (`https://app.lifttrace.local`, and
+phone app's WebView (`https://app.lifttrace.local`, and
 `https://localhost` from versions before it) and the address in
 `PUBLIC_URL`, each compared whole: scheme, host and port. Anything else gets
 no CORS headers. The web app calls its own address, which needs none;
-the API, MCP and the watch app send no Origin.
+the API and MCP send no Origin.
 
 ### Changes from another site are refused
 
-`server/lib/cross-site.js` (identical in all four Trace apps) runs before
+`server/lib/cross-site.js` runs before
 every route: a request that changes something (any method but GET, HEAD and
 OPTIONS) passes only when the browser's `Sec-Fetch-Site` is `same-origin` or
 `none`, or its `Origin` is one CORS allows (above) or exactly the request's
 own address (from `X-Forwarded-Proto` and `X-Forwarded-Host`, or Host), or
-it carries neither header (the Android app's native code, the watch app,
+it carries neither header (the phone app's native code,
 MCP, the API, scripts, other servers). Browsers always send `Origin` on
 these methods (`null` from a sandboxed frame or a page that sends no
 referrer), and a page can't change it, so a page on any other address, on
@@ -446,8 +402,8 @@ accounts.
 `server/lib/update-check.js`: a fresh database asks in the setup wizard and
 checks nothing until someone says yes; a database that already had accounts
 keeps checking, as it did before. `UPDATE_CHECK=off` wins over the setting.
-Browsers ask the server, which asks GitHub (cached 24 hours); the Android app
-asks GitHub itself, only once it was told yes on that phone.
+Browsers ask the server, which asks GitHub for RepBoard's latest release
+(cached 24 hours). The phone app never asks.
 
 ### Security posture
 
@@ -465,9 +421,12 @@ asks GitHub itself, only once it was told yes on that phone.
 - JWT_SECRET refuse-to-start in production if unset
 - Changes from another site refused (`server/lib/cross-site.js`, above)
 
-## Android Local Mode
+## Phone App Local Mode
 
-LiftTrace on Android runs **standalone (offline-only)** or
+There is no phone app to build today: the Android project was removed, and this
+code is kept, and tested (`scripts/android-sync.test.js`), for an iOS one.
+
+Inside Capacitor the app runs **standalone (offline-only)** or
 **server-connected** at the user's choice. First-launch wizard at
 `src/routes/NativeSetup.svelte` picks the mode; Settings, then Mode,
 changes it later.
@@ -626,13 +585,9 @@ changes it later.
 - **Image cache:** `src/lib/image-cache.js` downloads exercise media
   via Filesystem to `Directory.Data/lifttrace-images/`,
   `resolveAssetUrl()` swaps in local `file://` URIs synchronously
-- **WorkManager:** `android/app/src/main/java/com/lifttrace/app/{WorkerScheduler,ReminderWorker}.java`
-  optional 15-min periodic worker for native reminders. Off by
-  default (gated by `_USE_NATIVE_WORKER` setting); the JS
-  LocalNotifications path is the default
 - **Settings gating in local mode:** User Management, Email/SMTP,
   Full Backup, Catalog, Workout Import all hidden. `SettingsMode`
-  shows mode + sync status + WorkManager toggle
+  shows mode + sync status
 - **Service worker disabled in Capacitor:** `index.html` unregisters
   any existing SW and no-ops `register` when
   `Capacitor.isNativePlatform()`
@@ -643,7 +598,7 @@ changes it later.
 - **Auth cookie:** `lt_token`
 - **Runtime config:** `__LT_CONFIG__` injected on `window`
 - **Deep-link scheme:** `lifttrace://`
-- **Android app id:** `com.lifttrace.app`
+- **App id:** `com.lifttrace.app`
 - **Comments:** state the non-obvious constraint or say nothing.
   Skip comments that restate the next line
 
@@ -658,20 +613,11 @@ Profile, Reset Password, Accept Invite, and the inline enable-user-management fl
 ```bash
 npm run dev                    # local dev server
 npm run build                  # PWA build to dist/
-npm run android:debug          # vite build + cap sync + assembleDebug
-npm run android:open           # open android/ in Android Studio
-npm run android:run            # build, sync, and install on connected device
 ```
-
-`android/keystore.properties` (gitignored) configures release
-signing. See `keystore.properties.example` for the format. Debug and
-release builds sign with the shared TraceApps keystore so swapping
-between them doesn't trigger Android's signature-mismatch reinstall
-(which wipes the local SQLite DB).
 
 ## Related Docs
 
 - [`ROADMAP.md`](ROADMAP.md), what's planned, what's shipped
 - [`CHANGELOG.md`](CHANGELOG.md), per-release notes
 - [`CONTRIBUTING.md`](CONTRIBUTING.md), how to open a PR
-- [`DEPLOY.md`](DEPLOY.md), full deployment guide (reverse proxies, Cloudflare Tunnel, Docker secrets, Android HTTPS paths)
+- [`DEPLOY.md`](DEPLOY.md), full deployment guide (reverse proxies, Cloudflare Tunnel, Docker secrets)

@@ -61,7 +61,7 @@ body:
       - Cover art:
       - Playback without gaps:
       - Now playing info:
-      - Background playback and lock screen controls on Android:
+      - Background playback and lock screen controls:
   validations:
     required: false
 - type: textarea

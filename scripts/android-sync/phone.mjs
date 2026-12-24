@@ -315,7 +315,7 @@ const scenarios = {
     const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     await web('phone', 'PUT', `/api/workout/${today}`, { name: 'Legs', exercises: [{ exercise_name: 'Squat', sets: [{ weight: 100, reps: 5, completed: true }] }] });
     await syncNow();
-    // Finished on the watch since: the phone's copy still says not finished.
+    // Finished on another device since: the phone's copy still says not finished.
     const w0 = (await web('phone', 'GET', `/api/workout/${today}`)).workout;
     await web('phone', 'PUT', `/api/workout/${today}`, { ...w0, completed: 1 });
     const queued = async () => (await q(`SELECT COUNT(*) AS n FROM sync_queue`))[0].n;
@@ -337,7 +337,7 @@ const scenarios = {
   },
   // The phone sends its own pushes (a finished workout, a PR) straight to the
   // push service, with the settings chosen in Settings; the server sends the
-  // same notification for the web app (/api/notify) and the watch.
+  // same notification for the web app (/api/notify).
   async phonePush() {
     me();
     const { createServer: http } = await import('node:http');
@@ -396,12 +396,11 @@ const scenarios = {
       queued: (await queued()) - before, shown: (globalThis.__shown || []).map(n => n.title),
     };
   },
-  // The watch finishes a workout (its save says so, and the server sends the
-  // Workout Complete push), while the phone still shows its copy from before
-  // and the person taps Finish there too: the phone's save is answered as
-  // not the one that finished it, and the phone doesn't say it again. Then a
-  // workout the phone finishes itself: said once, by the phone.
-  async watchThenPhoneFinish() {
+  // Another device finishes a workout while the phone still shows its copy
+  // from before and the person taps Finish there too: the phone's save is
+  // answered as not the one that finished it, and the phone doesn't say
+  // Workout Complete. Then a workout the phone finishes itself: said once.
+  async otherThenPhoneFinish() {
     me();
     const { createServer: http } = await import('node:http');
     const got = [];
@@ -434,13 +433,12 @@ const scenarios = {
     const day1 = '2026-10-20', day2 = '2026-10-21';
     await web('phone', 'PUT', `/api/workout/${day1}`, { name: 'Pull', exercises: [{ uuid: 'e1', exercise_id: 1, exercise_name: 'Row', sets: sets(false) }] });
     await syncNow();
-    // The watch finishes it (WearStore.kt: finished_on, and the fields it changed).
+    // The other device finishes it, saying which fields it changed.
     const r = await realFetch(`${process.env.LT_SERVER}/api/workout/${day1}`, {
       method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokens.phone}`, 'X-Changed-Fields': 'completed' },
-      body: JSON.stringify({ name: 'Pull', completed: 1, finished_on: 'watch', exercises: [{ uuid: 'e1', exercise_id: 1, exercise_name: 'Row', sets: sets(true) }] }),
+      body: JSON.stringify({ name: 'Pull', completed: 1, exercises: [{ uuid: 'e1', exercise_id: 1, exercise_name: 'Row', sets: sets(true) }] }),
     });
-    const watchAnswer = await r.json();
-    const watch = await arrived();
+    const other = await r.json();
     const stale = await finishOnPhone(day1);
     const staleTitles = await arrived();
     // A workout only the phone finishes.
@@ -449,7 +447,7 @@ const scenarios = {
     const own = await finishOnPhone(day2);
     const ownTitles = await arrived();
     box.close();
-    return { watchFinished: watchAnswer.finished ?? null, watch, stale, staleTitles, own, ownTitles };
+    return { otherFinished: other.finished ?? null, stale, staleTitles, own, ownTitles };
   },
   // Settings deleted on the server (DELETE /api/settings) while the phone,
   // offline, changed one setting before it and another after it: once it

@@ -67,7 +67,7 @@ test('the phone sets these one-off reminders and sets them again when training c
   assert.doesNotMatch(notif, /_dailyAt/, 'no daily repeating Workout, Streak or Rest alarm');
   assert.match(notif, /const mine = new Set\(\[REMINDER_IDS\.workout, REMINDER_IDS\.streakAtRisk, REMINDER_IDS\.restDay\]\)/, 'the old repeating alarms are still cancelled');
   const app = read('../src/App.svelte');
-  assert.match(app, /\['lt:training-changed', 'lt:watch-saved'\]/);
+  assert.match(app, /addEventListener\('lt:training-changed', rescheduleRemindersSoon\)/);
   // A sync sets them again only when it brought something, or after half an hour (#169),
   // and app start doesn't wait for them before the sign-in check.
   assert.match(app, /if \(!e\.detail\?\.changed && Date\.now\(\) - _remindersSyncedAt < 30 \* 60 \* 1000\) return;/);

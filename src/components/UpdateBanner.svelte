@@ -4,12 +4,9 @@
    * update. Renders in App.svelte, above the page content, on every
    * screen post-login.
    *
-   * Platforms:
-   *   Android: shows APK-update banner (deep-links to Settings → Updates
-   *            for install action).
-   *   PWA:     shows PWA-bundle-update banner when a new service worker
-   *            is ready (tap "Reload" activates it) — see App.svelte's
-   *            SW hook for the trigger.
+   * The web app shows it when a new service worker is ready (tap "Reload"
+   * activates it; see App.svelte's SW hook for the trigger), and to an admin
+   * when the server is behind a release.
    *
    * Server-update banner (admin only) lives inside SettingsUpdates
    * rather than at the app top, to avoid nagging admins on every screen.
@@ -23,24 +20,14 @@
   import { _ } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
   import { push } from 'svelte-spa-router';
-  import { isNative } from '../lib/platform.js';
   import { portal } from '../lib/portal.js';
   import {
     checkForUpdate, getAutoCheck,
     updateAvailable, dismissForVersion, refreshUpdateAvailableStore,
   } from '../lib/updates.js';
   import { pwaUpdateReady, applyPwaUpdate } from '../lib/pwa-update.js';
-  import {
-    isUpdateNotificationPermissionGranted, showUpdateNotification,
-  } from '../lib/notifications.js';
-
-  // Remembers which version we already posted the OS notification for
-  // so we don't re-post on every app open (re-posting with the same ID
-  // replaces the notification and resets the user's dismissal).
-  const NOTIFIED_KEY = 'lt_updates_notified_version';
-
   // Two triggers can raise the banner:
-  //  1. A GitHub-tag check found a newer release (native + PWA).
+  //  1. A GitHub-tag check found a newer release.
   //  2. The service worker has a fresh bundle waiting (PWA only).
   // Both funnel into `visible` via the reactive block below.
   // The GitHub side is persistently dismissable via skipVersion (never
@@ -81,31 +68,9 @@
       return;
     }
     try {
-      const found = await checkForUpdate({ force: false });
-      // On native, ALSO post a one-shot OS notification alongside the
-      // in-app banner (was previously EITHER banner OR notification).
-      // Both channels active means a user who backgrounds the app still
-      // sees the shade notification, and returns to a banner they can
-      // dismiss in one tap.
-      if (isNative && found && $updateAvailable.available) {
-        try {
-          if (await isUpdateNotificationPermissionGranted()) {
-            if (_getNotifiedVersion() !== found.version) {
-              const posted = await showUpdateNotification(found);
-              if (posted) _setNotifiedVersion(found.version);
-            }
-          }
-        } catch { /* notification is best-effort */ }
-      }
+      await checkForUpdate({ force: false });
     } catch { /* silent — banner still surfaces via a later check */ }
   });
-
-  function _getNotifiedVersion() {
-    try { return localStorage.getItem(NOTIFIED_KEY) || ''; } catch { return ''; }
-  }
-  function _setNotifiedVersion(v) {
-    try { localStorage.setItem(NOTIFIED_KEY, v); } catch {}
-  }
 
   function goToUpdates() {
     // PWA bundle refresh applies immediately — no need to deep-link to
@@ -153,8 +118,8 @@
       <div class="title">
         <!-- A waiting bundle and a published release are two different
              facts, and the banner has to say the one it means. Reloading
-             takes a bundle that is already downloaded; installing a release
-             is the Android path, and a page cannot do it. -->
+             takes a bundle that is already downloaded; updating the server
+             is done where it runs. -->
         {#if $pwaUpdateReady}
           {$_('updates.ready_headline', { default: 'Update Ready' })}
         {:else if latest}

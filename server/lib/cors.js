@@ -15,13 +15,11 @@
  *
  * Now an address is compared whole (scheme, host and port), and only these
  * get CORS headers:
- *   - the Android app's WebView: https://app.<app>.local, and for an app
+ *   - the phone app's WebView: https://app.<app>.local, and for an app
  *     whose older versions ran on it, https://localhost (the caller says);
  *   - the address in PUBLIC_URL, when it is set.
  * The web app calls its own address, which needs no CORS headers; scripts,
- * the API, MCP, the watch apps and other servers send no Origin.
- *
- * This file is identical in all four Trace apps.
+ * the API, MCP and other servers send no Origin.
  */
 
 /**

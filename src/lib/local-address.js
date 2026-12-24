@@ -14,10 +14,7 @@
  * use, so the host checked is the host connected to: 192.168.1.1.example.com
  * and http://192.168.1.5@evil.com are public names, and the decimal, hex and
  * octal forms of an IPv4 address are read as the address they stand for.
- *
- * No imports and nothing app-specific, so the same file can serve each
- * TraceApps app. The Android worker's Kotlin copy (LocalAddress.kt) is held
- * to the same cases: scripts/fixtures/local-address-cases.json.
+ * Its cases are in scripts/fixtures/local-address-cases.json.
  */
 
 const LOCAL_SUFFIXES = ['.local', '.home.arpa', '.internal', '.lan'];
