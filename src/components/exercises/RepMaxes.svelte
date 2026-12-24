@@ -15,7 +15,8 @@
         <span class="rep-max-label">{n}RM</span>
         {#if entry}
           <span class="rep-max-weight">{entry.weight}{#if unit} {unit}{/if}</span>
-          <span class="rep-max-date">{entry.date}{#if entry.reps > n} · x {entry.reps}{/if}</span>
+          <span class="rep-max-date">{entry.date}</span>
+          {#if entry.reps > n}<span class="rep-max-date">× {entry.reps}</span>{/if}
         {:else}
           <span class="rep-max-weight">–</span>
           <span class="rep-max-date"></span>
