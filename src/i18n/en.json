@@ -505,7 +505,6 @@
     "workout":         { "section": "Workout" },
     "statistics":      { "section": "Statistics" },
     "trace":           { "section": "AI Assistant" },
-    "federation":      { "section": "NutriTrace" },
     "catalog":         { "section": "Exercise Catalog" },
     "backup":          { "section": "Backup & Restore" },
     "notifications":   { "section": "Notifications" },
@@ -642,9 +641,7 @@
     "disclaimer_ai":         "Trace AI answers can be incorrect or incomplete; treat them as a starting point, not a substitute for human judgment or professional advice. Exercise library data is sourced from Free Exercise DB and may contain inaccuracies. Use at your own risk."
   },
   "settings_support": {
-    "lead":                  "RepBoard is free and always will be. It is built on LiftTrace, and these links support TraceApps, who made it. Support is optional and never unlocks anything.",
-    "kofi":                  "Ko-fi",
-    "github_sponsors":       "GitHub Sponsors",
+    "lead":                  "RepBoard is free and open source, and always will be.",
     "other_ways":            "Other Ways to Help",
     "star":                  "Star on GitHub",
     "star_desc":             "Stars are how self-hosted projects get found.",
@@ -829,24 +826,6 @@
     "confirm": {
       "delete_title": "Delete WOD?",
       "delete_msg": "Remove the {name} WOD for this day?"
-    }
-  },
-  "settings_federation": {
-    "url_token_required":    "Enter a URL and access token first",
-    "enable_federation":     "Enable Federation",
-    "enable_federation_hint": "Auto-log each completed workout's estimated calories burned to your NutriTrace diary. Workouts appear in NutriTrace under Settings → Wellness → Workout History.",
-    "instance_url":          "Instance URL",
-    "instance_url_hint":     "Your NutriTrace server, e.g.",
-    "access_token":          "Access Token",
-    "access_token_hint_prefix": "Generate in NutriTrace under Settings → User Management → API Tokens with the",
-    "access_token_hint_suffix": "scope.",
-    "wearable_priority":     "Wearable Priority",
-    "wearable_priority_hint": "If you wear a Fitbit / Garmin / Health Connect during your lift, NutriTrace prefers the wearable's calories-burned total to avoid double-counting. Workouts still show in NutriTrace's Workout History either way. Toggle in NutriTrace → Settings → Wellness → \"Prefer Wearable Data Over RepBoard\".",
-    "calories_off": "Calorie estimation is off in Settings → Workout. Federation needs it on to have anything to send.",
-    "saved": "Saved",
-    "toast": {
-      "connected_as": "Connected to NutriTrace as {user}",
-      "connection_failed": "Connection failed"
     }
   },
   "settings_api_tokens": {
@@ -1213,8 +1192,6 @@
       "loaded_workout":        "Loaded \"{name}\"",
       "workout_fallback":      "workout",
       "replaced_with":         "Replaced with {name}",
-      "nt_sync_failed":        "NutriTrace sync failed ({status})",
-      "cant_reach_nt":         "Couldn't reach NutriTrace: {error}",
       "network_error":         "network error"
     },
     "sets":                    "Sets",
@@ -1965,7 +1942,7 @@
       "calorie_est":      "Show Calorie Estimate",
       "calorie_est_desc": "Approximate kcal per workout (Mifflin-St Jeor BMR + MET). Needs height, weight, date of birth, and sex set in Profile. Resistance-training estimates are loose by ±25%, treated as an \"~est\" badge in the UI, not a hard number.",
       "track_cardio":      "Track Cardio",
-      "track_cardio_desc": "Log cardio sessions (bike, run, row, etc.) from the Diary and see weekly minutes on Statistics. Off by default so pure lifters aren't cluttered. Manual entry only; device sync stays in NutriTrace.",
+      "track_cardio_desc": "Log cardio sessions (bike, run, row, etc.) from the Diary and see weekly minutes on Statistics. Off by default so pure lifters aren't cluttered. Manual entry only.",
       "weekly_cardio": "Weekly Cardio Minutes",
       "weekly_cardio_desc": "Target line on the Statistics Cardio chart. Set to 0 to hide the target."
     },

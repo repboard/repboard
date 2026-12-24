@@ -17,7 +17,7 @@ test('updates.js reads LiftTrace\'s own CSRF key, through its constant', () => {
 });
 
 test('nothing in LiftTrace reads another app\'s CSRF key', () => {
-  for (const f of ['../src/lib/updates.js', '../src/components/settings/SettingsAuth.svelte', '../src/components/settings/SettingsFederation.svelte']) {
+  for (const f of ['../src/lib/updates.js', '../src/components/settings/SettingsAuth.svelte']) {
     assert.doesNotMatch(read(f), /getItem\('(nt|ct|note):csrf'\)/, f);
   }
 });

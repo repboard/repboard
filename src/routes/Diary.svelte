@@ -8,11 +8,11 @@
   import { _ } from 'svelte-i18n';
   import { isNative, getServerUrl } from '../lib/platform.js';
   import { currentDate, todayLog, loadWorkout, loadWorkoutSessions, saveWorkout, saveMadeTheFinish, completedSetsToday, todaySessions, currentSessionId, switchSession, startNewSession, deleteSession } from '../stores/workout.js';
-  import { weightUnit, pageBanners, bannerStyle, autoFillLastWeights, showCompletionSummary, exerciseReorderMethod, autoCollapseCompleted, autoNameWorkouts, bodyStatsVisible, confirmExerciseRemoval, autoGenerateWarmups, exerciseLoadTypes, exerciseSetTypes, exerciseDistanceUnits, caloriesBurnedEnabled, currentWeightKg, heightCm, ntFederationEnabled, cardioEnabled } from '../stores/settings.js';
+  import { weightUnit, pageBanners, bannerStyle, autoFillLastWeights, showCompletionSummary, exerciseReorderMethod, autoCollapseCompleted, autoNameWorkouts, bodyStatsVisible, confirmExerciseRemoval, autoGenerateWarmups, exerciseLoadTypes, exerciseSetTypes, exerciseDistanceUnits, cardioEnabled } from '../stores/settings.js';
   import WorkoutSummary from '../components/diary/WorkoutSummary.svelte';
   import { celebrateWorkoutComplete, requestPermission } from '../lib/notifications.js';
   import { prFlags, earlierWorkouts } from '../lib/pr-sets.js';
-  import { estimateWorkoutCalories, ageFromDob, setKind, startSetType, distanceUnitOf, lastCompletedSession, setReps } from '../lib/workout.js';
+  import { setKind, startSetType, distanceUnitOf, lastCompletedSession, setReps } from '../lib/workout.js';
   import Spinner from '../components/ui/Spinner.svelte';
   import BodyStats from '../components/diary/BodyStats.svelte';
   import GymTools from '../components/diary/GymTools.svelte';
@@ -25,7 +25,6 @@
   import { LtApi } from '../lib/api.js';
   import { syncTouched } from '../lib/sync-refresh.js';
   import { confirmDialog } from '../stores/confirmDialog.js';
-  import { currentUser } from '../stores/auth.js';
   import { dateFormat } from '../stores/settings.js';
   import { fmtWeight, fmtDuration, countCompletedSets, exerciseVolume, setVolume } from '../lib/workout.js';
   import ExerciseCard from '../components/diary/ExerciseCard.svelte';
@@ -1228,46 +1227,9 @@
     // sent the calories.
     const finishedHere = !wasSaved && saveMadeTheFinish(saved) !== false;
     if (finishedHere) celebrateWorkoutComplete(workoutName);
-    // Push the workout's estimated calories to NutriTrace if the user has
-    // federation set up + calorie estimation on. Fire-and-forget: failures
-    // show a soft toast but don't block the summary.
-    if (finishedHere && $ntFederationEnabled && $caloriesBurnedEnabled) {
-      _pushWorkoutToNutriTrace().catch(() => {});
-    }
     loadWorkoutDates();
     if ($showCompletionSummary) showSummary = true;
     else showSuccess($_('diary_extra.toast.workout_saved'));
-  }
-
-  async function _pushWorkoutToNutriTrace() {
-    const dob = $currentUser?.birthday || null;
-    const sex = $currentUser?.gender || null;
-    const age = ageFromDob(dob);
-    const kcal = estimateWorkoutCalories(
-      { ...($todayLog || {}), exercises },
-      { weight_kg: $currentWeightKg, height_cm: $heightCm, age, sex },
-    );
-    if (!Number.isFinite(kcal) || kcal <= 0) return;
-    try {
-      const res = await fetch('/api/nt/log-workout', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          date: $currentDate,
-          name: workoutName,
-          duration_min: $todayLog?.duration_min || null,
-          calories_burned: kcal,
-          external_id: `lt:workout:${$currentDate}`,
-        }),
-      });
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        showError(body?.error || $_('diary_extra.toast.nt_sync_failed', { values: { status: res.status } }));
-      }
-    } catch (e) {
-      showError($_('diary_extra.toast.cant_reach_nt', { values: { error: e?.message || $_('diary_extra.toast.network_error') } }));
-    }
   }
 
   async function removeExercise(idx) {

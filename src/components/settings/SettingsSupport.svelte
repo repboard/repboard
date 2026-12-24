@@ -33,14 +33,6 @@
           <span class="material-symbols-rounded support-hero-icon">volunteer_activism</span>
           <p class="support-lead">{$_('settings_support.lead')}</p>
         </div>
-        <div class="support-actions">
-          <a href="https://ko-fi.com/traceapps" target="_blank" rel="noopener" class="btn btn-secondary support-btn">
-            <span class="material-symbols-rounded">coffee</span> {$_('settings_support.kofi')}
-          </a>
-          <a href="https://github.com/sponsors/TraceApps?metadata_app=lifttrace&metadata_from=app" target="_blank" rel="noopener" class="btn btn-secondary support-btn">
-            <span class="material-symbols-rounded">favorite</span> {$_('settings_support.github_sponsors')}
-          </a>
-        </div>
       </div>
 
       <div class="card">
@@ -71,12 +63,6 @@
   }
   .support-hero-icon { color: var(--accent); font-size: 28px; flex-shrink: 0; }
   .support-lead { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-1); }
-  .support-actions {
-    display: flex; flex-wrap: wrap; gap: 8px;
-    padding: 12px 16px 16px 56px;
-  }
-  .support-btn { height: 38px; padding: 0 16px; gap: 6px; font-size: 13px; }
-  .support-btn .material-symbols-rounded { font-size: 18px; }
   .support-subhead {
     font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
     color: var(--text-3); padding: 16px 16px 6px;

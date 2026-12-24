@@ -382,9 +382,6 @@
     "trace": {
       "section": "Asistente de IA"
     },
-    "federation": {
-      "section": "NutriTrace"
-    },
     "catalog": {
       "section": "Catálogo de ejercicios"
     },
@@ -601,18 +598,6 @@
       "delete_msg": "Esto quita el ejercicio de tu biblioteca. Los entrenamientos que lo registraron conservan su historial; solo se rompe el enlace."
     }
   },
-  "settings_federation": {
-    "url_token_required": "Introduce primero una URL y un token de acceso",
-    "enable_federation": "Activar la federación",
-    "instance_url": "URL de la instancia",
-    "access_token": "Token de acceso",
-    "wearable_priority": "Prioridad del wearable",
-    "wearable_priority_hint": "Si llevas un Fitbit / Garmin / Health Connect durante el entrenamiento, NutriTrace prioriza las calorías del wearable para no contarlas dos veces. Los entrenamientos aparecen igualmente en el Historial de entrenamientos de NutriTrace. Se activa en NutriTrace → Ajustes → Bienestar → \"Priorizar los datos del wearable sobre RepBoard\".",
-    "access_token_hint_suffix": "activado.",
-    "instance_url_hint": "Tu servidor de NutriTrace, p. ej.",
-    "access_token_hint_prefix": "Genéralo en NutriTrace, en Ajustes → Gestión de usuarios → Tokens de API, con el ámbito",
-    "enable_federation_hint": "Registra automáticamente en tu diario de NutriTrace las calorías estimadas de cada entrenamiento completado. Los entrenamientos aparecen en NutriTrace en Ajustes → Bienestar → Historial de entrenamientos."
-  },
   "settings_diagnostics": {
     "copy_failed": "No se pudo copiar; selecciona el texto a mano",
     "logs_cleared": "Registros borrados",
@@ -719,8 +704,6 @@
       "loaded_workout": "Se ha cargado \"{name}\"",
       "workout_fallback": "entrenamiento",
       "replaced_with": "Reemplazado por {name}",
-      "nt_sync_failed": "La sincronización con NutriTrace ha fallado ({status})",
-      "cant_reach_nt": "No se pudo conectar con NutriTrace: {error}",
       "network_error": "error de red"
     },
     "sets": "Series",
@@ -1240,7 +1223,6 @@
       "weekly_option": "{n} entrenamientos/semana",
       "calorie_est": "Mostrar la estimación de calorías",
       "calorie_est_desc": "kcal aproximadas por entrenamiento (TMB de Mifflin-St Jeor + MET). Necesita que tengas puestos la altura, el peso, la fecha de nacimiento y el sexo en el perfil. Las estimaciones de entrenamiento de fuerza tienen un margen amplio, de ±25%, y se muestran como una etiqueta \"~est\" en la interfaz, no como un número exacto.",
-      "track_cardio_desc": "Registra sesiones de cardio (bici, carrera, remo, etc.) desde el Diario y ve los minutos semanales en Estadísticas. Desactivado por defecto para no estorbar a quien solo levanta. Entrada manual únicamente; la sincronización con dispositivos se queda en NutriTrace.",
       "track_cardio": "Registrar el cardio"
     },
     "logging": {

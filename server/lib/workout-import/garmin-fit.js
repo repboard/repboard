@@ -80,7 +80,7 @@ export function parseGarminFit(buffer, userUnit) {
     const sport = sessionMesgs[0]?.sport;
     const hint  = sport && sport !== 'training'
       ? `This looks like a ${sport} activity; RepBoard only imports strength training.`
-      : 'No strength-training sets found in the file. Try NutriTrace federation for cardio + wellness data.';
+      : 'No strength-training sets found in the file.';
     throw new Error(hint);
   }
 

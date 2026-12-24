@@ -23,7 +23,6 @@
   import SettingsWorkout from '../components/settings/SettingsWorkout.svelte';
   import SettingsStatistics from '../components/settings/SettingsStatistics.svelte';
   import SettingsTrace from '../components/settings/SettingsTrace.svelte';
-  import SettingsFederation from '../components/settings/SettingsFederation.svelte';
   import SettingsCatalog from '../components/settings/SettingsCatalog.svelte';
   import SettingsBackup from '../components/settings/SettingsBackup.svelte';
   import SettingsWorkoutImport from '../components/settings/SettingsWorkoutImport.svelte';
@@ -561,7 +560,6 @@
     units:          ['language','languages','units','measurement','measurement system','format','date','time','12h','24h','locale','region','regional','weight unit','height unit','lbs','kg','cm','ft','imperial','metric'],
     statistics:     ['statistics','stats','chart','bar','line','average','trend','y-axis','zero','calorie','calories','kcal'],
     trace:          ['trace','ai','assistant','test connection','connection','failed to fetch','cors','v1','without','chat','provider','model','custom model','model id','claude','openai','gemini','sonnet','opus','haiku','fable','gpt','gpt-6','luna','sol','terra','gemini 3','flash','flash lite','pro preview','ollama','lm studio','deepseek','groq','localai','vllm','llama.cpp','mistral','base url','oai-compat','openai compatible','api key','artificial intelligence','bot','voice','hold to record','smart log','smart add','microphone','speech','attach','image','voice language','voice input','language','environment','env','locked'],
-    federation:     ['federation','nutritrace','nt','sync','integration','calorie sync','log workouts','log calories','api','api token','access token','instance','wearable','double count'],
     catalog:        ['catalog','catalogue','exercise','exercises','source','sources','free','db','import','sync','library','custom','custom exercise','custom exercises','my exercises','create exercise','offline','offline exercise library','image cache'],
     data:           ['data','export','import','backup','reset','json','defaults','local backup','full backup','restore','schedule'],
     workoutImport:  ['import','workout','strong','hevy','fitnotes','jefit','garmin','fit','fit file','garmin connect','watch','strength training','migration','csv'],
@@ -574,8 +572,8 @@
     serverConnection: ['server','connection','sync','cloud','local','remote','connect','disconnect','url','http','https','plain http','not encrypted','unencrypted','encryption','last sync','log out','logout','sign out','sign in','sso','single sign-on','oidc','proxy'],
     updates:        ['updates','update','upgrade','version','new version','changelog','release','releases','check for updates','auto-check','channel','stable','dev','dev-latest','beta','github','server update','docker','compose','docker-compose','check frequency','check interval','how often','hourly','daily','manual','manual only','cadence','banner','notification'],
     helpImprove:    ['diagnostics','logs','log','verbose','debug','bug','troubleshoot','report','clipboard'],
-    support:        ['support','donate','donation','sponsor','github sponsors','ko-fi','kofi','tip','star','report a bug','bug','translate','weblate','help'],
-    about:          ['about','version','repboard','lifttrace','license','sister','nutritrace'],
+    support:        ['support','star','report a bug','bug','translate','weblate','help'],
+    about:          ['about','version','repboard','lifttrace','license','sister'],
   };
 
   // Search match: a settings sub-component declares its keyword bucket either
@@ -660,7 +658,6 @@
     statistics:       { titleKey: 'settings.statistics.section',        icon: 'bar_chart' },
     catalog:          { titleKey: 'settings.catalog.section',           icon: 'library_books' },
     trace:            { titleKey: 'settings.trace.section',             icon: 'smart_toy' },
-    federation:       { titleKey: 'settings.federation.section',        icon: 'link' },
     serverConnection: { titleKey: 'settings.server.section',            icon: 'cloud' },
     notifications:    { titleKey: 'settings.notifications.section',     icon: 'notifications' },
     data:             { titleKey: 'settings.backup.section',            icon: 'archive' },
@@ -739,7 +736,6 @@
     units: false,
     statistics: false,
     trace: false,
-    federation: false,
     catalog: false,
     data: false,
     workoutImport: false,
@@ -964,11 +960,6 @@
   <button class="section-toggle rail-btn" class:hidden={!sectionVisible(settingsQuery, 'trace')} class:active={currentSection === 'trace'} aria-current={currentSection === 'trace' ? 'page' : undefined} on:click={() => toggleSection('trace')}>
     <span class="material-symbols-rounded si">smart_toy</span>
     <span>{$_('settings.trace.section')}</span>
-    <span class="material-symbols-rounded chevron">chevron_right</span>
-  </button>
-  <button class="section-toggle rail-btn" class:hidden={!sectionVisible(settingsQuery, 'federation')} class:active={currentSection === 'federation'} aria-current={currentSection === 'federation' ? 'page' : undefined} on:click={() => toggleSection('federation')}>
-    <span class="material-symbols-rounded si">link</span>
-    <span>{$_('settings.federation.section')}</span>
     <span class="material-symbols-rounded chevron">chevron_right</span>
   </button>
   <!-- API Tokens (issue #78: MCP server): any signed-in user's own tokens
@@ -1293,8 +1284,6 @@
             <SettingsCatalog visible={true} expanded={true} onToggle={backToIndex} {localOnly} />
           {:else if currentSection === 'trace'}
             <SettingsTrace visible={true} expanded={true} onToggle={backToIndex} />
-          {:else if currentSection === 'federation'}
-            <SettingsFederation visible={true} expanded={true} onToggle={backToIndex} />
           {:else if currentSection === 'notifications'}
             <SettingsNotifications visible={true} expanded={true} onToggle={backToIndex} />
           {:else if currentSection === 'data'}
@@ -1427,14 +1416,6 @@
       expanded={expanded.trace}
       onToggle={() => toggleSection('trace')}
     />
-
-    {#if !localOnly}
-      <SettingsFederation
-        visible={sectionVisible(settingsQuery, 'federation')}
-        expanded={expanded.federation}
-        onToggle={() => toggleSection('federation')}
-      />
-    {/if}
 
     <!-- API Tokens (issue #78: MCP server): body-only component like
          SettingsUpdates. Any signed-in user's own tokens (from
