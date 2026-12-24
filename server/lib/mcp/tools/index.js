@@ -18,8 +18,6 @@ import { registerListRecentWorkouts } from './list-recent-workouts.js';
 import { registerGetRecords } from './get-records.js';
 import { registerGetExerciseProgress } from './get-exercise-progress.js';
 import { registerSearchExercises } from './search-exercises.js';
-import { registerListPrograms } from './list-programs.js';
-import { registerGetActiveProgram } from './get-active-program.js';
 import { registerGetBodyStat } from './get-body-stat.js';
 import { registerGetBodyStats } from './get-body-stats.js';
 import { registerListProgressPhotos } from './list-progress-photos.js';
@@ -27,7 +25,6 @@ import { registerGetCardio } from './get-cardio.js';
 import { registerGetWods } from './get-wods.js';
 import { registerGetExcusedDays } from './get-excused-days.js';
 import { registerLogSet } from './log-set.js';
-import { registerStartProgramWorkout } from './start-program-workout.js';
 import { registerLogBodyStat } from './log-body-stat.js';
 import { registerAddProgressPhoto } from './add-progress-photo.js';
 import { registerLogCardio } from './log-cardio.js';
@@ -41,8 +38,6 @@ export function registerReadTools(server, ctx) {
   registerGetRecords(server, ctx);
   registerGetExerciseProgress(server, ctx);
   registerSearchExercises(server, ctx);
-  registerListPrograms(server, ctx);
-  registerGetActiveProgram(server, ctx);
   registerGetBodyStat(server, ctx);
   registerGetBodyStats(server, ctx);
   registerListProgressPhotos(server, ctx);
@@ -52,7 +47,6 @@ export function registerReadTools(server, ctx) {
 }
 
 export function registerWriteTools(server, ctx) {
-  registerStartProgramWorkout(server, ctx);
   registerLogSet(server, ctx);
   registerLogBodyStat(server, ctx);
   registerAddProgressPhoto(server, ctx);

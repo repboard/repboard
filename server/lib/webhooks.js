@@ -2,7 +2,7 @@
  * server/lib/webhooks.js
  *
  * Outgoing webhooks (issue #79). When a subscribed event happens
- * (workout completed, a PR set, a program week advanced, a body stat
+ * (workout completed, a PR set, a body stat
  * logged, a cardio session logged), fire a signed HTTP POST to each of
  * the user's enabled webhooks subscribed to that event. Off by default (WEBHOOKS_ENABLED=1
  * to turn on).
@@ -51,7 +51,6 @@ export const WEBHOOK_EVENT_DESCRIPTIONS = {
   'body_stat.logged':  'Any body-stat value (weight, body fat, a measurement) is logged or updated.',
   'progress_photo.logged': 'A progress photo is attached to a date.',
   'pr.set':            'A new personal record (max weight or estimated 1-rep max) is set on an exercise.',
-  'program.advanced':  'An active program moves to its next week.',
   'cardio.logged':     'A cardio session (a run, ride, row, walk or swim) is logged.',
 };
 

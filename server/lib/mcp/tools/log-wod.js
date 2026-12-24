@@ -14,7 +14,7 @@ import { DATE_RE, todayLocal, toolResult, toolError, validateDateRange } from '.
 import { WOD_FORMATS, SCALINGS, cleanWod, parseClock, fmtScore } from '../../../../src/lib/wod.js';
 import { BENCHMARKS } from '../../../../src/lib/wod-benchmarks.js';
 import { stampTimes } from '../../field-sync.js';
-import { toId } from '../../program-access.js';
+import { toId } from '../../exercise-access.js';
 
 const _sent = (v) => v !== undefined && v !== null;
 const _sameName = (a, b) => typeof a === 'string' && typeof b === 'string'
@@ -96,7 +96,7 @@ export function logWodCore(userId, { name, format, description, time_cap, scalin
   if (_sent(workout_id) && workout_id !== '') {
     workoutId = toId(workout_id);
     if (workoutId == null) {
-      throw new Error('workout_id must be a workout id, as start_program_workout returns it.');
+      throw new Error('workout_id must be a workout id.');
     }
   }
   if (_sent(replace) && typeof replace !== 'boolean') {

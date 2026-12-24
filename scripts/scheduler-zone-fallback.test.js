@@ -5,9 +5,6 @@
  * kept it used to fall back to UTC, so on a server whose zone isn't UTC a
  * reminder went out at the wrong hour.
  *
- * And a reminder names the first day of the program being followed, never
- * one of a program deleted elsewhere (a third-party client's push).
- *
  * The real server and scheduler (first pass 30 s in), on a clock at 12:05
  * UTC, which is 02:05 the next day in the server's zone (Kiritimati, UTC+14)
  * and 01:05 the same day in Pago Pago (UTC-11), with a stand-in ntfy.
@@ -39,14 +36,12 @@ const CLOCK = `data:text/javascript,${encodeURIComponent(`
   const R = Date, OFF = ${NOW} - R.now();
   globalThis.Date = class extends R { constructor(...a) { if (a.length === 0) super(R.now() + OFF); else super(...a); } static now() { return R.now() + OFF; } };
 `)}`;
-// name: [reminder time, zone its app said (none: the server's), program]
+// name: [reminder time, zone its app said (none: the server's)]
 const PEOPLE = {
-  server0200: ['02:00', null, null],       // the server's 02:05: due
-  utc1200: ['12:00', null, null],          // UTC's 12:05: not the server's hour
-  kept0100: ['01:00', 'Pacific/Pago_Pago', null], // its own zone's 01:05: due
-  kept0200: ['02:00', 'Pacific/Pago_Pago', null], // the server's hour, not its own
-  followed: ['02:00', null, 'live'],
-  deleted: ['02:00', null, 'deleted'],
+  server0200: ['02:00', null],       // the server's 02:05: due
+  utc1200: ['12:00', null],          // UTC's 12:05: not the server's hour
+  kept0100: ['01:00', 'Pacific/Pago_Pago'], // its own zone's 01:05: due
+  kept0200: ['02:00', 'Pacific/Pago_Pago'], // the server's hour, not its own
 };
 let proc, dir, ntfy, started;
 const pushes = [];
@@ -84,27 +79,13 @@ test.before(async () => {
   };
   await j('POST', '/api/auth/register', { username: 'admin', password: PW });
   const admin = (await j('POST', '/api/auth/login', { username: 'admin', password: PW })).token;
-  for (const [name, [time, zone, program]] of Object.entries(PEOPLE)) {
+  for (const [name, [time, zone]] of Object.entries(PEOPLE)) {
     await j('POST', '/api/auth/register', { username: name, password: PW }, admin);
     const t = (await j('POST', '/api/auth/login', { username: name, password: PW })).token;
     for (const [key, value] of Object.entries({ notifWorkoutReminder: true, notifWorkoutTime: time, notifPushService: 'ntfy', ntfyUrl: `http://127.0.0.1:${ntfy.address().port}`, ntfyTopic: `lt-${name}` })) {
       await j('PUT', '/api/settings', { key, value }, t);
     }
-    if (zone) await j('GET', `/api/programs?tz=${encodeURIComponent(zone)}`, null, t);
-    if (program) {
-      const p = await j('POST', '/api/programs', { name: `${program} plan` }, t);
-      await j('POST', '/api/templates', { program_id: p.id, name: program === 'live' ? 'Push Day' : 'Leg Day', exercises: [] }, t);
-      await j('POST', `/api/programs/${p.id}/activate`, null, t);
-      if (program === 'deleted') {
-        // Deleted elsewhere, as a restored backup holds it (a third-party
-        // client's push is scripts/deleted-programs-server.test.js; here the
-        // server's clock is set back and SQLite's is not, so a push's time
-        // can't be made to beat the row's own).
-        const D = serverRequire('better-sqlite3');
-        const db = new D(join(dir, 'lt.db'));
-        try { db.prepare("UPDATE programs SET deleted_at = datetime('now') WHERE id = ?").run(p.id); } finally { db.close(); }
-      }
-    }
+    if (zone) await j('GET', `/api/settings?tz=${encodeURIComponent(zone)}`, null, t);
   }
   assert.ok(Date.now() < started + 28000, "setup ran past the scheduler's first pass: rerun on a less busy machine");
   // kept0100 is due on old and new code alike: it marks the first pass.
@@ -116,14 +97,10 @@ test.after(() => { proc?.kill(); ntfy?.close(); if (dir) rmSync(dir, { recursive
 const got = (name) => pushes.filter((p) => p.topic === `lt-${name}` && /Workout Reminder/.test(p.title));
 
 test("no zone kept: a reminder goes at its hour on the server's clock, not UTC's", { skip }, () => {
-  assert.equal(got('server0200').length, 1, "02:00 on the server's clock");
+  assert.deepEqual(got('server0200').map((p) => p.body), ['Time to train! Open RepBoard and get after it.'], "02:00 on the server's clock");
   assert.equal(got('utc1200').length, 0, "12:00 is UTC's hour, not the server's");
 });
 test("a zone kept: the account's own clock, as before", { skip }, () => {
   assert.equal(got('kept0100').length, 1);
   assert.equal(got('kept0200').length, 0);
-});
-test("a reminder names the program followed, never one deleted elsewhere", { skip }, () => {
-  assert.deepEqual(got('followed').map((p) => p.body), ["Time to train! Today's workout: Push Day"]);
-  assert.deepEqual(got('deleted').map((p) => p.body), ['Time to train! Open LiftTrace and get after it.']);
 });

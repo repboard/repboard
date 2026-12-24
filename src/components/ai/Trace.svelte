@@ -22,7 +22,7 @@
   import { DB, localDateStr } from '../../lib/db.js';
   import { trainedDates, shiftDate, hasWorkingSet, exercisesOf } from '../../lib/trained-day.js';
   import { LtApi } from '../../lib/api.js';
-  import { currentDate, todayLog, activeProgram, saveWorkout } from '../../stores/workout.js';
+  import { currentDate, todayLog, saveWorkout } from '../../stores/workout.js';
   import { showError } from '../../stores/toast.js';
   import { createToolsNotice } from '../../lib/tool-support.js';
   import { confirmDialog } from '../../stores/confirmDialog.js';
@@ -403,12 +403,10 @@
 
   // Context trimmed 2026-07-27: Trace now uses tool-use for live data (see aiTools.js).
   // Only stable + never-would-fetch-on-demand values stay in the prompt. The full workout
-  // history, PRs, body-stat trends, weekly frequency, muscle recovery, and full active-program
-  // template that this function used to build are all reachable through tools now, so the
-  // model fetches on demand instead of paying tokens per turn.
+  // history, PRs, body-stat trends, weekly frequency and muscle recovery that this
+  // function used to build are all reachable through tools now, so the model fetches on demand instead of paying tokens per turn.
   async function buildContext() {
     const parts = [];
-    if ($activeProgram?.name) parts.push(`Active program: ${$activeProgram.name}`);
     try {
       const wRes = await fetch('/api/workout/recent?limit=14', { credentials: 'include' });
       if (wRes.ok) {
@@ -499,11 +497,11 @@ ${profile || '(no profile data set yet; if the user asks about their name, age, 
 ${ctx}
 
 You have live tools for everything else. Prefer a tool call over guessing:
-- Reads: get_workouts, get_workout, get_exercises, get_exercise, get_programs, get_program, get_active_program, get_prs, get_body_stats, get_progress_photos, get_cardio, get_stats_overview.
-- Writes: log_workout, add_exercise_to_diary, log_set, log_body_stat, log_cardio, start_workout_from_template, set_active_program.
+- Reads: get_workouts, get_workout, get_exercises, get_exercise, get_prs, get_body_stats, get_progress_photos, get_cardio, get_stats_overview.
+- Writes: log_workout, add_exercise_to_diary, log_set, log_body_stat, log_cardio.
 To go through a long stretch of training (every workout this year, all PRs), page through get_workouts or get_prs with offset until complete is true, and say whether you covered everything.
 
-Before generating a workout, fetch what matters: get_active_program if the user has one, and get_workouts for the last few days if you need recovery context. Prescribe weights at about 70-80% of the user's recent top sets for that lift; default to "BW" for bodyweight movements they've used before.
+Before generating a workout, call get_workouts for the last few days if you need recovery context. Prescribe weights at about 70-80% of the user's recent top sets for that lift; default to "BW" for bodyweight movements they've used before.
 
 Timed exercises (plank, wall sit, dead hang) are logged by duration, not reps: tool results show them with duration_sec, and log_set / log_workout take duration_sec in seconds instead of reps. A hold timed per side (side plank) carries duration_l_sec and duration_r_sec, and duration_sec is then the shorter side. Distance exercises (rower, SkiErg, sled, carries, runs) are logged by distance_m in meters and calorie exercises (air bikes) by calories, the same way; convert km, miles or yards to meters before sending, and say distances back in the unit the user used. Never report a hold's seconds, a distance or calories as reps.
 

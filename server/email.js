@@ -171,7 +171,7 @@ export async function sendInvite(email, inviteUrl, inviterName) {
   const origin = new URL(inviteUrl).origin;
   const body = `<p style="margin:0 0 6px;font-size:22px;font-weight:700;color:#FFFFFF;">You're invited!</p>
     <p style="margin:0 0 12px;font-size:15px;color:#8A93A8;line-height:1.7;">${inviterName ? `<strong style="color:#FFFFFF;">${_escapeHtml(inviterName)}</strong> has invited you to join` : "You've been invited to join"} <strong style="color:#FFFFFF;">LiftTrace</strong> — a self-hosted weightlifting tracker built for privacy.</p>
-    <p style="margin:0 0 28px;font-size:14px;color:#6B7590;line-height:1.6;">Track every rep, set, and PR. Build programs. Get AI coaching. Your data stays on your server.</p>
+    <p style="margin:0 0 28px;font-size:14px;color:#6B7590;line-height:1.6;">Track every rep, set, and PR. Get AI coaching. Your data stays on your server.</p>
     ${ctaButton(inviteUrl, 'Accept Invitation')}
     <p style="margin:24px 0 0;font-size:13px;color:#5A6278;text-align:center;">This invitation expires in <strong style="color:#8A93A8;">7 days</strong>.</p>
     ${fallbackUrl(inviteUrl)}`;
@@ -193,7 +193,7 @@ export async function sendTwoStepNotice(email, { title, message, appUrl }) {
   const body = `<p style="margin:0 0 10px;font-size:22px;font-weight:700;color:#FFFFFF;">${_escapeHtml(title)}</p>
     <p style="margin:0 0 16px;font-size:15px;color:#8A93A8;line-height:1.7;">${_escapeHtml(message)}</p>
     <p style="margin:0 0 28px;font-size:15px;color:#8A93A8;line-height:1.7;">If this wasn't you, change your password and tell your LiftTrace admin.</p>
-    ${appUrl ? ctaButton(appUrl, 'Open LiftTrace') : ''}`;
+    ${appUrl ? ctaButton(appUrl, 'Open RepBoard') : ''}`;
   await sendMail({
     to: email,
     subject: `LiftTrace: ${title}`,

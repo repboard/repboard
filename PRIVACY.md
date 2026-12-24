@@ -10,7 +10,6 @@ LiftTrace is a self-hosted weightlifting and training tracker. Your data is stor
 
 ### What LiftTrace stores on YOUR server:
 - Workout logs (exercises, sets, reps, weights, RPE, warm-ups, supersets, free-text notes)
-- Programs and templates (mesocycles, weekly schedules)
 - Body stats (weight, body composition, custom metrics) and progress trends
 - Custom exercises with uploaded images / GIFs / videos
 - Imported workout history from Strong / Hevy / FitNotes / Jefit
@@ -42,7 +41,7 @@ LiftTrace connects to the following external services **only when you explicitly
 ## Data Retention
 
 Your data is retained on your server until you delete it. You can:
-- Delete individual workouts, exercises, programs, or custom exercises at any time
+- Delete individual workouts, exercises, or custom exercises at any time
 - Export all your data via JSON export or full backup (ZIP)
 - Delete your account and all associated data
 - Wipe the database entirely
@@ -70,7 +69,7 @@ LiftTrace does not add its own SQLite-level encryption (e.g. SQLCipher) on top o
 
 This means: an attacker with physical access to your *locked* device cannot read your data. An attacker with physical access to your *unlocked* device can read it — but they could also simply open the app. If your threat model includes nation-state-level adversaries with extended access to your unlocked device, no workout tracker (and few apps in any category) will protect you, and you should be using a hardened device profile separate from this app.
 
-The local database is the same database used by all your data: workouts, exercises, programs, settings, AI chat history. Full backups (ZIP exports) are also unencrypted by default — keep them in trusted storage if you back up off-device.
+The local database is the same database used by all your data: workouts, exercises, settings, AI chat history. Full backups (ZIP exports) are also unencrypted by default — keep them in trusted storage if you back up off-device.
 
 ## Children's Privacy
 

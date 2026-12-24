@@ -285,7 +285,6 @@
 
   const STAGE_LABELS = {
     customExercises: 'custom exercises',
-    programs:        'programs',
     workouts:        'workouts',
     bodyStats:       'body stats',
     settings:        'settings',
@@ -451,7 +450,6 @@
         <ul class="count-list">
           {#if localCounts.workouts}<li>{localCounts.workouts} workout{localCounts.workouts === 1 ? '' : 's'}</li>{/if}
           {#if localCounts.bodyStats}<li>{localCounts.bodyStats} body-stats {localCounts.bodyStats === 1 ? 'entry' : 'entries'}</li>{/if}
-          {#if localCounts.programs}<li>{localCounts.programs} program{localCounts.programs === 1 ? '' : 's'}{localCounts.templates ? ` (${localCounts.templates} template${localCounts.templates === 1 ? '' : 's'})` : ''}</li>{/if}
           {#if localCounts.customExercises}<li>{localCounts.customExercises} custom exercise{localCounts.customExercises === 1 ? '' : 's'}</li>{/if}
           {#if localCounts.cardio}<li>{$_('sync.count_cardio', { values: { count: localCounts.cardio } })}</li>{/if}
           {#if localCounts.excusedDays}<li>{$_('sync.count_excused_days', { values: { count: localCounts.excusedDays } })}</li>{/if}
@@ -475,7 +473,7 @@
         <button class="setup-card" on:click={() => migrateUpload(true)} disabled={migrateBusy}>
           <span class="material-symbols-rounded setup-card-icon">merge</span>
           <div class="setup-card-title">{$_('native_setup.merge_both')}</div>
-          <p class="setup-card-desc">Upload local data, then pull the merged result back. Workouts already on the server stay as they are; programs and exercises may duplicate.</p>
+          <p class="setup-card-desc">Upload local data, then pull the merged result back. Workouts already on the server stay as they are; exercises may duplicate.</p>
         </button>
 
         <button class="btn btn-ghost migrate-skip" on:click={migrateSkip} disabled={migrateBusy}>
@@ -503,8 +501,6 @@
         <ul class="count-list">
           {#if migrateSummary.success.workouts}<li>{migrateSummary.success.workouts} workout{migrateSummary.success.workouts === 1 ? '' : 's'} uploaded</li>{/if}
           {#if migrateSummary.success.bodyStats}<li>{migrateSummary.success.bodyStats} body-stats {migrateSummary.success.bodyStats === 1 ? 'entry' : 'entries'} uploaded</li>{/if}
-          {#if migrateSummary.success.programs}<li>{migrateSummary.success.programs} program{migrateSummary.success.programs === 1 ? '' : 's'} uploaded</li>{/if}
-          {#if migrateSummary.success.templates}<li>{migrateSummary.success.templates} template{migrateSummary.success.templates === 1 ? '' : 's'} uploaded</li>{/if}
           {#if migrateSummary.success.customExercises}<li>{migrateSummary.success.customExercises} custom exercise{migrateSummary.success.customExercises === 1 ? '' : 's'} uploaded</li>{/if}
           {#if migrateSummary.success.excusedDays}<li>{$_('sync.uploaded_excused_days', { values: { count: migrateSummary.success.excusedDays } })}</li>{/if}
           {#if migrateSummary.success.settings}<li>{migrateSummary.success.settings} setting{migrateSummary.success.settings === 1 ? '' : 's'} uploaded</li>{/if}

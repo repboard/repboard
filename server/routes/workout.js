@@ -8,8 +8,7 @@ import { dispatchWebhookEvent } from '../lib/webhooks.js';
 import { exerciseHistory } from '../lib/exercise-history.js';
 import { getWorkoutCore } from '../lib/mcp/tools/get-workout.js';
 import { isHistoryUpload, recordsBeforeSave, sendNewRecords } from '../lib/log-webhooks.js';
-import { getActiveProgramCore } from '../lib/mcp/tools/get-active-program.js';
-import { cleanWorkoutRefs, workoutProgramVisible } from '../lib/program-access.js';
+import { cleanExerciseIds } from '../lib/exercise-access.js';
 import { answerGone, createdBefore, rememberCreated, rowForKey } from '../lib/create-keys.js';
 import { applyToBody, deleteLoses, refuseDelete, stampMerged, createdTimes, editBringsBack, deletedTimes } from '../lib/newer-wins.js';
 import { syncOf } from '../lib/sync-fields.js';
@@ -83,18 +82,10 @@ function _resolveWorkout(userId, date, explicitId, opts = {}) {
   return _defaultWorkout(userId, date, opts);
 }
 
-function _enrichWorkout(workout, userId) {
+function _enrichWorkout(workout) {
   if (!workout) return workout;
   workout.exercises = JSON.parse(workout.exercises || '[]');
   workout.wod = cleanWod(workout.wod);
-  // Surface the program's plan length alongside the stamped program_week so
-  // the diary can render "Week N of M" without a second request. Only for a
-  // program this account may see (or the one its workout day is from).
-  if (workout.program_id) {
-    const program = db.prepare('SELECT * FROM programs WHERE id = ?').get(workout.program_id);
-    workout.program_duration_weeks = program && workoutProgramVisible(userId, program.id, workout.template_id)
-      ? program.duration_weeks ?? null : null;
-  }
   return workout;
 }
 
@@ -108,7 +99,7 @@ router.get('/:date/sessions', wrap((req, res) => {
   const rows = userId != null
     ? db.prepare('SELECT * FROM workout_log WHERE date = ? AND user_id = ? AND deleted_at IS NULL ORDER BY session_seq ASC, id ASC').all(date, userId)
     : db.prepare('SELECT * FROM workout_log WHERE date = ? AND user_id IS NULL AND deleted_at IS NULL ORDER BY session_seq ASC, id ASC').all(date);
-  res.json({ sessions: rows.map(w => _enrichWorkout(w, userId)) });
+  res.json({ sessions: rows.map(w => _enrichWorkout(w)) });
 }));
 
 // GET /api/workout/:date — returns the default session (issue #76: a
@@ -126,7 +117,7 @@ router.get('/:date', wrap((req, res) => {
   const workout = explicitId != null
     ? _resolveWorkout(userId, date, explicitId, { excludeDeleted: true })
     : _defaultWorkout(userId, date, { excludeDeleted: true });
-  res.json({ workout: _enrichWorkout(workout, userId) || null });
+  res.json({ workout: _enrichWorkout(workout) || null });
 }));
 
 // ── Tombstone helpers (Option C) ─────────────────────────────────────────
@@ -205,9 +196,8 @@ router.put('/:date', wrap((req, res) => {
     ? madeBefore
     : new_session ? null : _resolveWorkout(userId, date, bodyId ?? null, { fallbackToDefault: true, excludeDeleted: true });
   // The newer edit of each of the session's own fields stays
-  // (lib/newer-wins.js); its program, program workout and week go together.
-  // The exercises and sets merge one by one, as before. Which details the
-  // save changed: X-Changed-Fields, or for a save made just now (no
+  // (lib/newer-wins.js). The exercises and sets merge one by one, as before.
+  // Which details the save changed: X-Changed-Fields, or for a save made just now (no
   // X-Edited-At) the app's own list in the body, `changed_fields` (servers
   // before this one refused that header from the Android app, index.js).
   // A detail it only passed along, from a copy older than the server's
@@ -233,14 +223,14 @@ router.put('/:date', wrap((req, res) => {
   // Brought back: when, so a delete made before this can't win over it.
   if (existing?.deleted_at) fieldTimesNext = stampMerged(req, fieldTimesNext, ['deleted_at']);
   if (Array.isArray(body.exercises) || body.deleted_uuids) fieldTimesNext = stampMerged(req, fieldTimesNext, ['exercises']);
-  const { name, notes, duration_min, completed, program_week } = body;
+  const { name, notes, duration_min, completed } = body;
   const wod = body.wod === undefined ? existing?.wod ?? null : body.wod;
-  // Only a program, day and exercises this account may see (program-access.js).
-  const { template_id, program_id, exercises } = cleanWorkoutRefs(userId, body, existing);
+  // Only exercises this account may see (exercise-access.js).
+  const exercises = cleanExerciseIds(userId, body.exercises, existing);
   // Note (issue #85): serverExercises is intentionally NOT pre-backfilled
-  // with ensureExerciseUuids. See templates.js's PUT route and
-  // workout-merge.js's mergeEntries() for why -- pre-tagging here would
-  // defeat mergeEntries()'s own uuid-less-server bootstrap.
+  // with ensureExerciseUuids. See workout-merge.js's mergeEntries() for why
+  // -- pre-tagging here would defeat mergeEntries()'s own uuid-less-server
+  // bootstrap.
   const serverExercises = existing ? JSON.parse(existing.exercises || '[]') : [];
 
   const priorExTombstones  = existing ? _loadExerciseTombstoneUuids(userId, date, existing.id) : [];
@@ -264,8 +254,7 @@ router.put('/:date', wrap((req, res) => {
   const wasCompleted = existing ? !!existing.completed : false;
   const exercisesJson = JSON.stringify(mergedExercises);
 
-  // pr.set / program.advanced webhook snapshots (issue #79), taken
-  // BEFORE the transaction below so the "before" state genuinely
+  // pr.set webhook snapshot (issue #79), taken BEFORE the transaction below so the "before" state genuinely
   // predates this save. pr.set is independent of the day-level
   // `completed` flag: a set can be completed even if the workout as a
   // whole isn't marked done, and that's still a real PR the moment it's
@@ -276,16 +265,6 @@ router.put('/:date', wrap((req, res) => {
   // of this save's webhooks (isHistoryUpload): it is history, not a log.
   const _historyUpload = isHistoryUpload(req);
   const _recordsBefore = _historyUpload ? null : recordsBeforeSave(userId, exercises);
-  // program.advanced only matters when this session belongs to a
-  // program at all; the actual week comparison happens after the save,
-  // nested in the completed 0-to-1 transition below, since session
-  // count (and therefore current week) only changes on a newly-
-  // completed session.
-  let _programBefore = null;
-  if (program_id && !_historyUpload) {
-    try { _programBefore = getActiveProgramCore(userId); } catch { _programBefore = null; }
-  }
-
   const insertTombstone = db.prepare(
     `INSERT OR IGNORE INTO workout_tombstones (user_id, date, workout_id, kind, ex_uuid, uuid, deleted_at)
      VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`
@@ -300,9 +279,9 @@ router.put('/:date', wrap((req, res) => {
       // sync.js line 368). Without this, GETs would keep filtering it
       // out even after the user re-adds a workout on that date.
       db.prepare(
-        `UPDATE workout_log SET template_id=?, program_id=?, name=?, exercises=?, notes=?, duration_min=?, completed=?, program_week=?, wod=?, deleted_at=NULL, field_times=?
+        `UPDATE workout_log SET name=?, exercises=?, notes=?, duration_min=?, completed=?, wod=?, deleted_at=NULL, field_times=?
          WHERE id=?`
-      ).run(template_id || null, program_id || null, name || null, exercisesJson, notes || null, duration_min || null, completed ? 1 : 0, program_week ?? null, wod, fieldTimesNext, existing.id);
+      ).run(name || null, exercisesJson, notes || null, duration_min || null, completed ? 1 : 0, wod, fieldTimesNext, existing.id);
     } else {
       // A brand-new row: either the very first session for this date
       // (default path, session_seq=0 — identical to pre-#76 behavior) or
@@ -315,9 +294,9 @@ router.put('/:date', wrap((req, res) => {
         : null;
       const nextSeq = seqRow ? seqRow.n : 0;
       const info = db.prepare(
-        `INSERT INTO workout_log (user_id, date, template_id, program_id, name, exercises, notes, duration_min, completed, program_week, wod, session_seq, field_times)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).run(userId, date, template_id || null, program_id || null, name || null, exercisesJson, notes || null, duration_min || null, completed ? 1 : 0, program_week ?? null, wod, nextSeq, createdTimes(req));
+        `INSERT INTO workout_log (user_id, date, name, exercises, notes, duration_min, completed, wod, session_seq, field_times)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(userId, date, name || null, exercisesJson, notes || null, duration_min || null, completed ? 1 : 0, wod, nextSeq, createdTimes(req));
       targetId = info.lastInsertRowid;
       if (new_session) rememberCreated(req, userId, 'workout_log', targetId);
     }
@@ -327,7 +306,7 @@ router.put('/:date', wrap((req, res) => {
     }
   })();
 
-  const workout = _enrichWorkout(db.prepare('SELECT * FROM workout_log WHERE id = ?').get(targetId), userId);
+  const workout = _enrichWorkout(db.prepare('SELECT * FROM workout_log WHERE id = ?').get(targetId));
 
   // The save finished the workout.
   if (workout && workout.completed && !wasCompleted) {
@@ -346,27 +325,6 @@ router.put('/:date', wrap((req, res) => {
       catch (e) { /* never let a webhook failure block the save */ }
     }
 
-    // program.advanced webhook (issue #79). Only meaningful when this
-    // session belongs to the program that was active before the save
-    // (_programBefore, snapshotted above). Comparing current_week here
-    // (not before the save) is deliberate: session count, and therefore
-    // current_week, only changes once this save has actually committed. A
-    // calendar program can move on here too: training on an excused day
-    // gives back the day it paused (issue #121).
-    if (_programBefore?.active && _programBefore.program_id === program_id) {
-      try {
-        const programAfter = getActiveProgramCore(userId);
-        if (programAfter?.active && programAfter.current_week !== _programBefore.current_week) {
-          dispatchWebhookEvent(userId, 'program.advanced', {
-            program_id: programAfter.program_id,
-            program_name: programAfter.name,
-            previous_week: _programBefore.current_week,
-            new_week: programAfter.current_week,
-            duration_weeks: programAfter.duration_weeks,
-          });
-        }
-      } catch (e) { /* never let a webhook failure block the save */ }
-    }
   }
 
   // pr.set webhook (issue #79). Independent of the completed 0-to-1

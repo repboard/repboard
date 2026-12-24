@@ -66,8 +66,7 @@ export async function seedFromExerciseDbOss() {
 export function clearBrokenCopies(brokenIds) {
   if (!brokenIds?.size) return 0;
   const used = referencedExerciseIds({
-    exerciseBlobs: ['workout_log', 'workout_templates']
-      .flatMap(t => db.prepare(`SELECT exercises FROM ${t}`).all().map(r => r.exercises)),
+    exerciseBlobs: db.prepare('SELECT exercises FROM workout_log').all().map(r => r.exercises),
     settingValues: db.prepare('SELECT value FROM user_settings').all().map(r => r.value),
   });
   const find = db.prepare(

@@ -51,7 +51,7 @@ html.fold-tabletop .lb-panel {
   border-radius: 0 !important;
   border-top: 1px solid var(--border) !important;
 }
-/* The Diary's Overview (This Week, Recent, the program) is read, so its
+/* The Diary's Overview (This Week, Recent) is read, so its
    overlay stays above the crease, and the tab that opens it sits in the
    middle of that half instead of on the crease itself. */
 html.fold-tabletop .diary-right-rail-overlay {

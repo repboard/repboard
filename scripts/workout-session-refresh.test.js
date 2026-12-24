@@ -113,7 +113,7 @@ test('an older copy of the open workout still never replaces a newer one on scre
 
 test('copy from yesterday saves into the workout that was open, not the date\'s first', () => {
   const diary = readFileSync(new URL('../src/routes/Diary.svelte', import.meta.url), 'utf8');
-  const fn = diary.slice(diary.indexOf('async function copyFromYesterday()'), diary.indexOf('// ── Load Workout from Program'));
+  const fn = diary.slice(diary.indexOf('async function copyFromYesterday()'), diary.indexOf('// ── Load Workout: a benchmark'));
   assert.match(fn, /const sessionBackup = \$currentSessionId;/);
   assert.equal((fn.match(/await loadWorkout\(currentDateBackup, \{ sessionId: sessionBackup \}\);/g) || []).length, 2, 'after the copy and after a failure');
   assert.doesNotMatch(fn, /await loadWorkout\(currentDateBackup\);/);

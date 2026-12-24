@@ -6,7 +6,7 @@
  * account it belongs to (sync_meta 'account', JSON: the server's instance
  * id "i", its address "s", the user id "u"), so that:
  *   - signing in as someone else never shows the previous account's
- *     programs, workouts or settings: the copy is cleared and filled from
+ *     workouts or settings: the copy is cleared and filled from
  *     the new account on the next sync;
  *   - the previous account's changes that never reached the server are
  *     never sent under the new one. If there are any, the person signing in

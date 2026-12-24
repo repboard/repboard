@@ -21,8 +21,7 @@ The important reads:
 - `src/lib/db-native.js`, on-device SQLite for Android local mode
 - `src/lib/sync.js`, push/pull orchestrator for Android server mode
 - `src/lib/sync-refresh.js`, what a pull changed (`lt:sync-complete` carries `kinds`) and `onSyncChanges(fn, kinds)`, which an open page uses to read its rows again; `onComeBack(fn)` for a page read from the server, read again when the app or window is back in front
-- `src/lib/editor-merge.js`, a sync's newer copy of a workout open in the editor: fields changed there stay, the rest take the newer copy's
-- `src/stores/workout.js`, `currentDate`, `todayLog`, `saveWorkout`, active program
+- `src/stores/workout.js`, `currentDate`, `todayLog`, `saveWorkout`
 - `src/stores/player.js`, music player state (Radio + library)
 - `server/db.js`, schema, migrations, sole SQLite entry point
 - `server/routes/`, Express handlers, one file per entity
@@ -86,80 +85,38 @@ that account sends them. A trained day wins over an excuse
 (`excusedOnly` in `trained-day.js`): the excuse stays, the day counts as
 trained.
 
-### Excused days pause a calendar program
+### Whose "today" it is
 
-A program advanced by the calendar moves a week every 7 days from its
-start date (or the day it was assigned, or the day a week was chosen by
-hand), counting calendar days in the athlete's zone. Each excused day from that day through today that wasn't
-trained pushes it back a day (issue #121); a day ahead counts once it
-comes, and with Hold nothing counts once the program is on its last week
-(the week can't move; a day that kept it out of the last week still
-counts). The rule
-is `planWeekState` in `server/lib/programWeek.js` and its identical copy
-`src/lib/programWeek.js`; both are pure, so callers read the excused and
-trained days for `pauseWindow` and pass them in
-(`server/lib/program-pause.js` on the server, `api-native.js` on the
-phone). Every week reported carries `paused_days`: the programs routes,
-MCP `get_active_program`, `/api/v1` and the
-`program.advanced` webhook. The app sends its time zone and Track Cardio
-switch with program reads (`src/lib/plan-week-query.js`), and the Android
-app with every sync pull; the server keeps the account's last valid zone
+The app sends its time zone with `GET /api/settings`, and the Android app
+with every sync pull; the server keeps the account's last valid zone
 in its `timezone` setting (`server/lib/user-zone.js`, written only when it
 changes, and a different zone only once the one kept is 12 hours old, so two
 devices in two zones don't swap it all day), so a caller that isn't the
-athlete (MCP, `/api/v1`, the webhook, `/api/stats/streaks`, and the
+athlete (MCP, `/api/v1`, `/api/stats/streaks`, and the
 scheduler's reminders and weekly summary) uses the athlete's "today".
-With none kept, `zoneFor` uses the server's. Programs advanced by sessions never pause. The Programs card's
-"Week N" for a one-week program counts the same calendar days
-(`calendarDaysSince`) from the start date, else when it was assigned (or
-started, without accounts), on the server and the phone.
+With none kept, `zoneFor` uses the server's.
 
-Without accounts there is no `program_assignments` row: `app_config` holds
-`active_program`, `active_program_cursor` and `active_program_start`
-(`server/lib/solo-program.js`). The start is set when a different program
-becomes the one followed (choosing the same one keeps it; stopping clears
-it) and read as the calendar clock only (`start_date`), so the workouts a
-program advanced by sessions counts are unchanged (all of them). One
-followed from before starts were kept gets one at startup, or on its next
-read (a backup from then restored, say): the date of its first completed
-workout since the last one from any other program (no activation time was
-stored anywhere), never one after the server's today (its own zone, not
-UTC's), else the migration's time. The phone's pull carries it as
-`solo_active.started_at`, kept in the phone's `start_date` (starting the
-program again on the phone clears it). The first account made goes on
-following it (`claimSoloProgram`, keys read before the rows move):
-`start_date` the start, `assigned_at` the first completed workout from it
-when earlier, so the same workouts count and a chosen week's base lines up.
-Turning accounts off with one account does the reverse
-(`releaseSoloProgram`), replacing keys an older build left behind.
+### Logging a set into a planned one
 
-### One plan for a program's workout day
-
-What a workout day turns into when it's started (this week's targets,
-last session's weights, set specs, timed sets, Auto Warm-Ups) is one
-function, `buildPlannedExercises` in `planned-workout.js`, kept in two
-byte-identical copies: `src/lib/` for the Diary's Load Workout and Trace's
-`start_workout_from_template`, and `server/lib/` for MCP
-`start_program_workout` and `POST /api/v1/workouts/:date/start` (issue
-#140). The same file holds `logIntoSets`, the rule Trace's `log_set` and the
+`planned-workout.js` is kept in two byte-identical copies, `src/lib/` for the
+app and Trace and `server/lib/` for MCP and the REST API
+(`scripts/planned-workout.test.js` checks they are identical). It holds
+`logIntoSets`, the rule Trace's `log_set` and the
 API's `log_set` follow: a done set fills the next planned set still to do
-of its kind in an unfinished workout, as a tick in the Diary would, else it's added. A filled set carries `completedAt`, so the per-uuid merge keeps it over a copy saved from before the fill by a client that doesn't send `changed_uuids` (an older app, a queued phone edit). `scripts/planned-workout.test.js` checks the
-copies are identical and that the Diary plans every generated day exactly
-as it did before the move.
+of its kind in an unfinished workout, as a tick in the Diary would, else it's added. A filled set carries `completedAt`, so the per-uuid merge keeps it over a copy saved from before the fill by a client that doesn't send `changed_uuids` (an older app, a queued phone edit).
 
-The server reads the inputs the app has from where the app keeps them:
-Auto-Fill Last Weights, Auto Warm-Ups and the weight unit are synced
-settings (`user_settings`, defaults in `PLAN_SETTING_DEFAULTS` matching the
-app's), and last session comes from the same history query the Diary's
-`GET /api/workout/history/:id` answers with (`server/lib/exercise-history.js`).
-A started workout is a normal unfinished `workout_log` row filed under its
-program, template and week, so it syncs and counts like one loaded in the
-app; it goes into an empty workout on the date or else a new session, and a
-date that already has that day returns it. `log_set` (MCP and REST) picks
+`log_set` (MCP and REST) picks
 the session in `pickSession` (`server/lib/mcp/tools/log-set.js`): the one
 named by `workout_id`, else the first unfinished one with that set planned,
-else the newest unfinished program day, else the date's first, so a day
-with one workout behaves as before.
+else the date's first.
+
+### LiftTrace's programs and coaching
+
+RepBoard has neither. A LiftTrace server database keeps its tables and
+`workout_log`'s `template_id`, `program_id` and `program_week`, unread; a new
+database never makes them, and restoring a LiftTrace backup, on the server or
+the phone, leaves them out (`scripts/lifttrace-programs.test.js`,
+`scripts/lifttrace-coaching.test.js`).
 
 ### Rest timer is superset-aware
 
@@ -173,12 +130,11 @@ survives reload. Countdown beeps schedule via `setTimeout`
 ### Trace assistant (tool use)
 
 Trace calls typed tools instead of relying on a pre-stuffed context
-payload. 20 tools live in `src/lib/aiTools.js` (13 read + 7 write):
-workouts, exercises, programs, PRs, body stats,
+payload. 15 tools live in `src/lib/aiTools.js` (10 read + 5 write):
+workouts, exercises, PRs, body stats, cardio, excused days,
 plus writers for logging a workout, adding an exercise, logging a
 set (into the next planned set still to do, else added), logging a body
-stat, loading a template, and switching active program. Loading a template plans its sets with the Diary's own
-rule, `src/lib/planned-workout.js` (see below). Tool execution stays
+stat, and logging cardio. Tool execution stays
 client-side against `fetch('/api/...')` even in env-locked mode so
 the server never gains write access to the user's data. The shared
 loop in `src/lib/aiChat.js` allows 12 rounds of tool use per turn across
@@ -188,8 +144,8 @@ the model answers from what it found; it does the same sooner once the tool
 answers pass about 300 kB, and calls past that in a round are answered "not
 run". `get_workouts` and `get_prs` page with `offset`. The system
 prompt in `src/components/ai/Trace.svelte` stays trimmed to a stable
-core (persona, weight unit, today's date + day, user profile, active
-program name, one-line recent-activity summary); everything else is
+core (persona, weight unit, today's date + day, user profile,
+one-line recent-activity summary); everything else is
 fetched via tools on demand.
 
 ### Smart Log (natural-language workout entry)
@@ -558,10 +514,7 @@ changes it later.
   before the delete, or pushed with no readable time, leaves it deleted,
   one made after it sets it again: `resetWins` in
   `server/lib/deleted-rows.js`. The app's own Clear All Settings sets
-  defaults instead, which sync as any change does), the full
-  list of programs and program workouts the
-  account may keep, and, without user accounts, the program being
-  followed; the pull is gzipped. A save that reaches the server online
+  defaults instead, which sync as any change does); the pull is gzipped. A save that reaches the server online
   updates the copy too (a workout, an excused day, a day's body stats:
   `src/lib/apiFetch.js` `_mirrorWorkoutWrite`), unless a queued change of
   the same row is waiting, so the pages that read the copy first show it
@@ -608,12 +561,11 @@ changes it later.
   time in `field_times.deleted_at`, so an edit made after it and before it
   arrived still counts as later. A deleted day is not read by
   `GET /api/body-stats/:date`, `/range`, `get_body_stat(s)` or REST v1; the
-  pull still sends it (deleted) so devices drop it. Workouts, exercises,
-  programs and workout days deleted that way meet an edit by the same rule,
+  pull still sends it (deleted) so devices drop it. Workouts and
+  exercises deleted that way meet an edit by the same rule,
   for the whole row (`server/lib/deleted-rows.js`, `editBringsBack`): an
   older edit (or one in the delete's own second) is answered as gone (410)
-  by `PUT /api/programs/:id`, `PUT /api/templates/:id` and `POST
-  /api/templates`, or, pushed, leaves the row deleted and touches it so the
+  by `PUT /api/workout/:date`, or, pushed, leaves the row deleted and touches it so the
   device gets the delete; a newer one, or one made now (a REST save with no
   `X-Edited-At`), clears deleted_at
   and stamps `field_times.deleted_at`, and the fields the edit didn't change
@@ -624,30 +576,15 @@ changes it later.
   re-sending a row it has had for a while, which can't be told from a stale
   copy, so `pushedEdit` (`server/routes/sync.js`) marks it `timeless` and
   `editBringsBack` counts it as older than the delete. That holds for all
-  five paths that can revive (body-stats days, workouts by `server_id`,
-  exercises, programs and workout days, a new day in a deleted program
-  included) and nothing else changes: the row is touched like any older
+  three paths that can revive (body-stats days, workouts by `server_id`,
+  exercises) and nothing else changes: the row is touched like any older
   edit, so the device gets the delete, a row that isn't deleted takes the
   copy as ever, a copy for a row that doesn't exist yet creates it, and a
   later edit with a readable time still brings the row back. REST routes
   never read a push's marker and keep counting a save with no
   `X-Edited-At` as made now. A pushed delete of any of them keeps its own time in
   `field_times.deleted_at` (as does clearing an imported catalog), and a
-  second one doesn't move it. A deleted workout day comes back only for an
-  edit later than its own delete and its program's, and its program with it,
-  so an edit never brings a day back under a deleted program; a day that is
-  alive keeps taking edits (a pushed delete of a program leaves its days as
-  they are), and one made after its program's delete brings the program
-  back. A program brought back by an edit of its own leaves its days as they
-  are (a day deleted by itself stays deleted). A deleted program or day is
-  not read by `GET /api/programs`, `/api/programs/:id`, `/api/templates/:id`
-  (nor a day of a deleted program), MCP and
-  REST v1 (`list_programs`, `get_active_program`, `start_program_workout`),
-  the workout reminder, or, without accounts, the pull's program followed;
-  activate and the week cursor answer a deleted program as not
-  found (404), and the pull still sends it (deleted). Reorder is an edit of
-  its days and meets the delete as `PUT /api/programs/:id` does (gone if
-  older, brings the program back if newer). A deleted exercise is still
+  second one doesn't move it. A deleted exercise is still
   read by id for the workouts that name it (#49) and `PUT
   /api/exercises/:id` still answers 404; an edit through a push can bring
   it back. Changes queued together
@@ -657,8 +594,8 @@ changes it later.
   server: every JSON answer, the sync pull, MCP results and webhooks go
   without it (`server/lib/private-fields.js`), and a full backup keeps it
   so a restore does too. A restore also keeps each row's deleted_at and the
-  workout tombstones. Workouts, exercises, programs, workout days,
-  assignments, body stats and chat get updated_at now, so every device
+  workout tombstones. Workouts, exercises,
+  body stats and chat get updated_at now, so every device
   pulls them again, deleted ones as deleted. A tombstone that names an
   entry the restored rows hold is dropped, or the next save's merge would
   take it away again. Progress photos and set videos get
@@ -673,15 +610,15 @@ changes it later.
   lists in `changed_fields`, or every field it sends, each at its own time
   where `field_edits` says, decided and stamped field by field with the
   same fields and groups as the matching route (workouts, exercises,
-  programs, program days, body stats, settings); a field it leaves out
+  body stats, settings); a field it leaves out
   stays as it is. A row with no
   `field_times` yet counts every field from its `updated_at`, and one with
   times but no `_base` counts the fields with none from its `created_at`
   (or `updated_at`, for a table without one),
-  so a copy from before them changes nothing. A workout's or program
-  day's exercises and sets merge one by one only when the push was made
-  after they last changed here. A pushed delete of a workout, exercise,
-  program, program day or day's measurements made before a later edit
+  so a copy from before them changes nothing. A workout's
+  exercises and sets merge one by one only when the push was made
+  after they last changed here. A pushed delete of a workout, exercise
+  or day's measurements made before a later edit
   leaves the row. The web app's outbox sends the same headers,
   on the clock from `X-Server-Time`. Sessions come from the
   `Authorization` header before the cookie when it is one of this server's

@@ -100,8 +100,6 @@ test('All read tools are registered in registerReadTools', () => {
     'registerGetRecords',
     'registerGetExerciseProgress',
     'registerSearchExercises',
-    'registerListPrograms',
-    'registerGetActiveProgram',
     'registerGetBodyStat',
     'registerGetBodyStats',
     'registerGetCardio',
@@ -159,8 +157,6 @@ test('MCP tool DB queries scope on user_id — no cross-user access', () => {
     'get-records.js',
     'get-exercise-progress.js',
     'search-exercises.js',
-    'list-programs.js',
-    'get-active-program.js',
     'get-body-stat.js',
     'get-body-stats.js',
     'log-set.js',
@@ -171,12 +167,11 @@ test('MCP tool DB queries scope on user_id — no cross-user access', () => {
     const src = readFileSync(new URL(`../server/lib/mcp/tools/${f}`, import.meta.url), 'utf8');
     if (/db\.prepare|\.get\(|\.all\(/.test(src)) {
       // Ownership column varies by table: workout_log/body_stats_log use
-      // user_id, program_assignments uses assigned_to, exercises/programs
-      // use created_by (with is_global=1 rows intentionally shared across
+      // user_id, exercises use created_by (with is_global=1 rows intentionally shared across
       // every user — not a leak, that's the point of a global exercise).
       assert.match(
         src,
-        /user_id\s*=\s*\?|assigned_to\s*=\s*\?|created_by\s*=\s*\?/i,
+        /user_id\s*=\s*\?|created_by\s*=\s*\?/i,
         `${f} queries the DB but does not appear to scope on an ownership column`
       );
     }

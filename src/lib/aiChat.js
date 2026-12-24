@@ -71,12 +71,12 @@ export const TOOLS_DROPPED = "These tool calls you asked for weren't run, for la
 const _budget = (history, start) => ({ left: HISTORY_MAX_BYTES - (_bytes(history) - start) });
 // Tools that only read (TraceApps/nutritrace#287): the same call a second
 // time in one answer gets the result the model already has, and a third
-// makes the next request the last (trace-reply.js). Logging, starting a
-// workout and changing a program aren't here: they run every time, since two
-// of the same can be meant, and running one starts the count over.
+// makes the next request the last (trace-reply.js). Logging
+// isn't here: it runs every time, since two of the same can be meant, and
+// running one starts the count over.
 export const READ_TOOLS = new Set([
-  'get_workouts', 'get_workout', 'get_exercises', 'get_exercise', 'get_programs', 'get_program',
-  'get_active_program', 'get_prs', 'get_body_stats', 'get_progress_photos', 'get_cardio',
+  'get_workouts', 'get_workout', 'get_exercises', 'get_exercise', 'get_prs',
+  'get_body_stats', 'get_progress_photos', 'get_cardio',
   'get_excused_days', 'get_stats_overview',
 ]);
 // A name that isn't one of the tools offered changes nothing either: a model

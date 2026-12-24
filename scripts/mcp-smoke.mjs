@@ -102,8 +102,6 @@ const READ_TOOLS = [
   'get_records',
   'get_exercise_progress',
   'search_exercises',
-  'list_programs',
-  'get_active_program',
   'get_body_stat',
   'get_body_stats',
 ];
@@ -137,8 +135,8 @@ const expected = new Set([
 // output legitimately depends on this instance's own data (an exercise
 // existing in the catalog, a workout logged today) accept either a
 // clean structuredContent OR a clean isError — both mean "the tool ran
-// correctly", since a fresh/empty install has no PRs, no active
-// program, etc. yet.
+// correctly", since a fresh/empty install has no PRs, no
+// body stats, etc. yet.
 async function checkTool(name, args, resultKey, note) {
   const r = await callTool(name, args);
   const sc = r.json?.result?.structuredContent;
@@ -153,7 +151,7 @@ async function checkTool(name, args, resultKey, note) {
 }
 // Same as checkTool but accepts a clean isError as a pass too — for
 // tools whose success genuinely depends on data this instance may not
-// have (a matching exercise name, an active program).
+// have (a matching exercise name).
 async function checkToolOrCleanError(name, args, resultKey, note) {
   const r = await callTool(name, args);
   const sc = r.json?.result?.structuredContent;
@@ -181,8 +179,6 @@ await checkTool('get_records',           {},                          'records')
 await checkTool('get_records',           { start: '2000-01-01', end: '2000-01-02' }, 'records', '(explicit range)');
 await checkToolOrCleanError('get_exercise_progress', { exercise_name: 'Bench Press' }, 'progress', '(Bench Press)');
 await checkTool('search_exercises',      { query: 'press', limit: 3 }, 'exercises', '(q=press)');
-await checkTool('list_programs',         {},                          'programs');
-await checkTool('get_active_program',    {},                          'active');
 await checkTool('get_body_stat',         {},                          'date',    '(today)');
 await checkTool('get_body_stats',        { start: '2000-01-01', end: '2000-01-02' }, 'stats', '(explicit range)');
 

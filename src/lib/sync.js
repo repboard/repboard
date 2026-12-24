@@ -440,12 +440,12 @@ async function _pullSnapshot(silent = false, token = getAuthToken(), gen = accou
       // first pull.
       // A copy that has pulled before holds what that pull brought (a
       // setting, a body stats day, an excused day), so it counts as holding
-      // rows even with no workout, program or exercise of its own: a full
+      // rows even with no workout or exercise of its own: a full
       // pull asked for again (an old floor, a refused write) must say what
       // was deleted. A server from before held ignores it.
       let held = '';
       if (since.startsWith('1970')) {
-        const n = (await dbQuery(`SELECT (SELECT COUNT(*) FROM programs WHERE id > 0) + (SELECT COUNT(*) FROM workout_log WHERE id > 0) + (SELECT COUNT(*) FROM exercises WHERE id > 0 AND COALESCE(is_global, 0) = 0) AS n`, []))[0]?.n || 0;
+        const n = (await dbQuery(`SELECT (SELECT COUNT(*) FROM workout_log WHERE id > 0) + (SELECT COUNT(*) FROM exercises WHERE id > 0 AND COALESCE(is_global, 0) = 0) AS n`, []))[0]?.n || 0;
         if (n || pulledBefore) held = '&held=1';
       }
       // This phone's zone, which the server keeps for the account, so its
@@ -546,8 +546,7 @@ async function _pullSnapshot(silent = false, token = getAuthToken(), gen = accou
 // pull because it changed updated_at.
 
 const _NO_GUARD = {
-  programs: new Set(), workout_templates: new Set(), exercises: new Set(), reorder: new Set(),
-  workoutDates: new Set(), bodyDates: new Set(), excusedDates: new Set(), assignments: false, creates: false, skip() {},
+  exercises: new Set(), workoutDates: new Set(), bodyDates: new Set(), excusedDates: new Set(), skip() {},
 };
 
 // Server timestamps as comparable text, whichever format they arrive in.
@@ -564,10 +563,6 @@ function _zoneParam() {
 /** One pull's rows, table by table, into this device's copy. */
 async function _applyPull(pull, result, guard) {
   await _applyExercises(pull.exercises, result, guard);
-  await _applyPrograms(pull.programs, result, guard);
-  await _applyTemplates(pull.workout_templates, result, guard);
-  if (pull.solo_active !== undefined) await _applySoloActive(pull.solo_active, result, guard);
-  else await _applyAssignments(pull.program_assignments, result, guard);
   await _applyWorkouts(pull.workout_log, result, guard);
   // Option C (2026-08-11): apply server-side per-entry tombstones so a
   // delete performed on another device drops the matching items/sets
@@ -579,11 +574,7 @@ async function _applyPull(pull, result, guard) {
   await _applySettings(pull.user_settings, result, guard);
   await _applyChat(pull.ai_chat_history, result);
   // Rows the server deleted outright come in each table's list as
-  // { id, deleted_at } (server db.js sync_deletions), applied above. Then
-  // everything this account may no longer keep (unassigned, or never its
-  // own). Servers before this send no keep list.
-  await _applyKeep(pull.keep, result, guard);
-  await _healAssignedPrograms(result);
+  // { id, deleted_at } (server db.js sync_deletions), applied above.
 }
 
 // ── Rows that are this phone's own ───────────────────────────────────────
@@ -602,20 +593,17 @@ async function _applyPull(pull, result, guard) {
 // stop part way (the app killed, an error) leaves the copy as it was. It is
 // a few dozen statements however big the account, not a few per row.
 
-const _ID_TABLES = ['programs', 'workout_templates', 'exercises', 'workout_log', 'body_stats_log', 'cardio_log', 'program_assignments'];
+const _ID_TABLES = ['exercises', 'workout_log', 'body_stats_log', 'cardio_log'];
 // What a row holds, to tell whether it changed while disconnected (a time
 // isn't enough: an edit in the same second keeps it).
 const _CONTENT = {
-  programs: ['name', 'description', 'goal', 'visibility', 'duration_weeks', 'advance_mode', 'on_complete', 'deleted_at'],
-  workout_templates: ['program_id', 'name', 'day_label', 'order_index', 'exercises', 'deleted_at'],
   exercises: ['name', 'category', 'primary_muscles', 'secondary_muscles', 'equipment', 'instructions', 'tips', 'img_url', 'gif_url', 'video_url', 'load_type', 'set_type', 'deleted_at'],
-  workout_log: ['date', 'name', 'exercises', 'notes', 'duration_min', 'completed', 'program_week', 'program_id', 'template_id', 'deleted_at'],
+  workout_log: ['date', 'name', 'exercises', 'notes', 'duration_min', 'completed', 'deleted_at'],
   body_stats_log: ['date', 'stats', 'deleted_at'],
   cardio_log: ['date', 'activity', 'duration_min', 'distance', 'distance_unit', 'avg_hr', 'notes', 'is_template'],
-  program_assignments: ['program_id', 'active', 'week_cursor'],
 };
 const _contentOf = (t, alias = 'x') => `json_array(${_CONTENT[t].map(c => `${alias}.${c}`).join(', ')})`;
-const _MARKED = ['programs', 'workout_templates', 'exercises', 'workout_log', 'body_stats_log'];
+const _MARKED = ['exercises', 'workout_log', 'body_stats_log'];
 
 // Ids for rows made the phone's own in one go (Disconnect, a claim, the end
 // of an Upload): below every id the clock hands out (newTempId is
@@ -634,7 +622,7 @@ async function _nextBlock() {
 
 /** A queued write with every id it names that `lookup(table, id)` moves
  *  (undefined: stays) put in the new terms. Only where it names that
- *  table's rows: 5 may be a program and an exercise both. */
+ *  table's rows: 5 may be a workout and an exercise both. */
 function _remapPayload(p, lookup) {
   const out = { ...p };
   const to = (table, v) => {
@@ -644,8 +632,8 @@ function _remapPayload(p, lookup) {
   };
   const [base, q] = String(p.path || '').split('?');
   const isWorkout = _isWorkoutWrite(p);
-  const SEG = { programs: 'programs', templates: 'workout_templates', exercises: 'exercises', cardio: 'cardio_log' };
-  let path = base.replace(/^\/api\/(programs|templates|exercises|cardio)\/(-?\d+)(?=\/|$)/, (all, seg, id) => `/api/${seg}/${to(SEG[seg], id)}`);
+  const SEG = { exercises: 'exercises', cardio: 'cardio_log' };
+  let path = base.replace(/^\/api\/(exercises|cardio)\/(-?\d+)(?=\/|$)/, (all, seg, id) => `/api/${seg}/${to(SEG[seg], id)}`);
   if (q) {
     const params = new URLSearchParams(q);
     if (isWorkout && params.has('id')) params.set('id', String(to('workout_log', params.get('id'))));
@@ -657,11 +645,6 @@ function _remapPayload(p, lookup) {
   const b = p.body;
   if (b && typeof b === 'object' && !Array.isArray(b)) {
     const body = { ...b };
-    if (body.program_id != null) body.program_id = to('programs', body.program_id);
-    if (body.template_id != null) body.template_id = to('workout_templates', body.template_id);
-    if (/^\/api\/programs\/-?\d+\/reorder$/.test(base)) {
-      for (const k of ['ids', 'order']) if (Array.isArray(body[k])) body[k] = body[k].map(v => to('workout_templates', v));
-    }
     if (Array.isArray(body.exercises)) {
       body.exercises = body.exercises.map(e => (e && e.exercise_id != null ? { ...e, exercise_id: to('exercises', e.exercise_id) } : e));
     }
@@ -674,7 +657,7 @@ function _remapPayload(p, lookup) {
   return out;
 }
 
-const _EX_JSON = (t) => `(CASE WHEN e.type = 'object' THEN CAST(json_extract(e.value, '$.exercise_id') AS INTEGER) END)`;
+const _EX_JSON = `(CASE WHEN e.type = 'object' THEN CAST(json_extract(e.value, '$.exercise_id') AS INTEGER) END)`;
 
 /**
  * The statements that move rows to new ids, with everything here that
@@ -695,22 +678,18 @@ async function _remapStatements(maps) {
   const ref = (t, col, of) => add(
     `UPDATE ${t} SET ${col} = (SELECT new FROM id_remap WHERE tbl = '${of}' AND old = ${t}.${col}) WHERE ${col} IN (SELECT old FROM id_remap WHERE tbl = '${of}')`
   );
-  if (has('programs')) for (const t of ['workout_templates', 'workout_log', 'program_assignments']) ref(t, 'program_id', 'programs');
-  if (has('workout_templates')) ref('workout_log', 'template_id', 'workout_templates');
   if (has('workout_log')) ref('workout_tombstones', 'workout_id', 'workout_log');
   if (has('exercises')) {
-    for (const t of ['workout_log', 'workout_templates']) {
-      add(`UPDATE ${t} SET exercises = (
-          SELECT json_group_array(CASE
-            WHEN m.new IS NOT NULL THEN json_set(e.value, '$.exercise_id', m.new)
-            WHEN e.type IN ('object', 'array') THEN json(e.value)
-            ELSE e.value END)
-          FROM json_each(${t}.exercises) e
-          LEFT JOIN id_remap m ON m.tbl = 'exercises' AND m.old = ${_EX_JSON(t)})
-        WHERE CASE WHEN json_valid(exercises) AND json_type(exercises) = 'array'
-          THEN EXISTS (SELECT 1 FROM json_each(${t}.exercises) e JOIN id_remap m ON m.tbl = 'exercises' AND m.old = ${_EX_JSON(t)})
-          ELSE 0 END`);
-    }
+    add(`UPDATE workout_log SET exercises = (
+        SELECT json_group_array(CASE
+          WHEN m.new IS NOT NULL THEN json_set(e.value, '$.exercise_id', m.new)
+          WHEN e.type IN ('object', 'array') THEN json(e.value)
+          ELSE e.value END)
+        FROM json_each(workout_log.exercises) e
+        LEFT JOIN id_remap m ON m.tbl = 'exercises' AND m.old = ${_EX_JSON})
+      WHERE CASE WHEN json_valid(exercises) AND json_type(exercises) = 'array'
+        THEN EXISTS (SELECT 1 FROM json_each(workout_log.exercises) e JOIN id_remap m ON m.tbl = 'exercises' AND m.old = ${_EX_JSON})
+        ELSE 0 END`);
   }
   for (const t of _ID_TABLES) {
     if (has(t)) add(`UPDATE ${t} SET id = (SELECT new FROM id_remap WHERE tbl = '${t}' AND old = ${t}.id) WHERE id IN (SELECT old FROM id_remap WHERE tbl = '${t}')`);
@@ -751,7 +730,7 @@ async function _renumberRow(table, from, to = newTempId()) {
 }
 
 /** Ids of the rows that become this phone's own: `all` (Disconnect) every
- *  row the account had here but the library and the starter programs;
+ *  row the account had here but the library;
  *  otherwise the rows only this phone has. */
 async function _ownPairs(all, block) {
   const idFor = _blockIdFor(block);
@@ -760,12 +739,10 @@ async function _ownPairs(all, block) {
   // in place with its change queued): never the phone's own.
   const named = all ? null : await _queuedRowIds();
   const sel = {
-    programs: `SELECT id FROM programs WHERE id > 0${all ? ` AND NOT (created_by IS NULL AND visibility = 'shared')` : mine}`,
     exercises: `SELECT id FROM exercises WHERE id > 0 AND COALESCE(is_global, 0) = 0${mine}`,
     workout_log: `SELECT id FROM workout_log WHERE id > 0${mine}`,
     body_stats_log: `SELECT id FROM body_stats_log WHERE id > 0${mine}`,
     cardio_log: `SELECT id FROM cardio_log WHERE id > 0`,
-    program_assignments: `SELECT id FROM program_assignments WHERE id > 0`,
   };
   const maps = {};
   for (const [t, sql] of Object.entries(sel)) {
@@ -774,22 +751,14 @@ async function _ownPairs(all, block) {
       .map(r => Number(r.id));
     if (ids.length) maps[t] = ids.map(id => [id, idFor(t, id)]);
   }
-  // A program's workouts go with it; at Disconnect, every workout but a
-  // starter program's.
-  const moving = new Set((maps.programs || []).map(([o]) => o));
-  const days = (await dbQuery(`SELECT id, program_id, sync_state FROM workout_templates WHERE id > 0`, []))
-    .filter(r => (all ? !(Number(r.program_id) > 0 && !moving.has(Number(r.program_id)))
-      : (r.sync_state ?? 'pending') === 'pending' && !named.workout_templates.has(Number(r.id))))
-    .map(r => Number(r.id));
-  if (days.length) maps.workout_templates = days.map(id => [id, idFor('workout_templates', id)]);
   return maps;
 }
 
 /**
  * Every row this phone made on its own gets an id below zero. `all` (at
  * Disconnect): every row the account had here becomes the phone's own, so
- * it is kept, and an Upload to the next server sends it; the library and
- * starter programs stay as they are, and `origin` ({ inst, uid }) records
+ * it is kept, and an Upload to the next server sends it; the library
+ * stays as it is, and `origin` ({ inst, uid }) records
  * where each came from, so connecting back to that account puts them back
  * in place (relink). Otherwise (when the copy becomes an account's, and
  * after an Upload): the rows only this phone has. `extra` statements run
@@ -831,20 +800,15 @@ export async function renumberLocalRows({ all = false, origin = null, extra = []
 function _relinkWrite(t, r, sid) {
   const ex = (v) => _json(v, []);
   if (r.deleted_at) {
-    if (t === 'programs') return ['DELETE', `/api/programs/${sid}`, null];
-    if (t === 'workout_templates') return ['DELETE', `/api/templates/${sid}`, null];
     if (t === 'exercises') return ['DELETE', `/api/exercises/${sid}`, null];
     if (t === 'workout_log') return ['DELETE', `/api/workout/${r.date}?id=${sid}`, null];
     return null;
   }
-  if (t === 'programs') return ['PUT', `/api/programs/${sid}`, { name: r.name, description: r.description, goal: r.goal, visibility: r.visibility,
-    duration_weeks: r.duration_weeks, advance_mode: r.advance_mode, on_complete: r.on_complete }];
-  if (t === 'workout_templates') return ['PUT', `/api/templates/${sid}`, { name: r.name, day_label: r.day_label, exercises: ex(r.exercises) }];
   if (t === 'exercises') return ['PUT', `/api/exercises/${sid}`, { name: r.name, category: r.category, primary_muscles: ex(r.primary_muscles),
     secondary_muscles: ex(r.secondary_muscles), equipment: ex(r.equipment), instructions: r.instructions, tips: r.tips, img_url: r.img_url,
     gif_url: r.gif_url, video_url: r.video_url, load_type: r.load_type, set_type: r.set_type }];
   if (t === 'workout_log') return ['PUT', `/api/workout/${r.date}`, { id: sid, name: r.name, notes: r.notes, duration_min: r.duration_min,
-    completed: !!r.completed, program_week: r.program_week, program_id: r.program_id, template_id: r.template_id, exercises: ex(r.exercises) }];
+    completed: !!r.completed, exercises: ex(r.exercises) }];
   if (t === 'body_stats_log') return ['PUT', `/api/body-stats/${r.date}`, { stats: _json(r.stats, {}) }];
   if (t === 'cardio_log') return ['PUT', `/api/cardio/${sid}`, { date: r.date, activity: r.activity, duration_min: r.duration_min, distance: r.distance,
     distance_unit: r.distance_unit, avg_hr: r.avg_hr, notes: r.notes, is_template: !!r.is_template }];
@@ -890,7 +854,7 @@ export async function adoptLocalCopy({ match = null, extra = [] } = {}) {
       maps[t] = [...(maps[t] || []), ...rows.map(r => [Number(r.id), Number(r._sid)])];
       for (const r of rows) {
         const edited = r.deleted_at != null || String(r._now ?? '') !== String(r._base ?? '');
-        if (!edited || t === 'program_assignments') continue;
+        if (!edited) continue;
         (changed[t] ||= []).push(Number(r._sid));
         const w = _relinkWrite(t, r, Number(r._sid));
         if (w) writes.push(w);
@@ -974,7 +938,7 @@ async function _adoptExcused(match) {
 //     from what it holds now, once, so nothing is made twice and no edit
 //     goes to the wrong row;
 //   - any other row only this phone has gets an id below zero.
-const _LEGACY_TABLES = ['programs', 'workout_templates', 'exercises', 'workout_log', 'body_stats_log'];
+const _LEGACY_TABLES = ['exercises', 'workout_log', 'body_stats_log'];
 
 async function _idsSettled() {
   if ((await getSyncMeta('local_ids')) === '1') return true;
@@ -1032,13 +996,11 @@ function _sameRow(table, mine, theirs) {
   if (table !== 'body_stats_log') {
     if (!mine.created_at || !theirs.created_at || _sqlTime(mine.created_at) !== _sqlTime(theirs.created_at)) return false;
   }
-  if ((table === 'programs' || table === 'exercises') && (mine.created_by ?? null) !== (theirs.created_by ?? null)) return false;
+  if (table === 'exercises' && (mine.created_by ?? null) !== (theirs.created_by ?? null)) return false;
   return true;
 }
 
 function _targetedBy(q, table, row) {
-  if (table === 'programs') return q.programs.has(Number(row.id)) || q.reorder.has(Number(row.id));
-  if (table === 'workout_templates') return q.workout_templates.has(Number(row.id));
   if (table === 'exercises') return q.exercises.has(Number(row.id));
   if (table === 'workout_log') return q.workoutDates.has(row.date);
   if (table === 'body_stats_log') return q.bodyDates.has(row.date);
@@ -1049,15 +1011,10 @@ function _targetedBy(q, table, row) {
 // (its defaults included). Only an exact match links a create to a row.
 const _same = (a, b) => (a ?? null) === (b ?? null) || String(a ?? '') === String(b ?? '');
 const _MADE_AS = {
-  programs: (b, r) => _same(r.name, b.name) && _same(r.description, b.description || null) && _same(r.goal, b.goal || 'general')
-    && _same(r.visibility, b.visibility || 'private') && _same(r.duration_weeks, b.duration_weeks ?? 1)
-    && _same(r.advance_mode, b.advance_mode || 'sessions') && _same(r.on_complete, b.on_complete || 'hold'),
-  workout_templates: (b, r) => _same(r.name, b.name) && _same(r.program_id, b.program_id) && _same(r.day_label, b.day_label || null)
-    && JSON.stringify(_json(r.exercises, [])) === JSON.stringify(Array.isArray(b.exercises) ? b.exercises : []),
   exercises: (b, r) => _same(r.name, b.name) && _same(r.category, b.category || null) && _same(r.instructions, b.instructions || null),
   cardio_log: (b, r) => _same(r.activity, b.activity) && _same(r.date, b.date) && _same(r.duration_min, b.duration_min) && _same(r.notes, b.notes || null),
 };
-const _NAME_OF = { programs: 'name', workout_templates: 'name', exercises: 'name', cardio_log: 'activity' };
+const _NAME_OF = { exercises: 'name', cardio_log: 'activity' };
 
 /** An earlier version's queued creates, matched to the rows they made. */
 async function _linkLegacyCreates(isServers) {
@@ -1072,8 +1029,7 @@ async function _linkLegacyCreates(isServers) {
     if (!row || isServers('workout_log', row)) continue;
     await _linkCreate(qid, 'workout_log', row);
   }
-  // Programs first, so a day's program_id is in the same terms as its row.
-  for (const table of ['programs', 'exercises', 'workout_templates', 'cardio_log']) {
+  for (const table of ['exercises', 'cardio_log']) {
     const fresh = [];
     for (const r of await dbQuery(`SELECT id, payload FROM sync_queue ORDER BY id ASC`, [])) {
       try { const p = JSON.parse(r.payload); if (_createdTable(p) === table && p.localId == null) fresh.push({ id: r.id, p }); } catch { /* left alone */ }
@@ -1106,35 +1062,28 @@ async function _linkLegacyCreates(isServers) {
 }
 
 /**
- * Rows an earlier version made offline whose create already went up (it
+ * Exercises an earlier version made offline whose create already went up (it
  * never learned the server's id): the server's row with exactly the same
  * content, made by this account, that no other row here is, is that row.
  * The phone's copy goes, and whatever names it names the server's row.
  */
 async function _joinUploadedCopies(pull, isServers) {
-  const content = {
-    programs: ['name', 'description', 'goal', 'visibility', 'duration_weeks', 'advance_mode', 'on_complete', 'created_by'],
-    exercises: ['name', 'category', 'instructions', 'created_by'],
-    workout_templates: ['name', 'day_label', 'program_id', 'exercises'],
-  };
-  for (const table of ['programs', 'exercises', 'workout_templates']) {
-    const mine = (await dbQuery(`SELECT * FROM ${table} WHERE id > 0 AND sync_state = 'pending'`, [])).filter(r => !isServers(table, r));
-    if (!mine.length) continue;
-    const theirs = pull?.[table] || [];
-    const val = (t, r, k) => (k === 'exercises' ? JSON.stringify(_json(r[k], [])) : r[k] ?? null);
-    const like = (a, b) => content[table].every(k => String(val(table, a, k) ?? '') === String(val(table, b, k) ?? ''));
-    for (const r of mine) {
-      _assertAlive();
-      const hits = theirs.filter(s => !s.deleted_at && like(r, s));
-      const others = mine.filter(o => o !== r && hits.some(s => like(o, s)));
-      if (hits.length !== 1 || others.length) continue;
-      const sid = Number(hits[0].id);
-      if (sid === Number(r.id)) continue;
-      const stmts = (await _remapStatements({ [table]: [[Number(r.id), sid]] }))
-        .filter(st => !st.statement.startsWith(`UPDATE ${table} SET id =`));
-      stmts.push({ statement: `DELETE FROM ${table} WHERE id = ?`, values: [Number(r.id)] });
-      await dbExec(stmts);
-    }
+  const content = ['name', 'category', 'instructions', 'created_by'];
+  const mine = (await dbQuery(`SELECT * FROM exercises WHERE id > 0 AND sync_state = 'pending'`, [])).filter(r => !isServers('exercises', r));
+  if (!mine.length) return;
+  const theirs = pull?.exercises || [];
+  const like = (a, b) => content.every(k => String(a[k] ?? '') === String(b[k] ?? ''));
+  for (const r of mine) {
+    _assertAlive();
+    const hits = theirs.filter(s => !s.deleted_at && like(r, s));
+    const others = mine.filter(o => o !== r && hits.some(s => like(o, s)));
+    if (hits.length !== 1 || others.length) continue;
+    const sid = Number(hits[0].id);
+    if (sid === Number(r.id)) continue;
+    const stmts = (await _remapStatements({ exercises: [[Number(r.id), sid]] }))
+      .filter(st => !st.statement.startsWith('UPDATE exercises SET id ='));
+    stmts.push({ statement: `DELETE FROM exercises WHERE id = ?`, values: [Number(r.id)] });
+    await dbExec(stmts);
   }
 }
 
@@ -1164,11 +1113,7 @@ async function _queueCreateFromRow(table, row) {
   if (!r) return;
   const key = `legacy:${table}:${row.id}:${row.created_at || ''}`;
   let req = null;
-  if (table === 'programs') req = ['/api/programs', { name: r.name, description: r.description, goal: r.goal, visibility: r.visibility,
-    duration_weeks: r.duration_weeks, advance_mode: r.advance_mode, on_complete: r.on_complete }];
-  else if (table === 'workout_templates') req = ['/api/templates', { program_id: r.program_id, name: r.name, day_label: r.day_label,
-    order_index: r.order_index, exercises: _json(r.exercises, []) }];
-  else if (table === 'exercises') req = ['/api/exercises', { name: r.name, category: r.category, primary_muscles: _json(r.primary_muscles, []),
+  if (table === 'exercises') req = ['/api/exercises', { name: r.name, category: r.category, primary_muscles: _json(r.primary_muscles, []),
     secondary_muscles: _json(r.secondary_muscles, []), equipment: _json(r.equipment, []), instructions: r.instructions, tips: r.tips,
     load_type: r.load_type, set_type: r.set_type }];
   else if (table === 'cardio_log') req = ['/api/cardio', { date: r.date, activity: r.activity, duration_min: r.duration_min, distance: r.distance,
@@ -1180,13 +1125,13 @@ async function _queueCreateFromRow(table, row) {
 
 /** The rows queued writes act on, by id (a day's body stats by date). */
 async function _queuedRowIds() {
-  const out = { programs: new Set(), workout_templates: new Set(), exercises: new Set(), cardio_log: new Set(), workout_log: new Set(), body_stats_log: new Set(), bodyDates: new Set() };
+  const out = { exercises: new Set(), cardio_log: new Set(), workout_log: new Set(), body_stats_log: new Set(), bodyDates: new Set() };
   for (const r of await dbQuery(`SELECT payload FROM sync_queue`, [])) {
     let p;
     try { p = JSON.parse(r.payload); } catch { continue; }
     const path = String(p?.path || '').split('?')[0];
-    const m = path.match(/^\/api\/(programs|templates|exercises|cardio)\/(-?\d+)(?=\/|$)/);
-    if (m) out[{ programs: 'programs', templates: 'workout_templates', exercises: 'exercises', cardio: 'cardio_log' }[m[1]]].add(Number(m[2]));
+    const m = path.match(/^\/api\/(exercises|cardio)\/(-?\d+)(?=\/|$)/);
+    if (m) out[{ exercises: 'exercises', cardio: 'cardio_log' }[m[1]]].add(Number(m[2]));
     const b = path.match(/^\/api\/body-stats\/(\d{4}-\d{2}-\d{2})$/);
     if (b) out.bodyDates.add(b[1]);
     if (_isWorkoutWrite(p)) { const id = _targetWorkoutId(p); if (id != null) out.workout_log.add(Number(id)); }
@@ -1197,8 +1142,7 @@ async function _queuedRowIds() {
 /** What the queued writes are about to change, for the pull to leave alone. */
 async function _queuedTargets() {
   const t = {
-    programs: new Set(), workout_templates: new Set(), exercises: new Set(), reorder: new Set(),
-    workoutDates: new Set(), bodyDates: new Set(), excusedDates: new Set(), assignments: false, creates: false,
+    exercises: new Set(), workoutDates: new Set(), bodyDates: new Set(), excusedDates: new Set(),
   };
   let rows = [];
   try { rows = await dbQuery(`SELECT payload FROM sync_queue`, []); } catch { return t; }
@@ -1207,15 +1151,10 @@ async function _queuedTargets() {
     try { p = JSON.parse(r.payload); } catch { continue; }
     const path = String(p?.path || '').split('?')[0];
     let m;
-    if ((m = path.match(/^\/api\/programs\/(-?\d+)\/reorder$/))) t.reorder.add(Number(m[1]));
-    else if (/^\/api\/programs\/(-?\d+\/(activate|week-cursor)|deactivate)$/.test(path)) t.assignments = true;
-    else if ((m = path.match(/^\/api\/programs\/(-?\d+)$/))) t.programs.add(Number(m[1]));
-    else if ((m = path.match(/^\/api\/templates\/(-?\d+)$/))) t.workout_templates.add(Number(m[1]));
-    else if ((m = path.match(/^\/api\/exercises\/(-?\d+)$/))) t.exercises.add(Number(m[1]));
+    if ((m = path.match(/^\/api\/exercises\/(-?\d+)$/))) t.exercises.add(Number(m[1]));
     else if ((m = path.match(/^\/api\/body-stats\/(\d{4}-\d{2}-\d{2})$/))) t.bodyDates.add(m[1]);
     else if ((m = path.match(_EXCUSED_PATH))) t.excusedDates.add(m[1]);
     else if (workoutDateOf(p.path)) t.workoutDates.add(workoutDateOf(p.path));
-    if (p.method === 'POST' && /^\/api\/(programs|templates|exercises)$/.test(path)) t.creates = true;
   }
   return t;
 }
@@ -1262,162 +1201,6 @@ async function _applyExercises(rows, result, guard = _NO_GUARD) {
   result.tables.exercises = rows.length;
 }
 
-// Devices that pulled an assignment before the server learned to send the
-// plan with it are left holding an assignment for a program they do not
-// have, and no future differential pull mentions that assignment again.
-// Repair it once per run: ask the server for any assigned program the
-// device is missing, and store it with its workouts.
-const _healedPrograms = new Set();
-
-async function _healAssignedPrograms(result) {
-  let orphans;
-  try {
-    orphans = await dbQuery(
-      `SELECT a.program_id AS pid
-         FROM program_assignments a
-         LEFT JOIN programs p ON p.id = a.program_id
-        WHERE p.id IS NULL AND a.program_id IS NOT NULL`
-    );
-  } catch { return; }
-  if (!orphans?.length) return;
-
-  for (const { pid } of orphans) {
-    if (pid == null || _healedPrograms.has(pid)) continue;
-    _healedPrograms.add(pid);
-    try {
-      const program = await _serverFetch('GET', `/api/programs/${pid}`);
-      if (!program?.id) continue;
-      await _applyPrograms([program], { tables: {} });
-      if (program.templates?.length) {
-        await _applyTemplates(program.templates, { tables: {} });
-      }
-      result.tables.programsHealed = (result.tables.programsHealed || 0) + 1;
-      _dlog('[sync] healed assigned program', pid);
-    } catch (e) {
-      if (e?.stale) throw e;
-      // A refusal (gone, or no longer ours) is an answer: stop asking. Any
-      // other failure is the connection, so let the next pull try again
-      // rather than failing this one over it.
-      const status = e?.status;
-      if (!(status >= 400 && status < 500)) _healedPrograms.delete(pid);
-      _dlog('[sync] heal failed for program', pid, status, e?.message);
-    }
-  }
-}
-
-async function _applyPrograms(rows, result, guard = _NO_GUARD) {
-  if (!rows?.length) { result.tables.programs = 0; return; }
-  for (const p of rows) {
-    _assertAlive();
-    if (guard.programs.has(p.id) || guard.reorder.has(p.id)) { guard.skip(p); continue; }
-    if (p.deleted_at) { await dbRun(`DELETE FROM programs WHERE id = ? AND COALESCE(sync_state, 'clean') != 'pending'`, [p.id]); continue; }
-    await dbRun(
-      `INSERT OR REPLACE INTO programs (id, name, description, goal, created_by, visibility, duration_weeks, advance_mode, on_complete, created_at, updated_at, sync_state)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'clean')`,
-      [
-        p.id, p.name, p.description || null, p.goal || 'general',
-        p.created_by || null, p.visibility || 'private',
-        p.duration_weeks ?? 1, p.advance_mode || 'sessions', p.on_complete || 'hold',
-        p.created_at || new Date().toISOString(),
-        p.updated_at || new Date().toISOString(),
-      ]
-    );
-  }
-  result.tables.programs = rows.length;
-}
-
-async function _applyTemplates(rows, result, guard = _NO_GUARD) {
-  if (!rows?.length) { result.tables.templates = 0; return; }
-  for (const t of rows) {
-    _assertAlive();
-    if (guard.workout_templates.has(t.id) || guard.reorder.has(t.program_id)) { guard.skip(t); continue; }
-    if (t.deleted_at) { await dbRun(`DELETE FROM workout_templates WHERE id = ? AND COALESCE(sync_state, 'clean') != 'pending'`, [t.id]); continue; }
-    await dbRun(
-      `INSERT OR REPLACE INTO workout_templates (id, program_id, name, day_label, order_index, exercises, created_at, updated_at, sync_state)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'clean')`,
-      [
-        t.id, t.program_id, t.name, t.day_label || null, t.order_index ?? 0,
-        JSON.stringify(t.exercises || []),
-        t.created_at || new Date().toISOString(),
-        t.updated_at || new Date().toISOString(),
-      ]
-    );
-  }
-  result.tables.templates = rows.length;
-}
-
-async function _applyAssignments(rows, result, guard = _NO_GUARD) {
-  // A program started or a week moved offline is still on its way: the
-  // server's rows are older than what this device shows. They come back
-  // in the next pull, which the queued write itself causes.
-  if (guard.assignments) {
-    for (const a of rows || []) guard.skip(a);
-    result.tables.assignments = 0;
-    return;
-  }
-  // A stand-in written offline (id below zero) gives way to the server's
-  // row for the same program when it arrives (UNIQUE program, user).
-  if (!rows?.length) { result.tables.assignments = 0; return; }
-  for (const a of rows) {
-    _assertAlive();
-    if (a.deleted_at) { await dbRun(`DELETE FROM program_assignments WHERE id = ?`, [a.id]); continue; }
-    // Stored as this device's one user (1), as workouts and body stats
-    // are: api-native reads and writes assignments for user 1, so the
-    // account's real id here meant an athlete other than the first account
-    // never saw their active program on the phone, and a program started
-    // offline stayed active beside the server's choice.
-    await dbRun(
-      `INSERT OR REPLACE INTO program_assignments (id, program_id, assigned_to, assigned_by, start_date, active, week_cursor, week_cursor_session_base, week_cursor_pinned_at, assigned_at, updated_at)
-       VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        a.id, a.program_id, a.assigned_by || null,
-        a.start_date || null, a.active ? 1 : 0,
-        a.week_cursor ?? null, a.week_cursor_session_base ?? null, a.week_cursor_pinned_at || null,
-        a.assigned_at || new Date().toISOString(),
-        a.updated_at || new Date().toISOString(),
-      ]
-    );
-  }
-  result.tables.assignments = rows.length;
-}
-
-/**
- * A server without user accounts keeps the one program being followed (and
- * its pinned week) in its own settings, and sends it in full every pull.
- * This device's copy becomes exactly that, unless a start, stop or week
- * change made here is still on its way up. `started_at` (issue #121), when
- * it became the one followed, is its calendar clock: kept as `start_date`,
- * which programWeek.js reads first, and not as `assigned_at`, which would
- * also limit the workouts counted (the server counts all of them).
- */
-async function _applySoloActive(active, result, guard = _NO_GUARD) {
-  if (guard.assignments) { result.tables.assignments = 0; return; }
-  _assertAlive();
-  const pid = Number(active?.program_id);
-  // Sent with every pull: the same program at the same week is not a
-  // change, and counting it as one reloaded the pages after every sync.
-  const here = await dbQuery(`SELECT program_id, week_cursor, week_cursor_session_base, week_cursor_pinned_at, start_date FROM program_assignments WHERE active = 1`, []);
-  const same = (v, w) => (v ?? null) === (w ?? null) || (v != null && w != null && String(v) === String(w));
-  const want = Number.isSafeInteger(pid) && pid > 0;
-  // A server from before starts sends none: none here either, as before.
-  const start = active?.started_at ?? null;
-  if ((!want && here.length === 0) || (want && here.length === 1 && Number(here[0].program_id) === pid
-      && same(here[0].week_cursor, active.week_cursor) && same(here[0].week_cursor_session_base, active.week_cursor_session_base)
-      && same(here[0].week_cursor_pinned_at, active.week_cursor_pinned_at) && same(here[0].start_date, start))) {
-    result.tables.assignments = 0;
-    return;
-  }
-  await dbRun(`DELETE FROM program_assignments`, []);
-  if (Number.isSafeInteger(pid) && pid > 0) {
-    await dbRun(
-      `INSERT INTO program_assignments (id, program_id, assigned_to, active, week_cursor, week_cursor_session_base, week_cursor_pinned_at, start_date, assigned_at, updated_at)
-       VALUES (?, ?, 1, 1, ?, ?, ?, ?, NULL, ?)`,
-      [newTempId(), pid, active.week_cursor ?? null, active.week_cursor_session_base ?? null, active.week_cursor_pinned_at ?? null, start ?? null, new Date().toISOString()]
-    );
-  }
-  result.tables.assignments = 1;
-}
-
 async function _applyWorkouts(rows, result, guard = _NO_GUARD) {
   if (!rows?.length) { result.tables.workouts = 0; return; }
   for (let w of rows) {
@@ -1433,16 +1216,15 @@ async function _applyWorkouts(rows, result, guard = _NO_GUARD) {
     }
     await dbRun(
       `INSERT OR REPLACE INTO workout_log
-         (id, user_id, date, template_id, program_id, name, exercises,
-          notes, duration_min, completed, program_week, created_at, updated_at, sync_state)
-       VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'clean')`,
+         (id, user_id, date, name, exercises,
+          notes, duration_min, completed, created_at, updated_at, sync_state)
+       VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 'clean')`,
       [
-        w.id, w.date, w.template_id || null, w.program_id || null,
+        w.id, w.date,
         w.name || null,
         JSON.stringify(w.exercises || []),
         w.notes || null, w.duration_min ?? null,
         w.completed ? 1 : 0,
-        w.program_week ?? null,
         w.created_at || new Date().toISOString(),
         w.updated_at || new Date().toISOString(),
       ]
@@ -1474,8 +1256,7 @@ async function _applyWorkoutTombstones(rows, result) {
          deleted_at = excluded.deleted_at, sync_state = 'clean'`,
       [t.date, workoutId, t.kind, t.ex_uuid || '', t.uuid, t.deleted_at || new Date().toISOString()]
     );
-    // Only exercise/set kinds filter a workout row locally; template
-    // tombstones (workoutId 0, synthetic date) affect a separate table.
+    // Only exercise/set kinds filter a workout row locally.
     if (t.kind !== 'exercise' && t.kind !== 'set') continue;
     const key = `${t.date}::${workoutId}`;
     const g = byWorkout.get(key) || { date: t.date, workoutId, exUuids: new Set(), setsByEx: new Map() };
@@ -1726,79 +1507,6 @@ async function _applyChat(rows, result) {
   result.tables.chat = rows.length;
 }
 
-// ── Rows deleted on the server ───────────────────────────────────────────
-
-const _posIds = (ids) => (Array.isArray(ids) ? ids.map(Number).filter(n => Number.isSafeInteger(n) && n > 0) : []);
-
-/**
- * Programs and workout days this account may keep, in full, from the
- * server. Any other one this device got from the server goes: deleted,
- * unassigned, or one of the days older servers handed every phone. Rows
- * only this device has (ids below zero) stay, and so does one with a change
- * made here still on its way up. Missing ones are fetched.
- */
-const _healedTemplates = new Set();
-async function _applyKeep(keep, result, guard = _NO_GUARD) {
-  if (!keep || !Array.isArray(keep.programs) || !Array.isArray(keep.workout_templates)) return;
-  const programs = new Set(_posIds(keep.programs));
-  const days = new Set(_posIds(keep.workout_templates));
-  let dropped = 0;
-  // A create from an earlier version of the app may still be queued under
-  // an id the server doesn't know yet; leave the lists alone until it's in.
-  if (!guard.creates) {
-    for (const { id } of await dbQuery(`SELECT id FROM programs WHERE id > 0 AND COALESCE(sync_state, 'clean') != 'pending'`, [])) {
-      _assertAlive();
-      if (programs.has(id) || guard.programs.has(id) || guard.reorder.has(id)) continue;
-      await dbRun(`DELETE FROM programs WHERE id = ?`, [id]);
-      await dbRun(`DELETE FROM program_assignments WHERE program_id = ?`, [id]);
-      dropped++;
-    }
-    for (const { id, program_id } of await dbQuery(`SELECT id, program_id FROM workout_templates WHERE id > 0 AND COALESCE(sync_state, 'clean') != 'pending'`, [])) {
-      _assertAlive();
-      if (days.has(id) || guard.workout_templates.has(id) || guard.reorder.has(program_id)) continue;
-      await dbRun(`DELETE FROM workout_templates WHERE id = ?`, [id]);
-      dropped++;
-    }
-  }
-  result.tables.dropped = dropped;
-
-  // Anything listed but missing here: one an older
-  // version skipped. A few per pull.
-  const haveP = new Set((await dbQuery(`SELECT id FROM programs`, [])).map(r => r.id));
-  const haveT = new Set((await dbQuery(`SELECT id FROM workout_templates`, [])).map(r => r.id));
-  let budget = 25;
-  for (const id of programs) {
-    if (haveP.has(id) || _healedPrograms.has(id) || budget <= 0) continue;
-    budget--;
-    _healedPrograms.add(id);
-    try {
-      const program = await _serverFetch('GET', `/api/programs/${id}`);
-      if (!program?.id) continue;
-      await _applyPrograms([program], { tables: {} }, guard);
-      if (program.templates?.length) await _applyTemplates(program.templates, { tables: {} }, guard);
-      for (const t of program.templates || []) haveT.add(t.id);
-      result.tables.programsHealed = (result.tables.programsHealed || 0) + 1;
-    } catch (e) {
-      if (e?.stale) throw e;
-      if (!(e?.status >= 400 && e?.status < 500)) _healedPrograms.delete(id);
-    }
-  }
-  for (const id of days) {
-    if (haveT.has(id) || _healedTemplates.has(id) || budget <= 0) continue;
-    budget--;
-    _healedTemplates.add(id);
-    try {
-      const t = await _serverFetch('GET', `/api/templates/${id}`);
-      if (!t?.id) continue;
-      await _applyTemplates([t], { tables: {} }, guard);
-      result.tables.templatesHealed = (result.tables.templatesHealed || 0) + 1;
-    } catch (e) {
-      if (e?.stale) throw e;
-      if (!(e?.status >= 400 && e?.status < 500)) _healedTemplates.delete(id);
-    }
-  }
-}
-
 // ── Push queue (failed writes → retry) ────────────────────────────────────
 
 /**
@@ -1882,10 +1590,8 @@ export function serverNow() {
 }
 
 const _EDIT_FIELDS = {
-  programs: ['name', 'description', 'goal', 'visibility', 'duration_weeks', 'advance_mode', 'on_complete'],
-  workout_templates: ['name', 'day_label'],
   exercises: ['name', 'category', 'primary_muscles', 'secondary_muscles', 'equipment', 'instructions', 'tips', 'img_url', 'gif_url', 'video_url', 'load_type', 'set_type'],
-  workout_log: ['name', 'notes', 'duration_min', 'completed', 'program_week', 'program_id', 'template_id'],
+  workout_log: ['name', 'notes', 'duration_min', 'completed'],
 };
 const _norm = (v) => {
   if (v === undefined || v === '') v = null;
@@ -1903,9 +1609,9 @@ export async function describeEdit(method, path, body) {
   const p = String(path || '').split('?')[0];
   try {
     let m, row = null, table = null;
-    if ((m = p.match(/^\/api\/(programs|templates|exercises)\/(-?\d+)$/))) {
-      table = { programs: 'programs', templates: 'workout_templates', exercises: 'exercises' }[m[1]];
-      row = (await dbQuery(`SELECT * FROM ${table} WHERE id = ?`, [Number(m[2])]))[0];
+    if ((m = p.match(/^\/api\/exercises\/(-?\d+)$/))) {
+      table = 'exercises';
+      row = (await dbQuery(`SELECT * FROM exercises WHERE id = ?`, [Number(m[1])]))[0];
     } else if ((m = p.match(/^\/api\/body-stats\/(\d{4}-\d{2}-\d{2})$/))) {
       const r = (await dbQuery(`SELECT stats FROM body_stats_log WHERE date = ? AND deleted_at IS NULL`, [m[1]]))[0];
       if (!r || !body.stats || typeof body.stats !== 'object') return out;
@@ -1988,16 +1694,15 @@ async function _writeServerWorkout(w) {
   if (w.deleted_at) { await dbRun(`DELETE FROM workout_log WHERE id = ? AND COALESCE(sync_state, 'clean') != 'pending'`, [w.id]); return; }
   await dbRun(
     `INSERT OR REPLACE INTO workout_log
-       (id, user_id, date, template_id, program_id, name, exercises,
-        notes, duration_min, completed, program_week, session_seq, created_at, updated_at, sync_state)
-     VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'clean')`,
+       (id, user_id, date, name, exercises,
+        notes, duration_min, completed, session_seq, created_at, updated_at, sync_state)
+     VALUES (?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'clean')`,
     [
-      w.id, w.date, w.template_id || null, w.program_id || null,
+      w.id, w.date,
       w.name || null,
       JSON.stringify(Array.isArray(w.exercises) ? w.exercises : _parseMaybe(w.exercises)),
       w.notes || null, w.duration_min ?? null,
       w.completed ? 1 : 0,
-      w.program_week ?? null,
       w.session_seq ?? 0,
       w.created_at || new Date().toISOString(),
       w.updated_at || new Date().toISOString(),
@@ -2038,20 +1743,11 @@ export async function mirrorSavedWorkout(date, workout, gen = accountGen()) {
   await _writeServerWorkout(workout);
 }
 
-/** After an online delete of a program, program workout or exercise: the
- *  server has deleted it, so this device's copy goes too. */
+/** After an online delete of an exercise: the server has deleted it, so this device's copy goes too. */
 export async function forgetDeletedRow(path, gen = accountGen()) {
   if (!isNative || !getServerUrl() || gen !== accountGen() || copyMoving()) return;
-  const m = String(path || '').split('?')[0].match(/^\/api\/(programs|templates|exercises)\/(\d+)$/);
-  if (!m) return;
-  const id = Number(m[2]);
-  if (m[1] === 'programs') {
-    await dbRun(`DELETE FROM workout_templates WHERE program_id = ?`, [id]);
-    await dbRun(`DELETE FROM program_assignments WHERE program_id = ?`, [id]);
-    await dbRun(`DELETE FROM programs WHERE id = ?`, [id]);
-  } else {
-    await dbRun(`DELETE FROM ${m[1] === 'templates' ? 'workout_templates' : 'exercises'} WHERE id = ?`, [id]);
-  }
+  const m = String(path || '').split('?')[0].match(/^\/api\/exercises\/(\d+)$/);
+  if (m) await dbRun(`DELETE FROM exercises WHERE id = ?`, [Number(m[1])]);
 }
 
 /** After an online delete: drop that session from the device copy (the
@@ -2148,7 +1844,7 @@ export async function namesUnsyncedRow(path, body) {
   return [...targets, ...refs].some(id => isTempId(id) && !map.has(id));
 }
 
-// Where a queued write names a row: path segments (/api/programs/-5/...),
+// Where a queued write names a row: path segments (/api/exercises/-5),
 // a workout's ?id= or body id; and fields pointing at other rows.
 const _isWorkoutWrite = (payload) => !!workoutDateOf(payload?.path);
 
@@ -2215,7 +1911,7 @@ async function _moveExerciseSettings(from, to, { send = true } = {}) {
 }
 
 /** Every id this write names, by role: `targets` say which row it acts on,
- *  `refs` are rows it points at (a program, a day, an exercise). */
+ *  `refs` are rows it points at (an exercise). */
 function _namedIds(payload) {
   const targets = _pathIds(payload.path);
   if (_isWorkoutWrite(payload)) {
@@ -2226,8 +1922,6 @@ function _namedIds(payload) {
   const b = payload.body;
   if (_isExerciseSetting(payload)) refs.push(..._exerciseSettingIds(b.value));
   if (b && typeof b === 'object' && !Array.isArray(b)) {
-    for (const k of ['program_id', 'template_id']) if (b[k] != null && Number.isFinite(Number(b[k]))) refs.push(Number(b[k]));
-    for (const k of ['ids', 'order']) if (Array.isArray(b[k])) refs.push(...b[k].map(Number).filter(Number.isFinite));
     if (Array.isArray(b.exercises)) {
       for (const e of b.exercises) if (e && e.exercise_id != null && Number.isFinite(Number(e.exercise_id))) refs.push(Number(e.exercise_id));
     }
@@ -2262,10 +1956,6 @@ function _swapIds(payload, swap) {
     const body = { ...b };
     const one = (v) => { const to = swap(Number(v)); return to === undefined ? v : to; };
     if (_isWorkoutWrite(payload) && body.id != null) { const to = swap(Number(body.id)); if (to != null) body.id = to; }
-    for (const k of ['program_id', 'template_id']) if (body[k] != null) body[k] = one(body[k]);
-    for (const k of ['ids', 'order']) {
-      if (Array.isArray(body[k])) body[k] = body[k].map(one).filter(v => v != null);
-    }
     if (Array.isArray(body.exercises)) {
       body.exercises = body.exercises.map(e => (e && e.exercise_id != null ? { ...e, exercise_id: one(e.exercise_id) } : e));
     }
@@ -2286,8 +1976,6 @@ export async function swapKnownIds(path, body) {
 // The table a create made its row in, by the address it went to.
 function _createdTable(payload) {
   const path = String(payload.path || '').split('?')[0];
-  if (payload.method === 'POST' && path === '/api/programs') return 'programs';
-  if (payload.method === 'POST' && path === '/api/templates') return 'workout_templates';
   if (payload.method === 'POST' && path === '/api/exercises') return 'exercises';
   if (payload.method === 'POST' && path === '/api/cardio') return 'cardio_log';
   if (payload.method === 'PUT' && _isWorkoutWrite(payload)) return 'workout_log';
@@ -2301,28 +1989,14 @@ async function _rekeyLocal(table, from, to) {
   // same row (a pull brought it while the create's answer was lost); with
   // an edit made to it since, it is the newer one, so it stays and the
   // device's copy goes. Moved aside instead, it was a second copy for good.
-  if (table === 'programs') {
-    await dbRun(`UPDATE workout_templates SET program_id = ? WHERE program_id = ?`, [to, from]);
-    await dbRun(`UPDATE workout_log SET program_id = ? WHERE program_id = ?`, [to, from]);
-    // The server's assignment is already here: this one goes.
-    await dbRun(
-      `DELETE FROM program_assignments WHERE program_id = ?
-          AND EXISTS (SELECT 1 FROM program_assignments b WHERE b.program_id = ? AND b.assigned_to = program_assignments.assigned_to)`,
-      [from, to]
-    );
-    await dbRun(`UPDATE program_assignments SET program_id = ? WHERE program_id = ?`, [to, from]);
-  } else if (table === 'workout_templates') {
-    await dbRun(`UPDATE workout_log SET template_id = ? WHERE template_id = ?`, [to, from]);
-  } else if (table === 'exercises') {
-    for (const t of ['workout_log', 'workout_templates']) {
-      for (const r of await dbQuery(`SELECT id, exercises FROM ${t} WHERE exercises LIKE ?`, [`%${from}%`])) {
-        let list;
-        try { list = JSON.parse(r.exercises || '[]'); } catch { continue; }
-        if (!Array.isArray(list)) continue;
-        let changed = false;
-        for (const e of list) if (e && Number(e.exercise_id) === from) { e.exercise_id = to; changed = true; }
-        if (changed) await dbRun(`UPDATE ${t} SET exercises = ? WHERE id = ?`, [JSON.stringify(list), r.id]);
-      }
+  if (table === 'exercises') {
+    for (const r of await dbQuery(`SELECT id, exercises FROM workout_log WHERE exercises LIKE ?`, [`%${from}%`])) {
+      let list;
+      try { list = JSON.parse(r.exercises || '[]'); } catch { continue; }
+      if (!Array.isArray(list)) continue;
+      let changed = false;
+      for (const e of list) if (e && Number(e.exercise_id) === from) { e.exercise_id = to; changed = true; }
+      if (changed) await dbRun(`UPDATE workout_log SET exercises = ? WHERE id = ?`, [JSON.stringify(list), r.id]);
     }
     await _moveExerciseSettings(from, to);
   } else if (table === 'workout_log') {
@@ -2335,18 +2009,14 @@ async function _rekeyLocal(table, from, to) {
   }
 }
 
-/** A write to a program, a program's workout, an exercise or a day's body
- *  stats has gone up (or was refused): the row is the server's again, not
- *  this device's alone, so a pull may replace it and the keep list may
- *  drop it. */
+/** A write to an exercise or a day's body stats has gone up (or was
+ *  refused): the row is the server's again, not this device's alone, so a
+ *  pull may replace it. */
 async function _settled(payload) {
   const path = String(payload?.path || '').split('?')[0];
   let m;
-  if ((m = path.match(/^\/api\/programs\/(\d+)\/reorder$/))) {
-    await dbRun(`UPDATE workout_templates SET sync_state = 'clean' WHERE program_id = ?`, [Number(m[1])]);
-  } else if ((m = path.match(/^\/api\/(programs|templates|exercises)\/(\d+)$/))) {
-    const table = { programs: 'programs', templates: 'workout_templates', exercises: 'exercises' }[m[1]];
-    await dbRun(`UPDATE ${table} SET sync_state = 'clean' WHERE id = ?`, [Number(m[2])]);
+  if ((m = path.match(/^\/api\/exercises\/(\d+)$/))) {
+    await dbRun(`UPDATE exercises SET sync_state = 'clean' WHERE id = ?`, [Number(m[1])]);
   } else if ((m = path.match(/^\/api\/body-stats\/(\d{4}-\d{2}-\d{2})$/))) {
     await dbRun(`UPDATE body_stats_log SET sync_state = 'clean' WHERE date = ?`, [m[1]]);
   } else if ((m = path.match(_EXCUSED_PATH))) {
@@ -2360,17 +2030,10 @@ async function _settled(payload) {
 }
 
 /** A row made here whose create the server refused: it was never anywhere
- *  else, so it goes, with what only existed inside it. A workout stays to
+ *  else, so it goes. A workout stays to
  *  be brought in line with the server's day (reconcileWorkoutDate). */
 async function _forgetLocal(table, id) {
   if (!table || id == null || table === 'workout_log') return;
-  if (table === 'programs') {
-    await dbRun(`DELETE FROM workout_templates WHERE program_id = ?`, [id]);
-    await dbRun(`DELETE FROM program_assignments WHERE program_id = ?`, [id]);
-    await dbRun(`UPDATE workout_log SET program_id = NULL WHERE program_id = ?`, [id]);
-  } else if (table === 'workout_templates') {
-    await dbRun(`UPDATE workout_log SET template_id = NULL WHERE template_id = ?`, [id]);
-  }
   await dbRun(`DELETE FROM ${table} WHERE id = ?`, [id]);
 }
 
@@ -2388,7 +2051,7 @@ async function _hasQueuedCreate(id) {
 
 // Where a row only this device has lives, by its id (ids below zero are
 // unique across tables; they come from the clock).
-const _ROW_TABLES = ['programs', 'workout_templates', 'exercises', 'workout_log', 'cardio_log'];
+const _ROW_TABLES = ['exercises', 'workout_log', 'cardio_log'];
 async function _findLocal(id) {
   for (const table of _ROW_TABLES) {
     const row = (await dbQuery(`SELECT * FROM ${table} WHERE id = ?`, [id]))[0];
@@ -2404,7 +2067,7 @@ const _json = (v, d) => { try { return v == null ? d : (typeof v === 'string' ? 
  * create never went up) that a write now names: it is created on the server
  * first, like an offline create, under a key so a repeat makes one row.
  * Without this the write went up naming nothing and was dropped, and the
- * row (a logged workout, a program workout) went with it.
+ * row (a logged workout) went with it.
  * Answers 'ok', 'retry' (the connection) or 'gone' (refused, or no such row).
  */
 async function _adopt(id, map, depth = 0, waiting = new Set()) {
@@ -2431,23 +2094,14 @@ async function _adopt(id, map, depth = 0, waiting = new Set()) {
   const key = `adopt:${id}:${row.created_at || ''}`;
   let req;
   try {
-    if (table === 'programs') {
-      req = ['POST', '/api/programs', { name: row.name, description: row.description, goal: row.goal, visibility: row.visibility,
-        duration_weeks: row.duration_weeks, advance_mode: row.advance_mode, on_complete: row.on_complete, client_key: key }];
-    } else if (table === 'workout_templates') {
-      const pid = await swapRef(row.program_id);
-      if (!pid) return 'gone';
-      req = ['POST', '/api/templates', { program_id: pid, name: row.name, day_label: row.day_label, order_index: row.order_index,
-        exercises: await exercisesOf(row.exercises), client_key: key }];
-    } else if (table === 'exercises') {
+    if (table === 'exercises') {
       req = ['POST', '/api/exercises', { name: row.name, category: row.category, primary_muscles: _json(row.primary_muscles, []),
         secondary_muscles: _json(row.secondary_muscles, []), equipment: _json(row.equipment, []), instructions: row.instructions,
         tips: row.tips, img_url: row.img_url, gif_url: row.gif_url, video_url: row.video_url, load_type: row.load_type,
         set_type: row.set_type, client_key: key }];
     } else if (table === 'workout_log') {
       req = ['PUT', `/api/workout/${row.date}`, { new_session: true, name: row.name, notes: row.notes, duration_min: row.duration_min,
-        completed: !!row.completed, program_week: row.program_week, program_id: await swapRef(row.program_id),
-        template_id: await swapRef(row.template_id), exercises: await exercisesOf(row.exercises), client_key: key }];
+        completed: !!row.completed, exercises: await exercisesOf(row.exercises), client_key: key }];
     } else if (table === 'cardio_log') {
       req = ['POST', '/api/cardio', { date: row.date, activity: row.activity, duration_min: row.duration_min, distance: row.distance,
         distance_unit: row.distance_unit, avg_hr: row.avg_hr, notes: row.notes, is_template: !!row.is_template, client_key: key }];
@@ -2463,36 +2117,17 @@ async function _adopt(id, map, depth = 0, waiting = new Set()) {
   await _rememberTempId(id, serverId, table);
   map.set(id, { id: serverId, at: Date.now(), table });
   await _rekeyLocal(table, id, serverId);
-  if (table === 'programs') {
-    for (const d of await dbQuery(`SELECT id FROM workout_templates WHERE program_id = ? AND sync_state = 'pending'`, [serverId])) {
-      let dayId = d.id;
-      // One whose own create is queued goes up with it, not twice.
-      if (waiting.has(dayId) || await _hasQueuedCreate(dayId)) continue;
-      if (!isTempId(dayId)) {
-        // Only here, under this device's numbering: an id of its own first.
-        dayId = await _renumberRow('workout_templates', dayId);
-      }
-      const r = await _adopt(dayId, map, depth + 1, waiting);
-      if (r === 'retry') return 'retry';
-    }
-  }
   return 'ok';
 }
 
 // ── Refused writes ───────────────────────────────────────────────────────
 
 /** A queued change in a few words, for telling someone the server refused
- *  it. The web app's descriptions (offline-edits.js), plus the program
- *  edits only this app can queue. */
+ *  it. The web app's descriptions (offline-edits.js), plus what
+ *  only this app can queue. */
 export function describeQueued(payload) {
   const path = String(payload?.path || '').split('?')[0];
   const m = payload?.method;
-  const name = payload?.body && typeof payload.body === 'object' && typeof payload.body.name === 'string' ? payload.body.name : null;
-  if (path === '/api/programs' && m === 'POST') return name ? `the program "${name}"` : 'a program you added';
-  if (/^\/api\/programs\/-?\d+$/.test(path)) return m === 'DELETE' ? 'deleting a program' : 'a program you changed';
-  if (/^\/api\/programs\/-?\d+\/reorder$/.test(path)) return 'the order of a program\'s workouts';
-  if (path === '/api/templates' && m === 'POST') return name ? `the program workout "${name}"` : 'a program workout you added';
-  if (/^\/api\/templates\/-?\d+$/.test(path)) return m === 'DELETE' ? 'deleting a workout from a program' : 'a program workout you changed';
   if (path === '/api/exercises/custom/all' && m === 'DELETE') return 'deleting all your custom exercises';
   return describeOp({ ...(writeOp(m, payload?.path, payload?.body) || {}), path: payload?.path, body: payload?.body });
 }
@@ -2659,16 +2294,11 @@ async function _flushQueue(token = getAuthToken(), gen = accountGen()) {
       // its create went up (the server may well have kept the same number)
       // it names the server's row.
       const unsendable = deviceTargets.filter(id => isTempId(id) || refusedLegacy.has(id));
-      // A workout added to a program the server never got can't go up
-      // either; it went with the program (already reported).
-      const orphanDay = payload.method === 'POST' && String(payload.path).split('?')[0] === '/api/templates'
-        && isTempId(Number(payload.body?.program_id));
       // Its row never reached the server (the create was refused): there is
       // nothing there to change.
-      if (unsendable.length || orphanDay) {
+      if (unsendable.length) {
         await dbRun(`DELETE FROM sync_queue WHERE id = ?`, [row.id]);
         result.dropped++;
-        if (orphanDay && own != null) { waiting.delete(own); await _forgetLocal('workout_templates', own); }
         const wd = workoutDateOf(payload.path);
         if (wd) workoutDates.add(wd);
         continue;
@@ -2743,6 +2373,12 @@ async function _flushQueue(token = getAuthToken(), gen = accountGen()) {
             if (isTempId(own)) await _forgetLocal(_createdTable(payload), own);
             if (_createdTable(payload) === 'workout_log') dropWorkouts.push(own);
           }
+          // An edit of a workout deleted elsewhere since: its row here is
+          // marked changed, so the reconcile below would keep it for good.
+          if (e.status === 410 && own == null && _isWorkoutWrite(payload)) {
+            const target = _targetWorkoutId(payload);
+            if (target != null) dropWorkouts.push(target);
+          }
           await dbRun(`DELETE FROM sync_queue WHERE id = ?`, [row.id]);
           result.succeeded++;
           await _settled(payload);
@@ -2767,10 +2403,6 @@ async function _flushQueue(token = getAuthToken(), gen = accountGen()) {
             if (_createdTable(payload) === 'workout_log') dropWorkouts.push(own);
           }
           await _settled(payload);
-          // A program started or a week moved here is back to the server's.
-          if (/^\/api\/programs\/(-?\d+\/(activate|week-cursor)|deactivate)$/.test(String(payload.path).split('?')[0])) {
-            await dbRun(`DELETE FROM program_assignments WHERE id < 0`, []);
-          }
           await setSyncMeta('full_pull', '1');
           const wdDropped = workoutDateOf(payload.path);
           if (wdDropped) workoutDates.add(wdDropped);
@@ -2794,7 +2426,7 @@ async function _flushQueue(token = getAuthToken(), gen = accountGen()) {
           const own = p.localId != null ? Number(p.localId) : null;
           // Device ids below zero wherever they appear; an earlier version's
           // (positive) id only as the workout a workout write targets, never
-          // as an exercise or program that happens to have that number.
+          // as an exercise that happens to have that number.
           let next = _swapIds(p, (id) => (id !== own && isTempId(id) && swapped.has(id) ? swapped.get(id) : undefined));
           if (isW) {
             const target = _targetWorkoutId(next);
@@ -2829,8 +2461,6 @@ async function _flushQueue(token = getAuthToken(), gen = accountGen()) {
  *  this run remembered about the previous one's rows. */
 export function forgetDeviceIds() {
   _tempIds = null;
-  _healedPrograms.clear();
-  _healedTemplates.clear();
 }
 
 // ── One sync at a time ───────────────────────────────────────────────────

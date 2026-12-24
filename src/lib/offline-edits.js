@@ -47,9 +47,6 @@ export const MIRRORED_GETS = [
   /^\/api\/exercises$/,
   /^\/api\/exercises\/\d+$/,
   /^\/api\/exercises\/usage$/,
-  /^\/api\/programs$/,
-  /^\/api\/programs\/\d+$/,
-  /^\/api\/templates\/\d+$/,
   /^\/api\/body-stats\/[\w-]+$/,
   // Excused days (issue #121): the whole list, read at once.
   /^\/api\/excused-days$/,
@@ -106,14 +103,6 @@ export function writeOp(method, url, body) {
   if (match && (m === 'PUT' || m === 'DELETE')) {
     return { kind: m === 'PUT' ? 'cardio-update' : 'cardio-delete', key: `cardio:${match[1]}`, id: Number(match[1]) };
   }
-
-  // Which program you are on, and where in it. Editing a program is desk
-  // work and still needs the server; starting one at the gym does not.
-  match = path.match(/^\/api\/programs\/(\d+)\/activate$/);
-  if (match && m === 'POST') return { kind: 'program-activate', key: 'program:active', id: Number(match[1]) };
-  if (path === '/api/programs/deactivate' && m === 'POST') return { kind: 'program-activate', key: 'program:active' };
-  match = path.match(/^\/api\/programs\/(\d+)\/week-cursor$/);
-  if (match && m === 'POST') return { kind: 'program-week', key: `program:${match[1]}:week` };
 
   // Your own profile: a name, a nickname, a picture. Nothing here decides
   // what anyone else can see, so it queues like the rest.
@@ -681,8 +670,6 @@ export function describeOp(op) {
     case 'exercise-create':  return `the exercise "${op.body?.name || 'you added'}"`;
     case 'exercise-update':  return 'an exercise you changed';
     case 'exercise-delete':  return 'an exercise you deleted';
-    case 'program-activate': return 'the program you started';
-    case 'program-week':     return 'the program week you moved to';
     case 'profile':          return 'your profile';
     case 'photo-add':        return 'the progress photo you took';
     case 'photo-delete':     return 'a progress photo you removed';

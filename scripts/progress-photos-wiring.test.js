@@ -384,8 +384,7 @@ test('cached photo bytes are dropped on sign-out', () => {
 test('both navs keep Statistics lit while on /progress', () => {
   // Without this the bottom nav falls through to its index-0 fallback and
   // highlights Diary, and the sidebar highlights nothing at all, on a page
-  // that has nothing to do with either. Same treatment Coaching already
-  // gets under Programs.
+  // that has nothing to do with either.
   const sidebar = read('../src/components/layout/Sidebar.svelte');
   for (const [name, src] of [['BottomNav', bottomNav], ['Sidebar', sidebar]]) {
     assert.match(src, /startsWith\('\/progress'\)/, `${name} should map /progress onto a tab`);

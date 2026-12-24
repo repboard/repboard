@@ -21,8 +21,6 @@ const EXPECTED_CORE_EXPORTS = {
   'get-records.js':           'getRecordsCore',
   'get-exercise-progress.js': 'getExerciseProgressCore',
   'search-exercises.js':      'searchExercisesCore',
-  'list-programs.js':         'listProgramsCore',
-  'get-active-program.js':    'getActiveProgramCore',
   'get-body-stat.js':         'getBodyStatCore',
   'get-workouts.js':          'getWorkoutsCore',
   'get-body-stats.js':        'getBodyStatsCore',

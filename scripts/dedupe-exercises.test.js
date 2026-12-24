@@ -103,7 +103,6 @@ function dedupeExercisesOnce(db, { force = false } = {}) {
       groups++;
     }
     const wl = rewriteBlobs('workout_log', remap);
-    const wt = rewriteBlobs('workout_templates', remap);
     if (remap.size > 0) {
       const del = db.prepare(`DELETE FROM exercises WHERE id = ?`);
       for (const id of remap.keys()) del.run(id);
@@ -111,7 +110,7 @@ function dedupeExercisesOnce(db, { force = false } = {}) {
     db.prepare(`INSERT INTO app_config (key, value) VALUES (?, ?)
                 ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
       .run(MARK, new Date().toISOString());
-    stats = { wl, wt };
+    stats = { wl };
     };
     body();
     db.exec('COMMIT');
@@ -137,7 +136,6 @@ function mkdb() {
       is_global INTEGER DEFAULT 0, load_type TEXT DEFAULT NULL
     );
     CREATE TABLE workout_log (id INTEGER PRIMARY KEY AUTOINCREMENT, exercises TEXT);
-    CREATE TABLE workout_templates (id INTEGER PRIMARY KEY AUTOINCREMENT, exercises TEXT);
   `);
   return { db, cleanup: () => { db.close(); try { fs.unlinkSync(p); } catch {} } };
 }

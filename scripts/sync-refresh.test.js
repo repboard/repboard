@@ -14,26 +14,23 @@ import { pullKinds, syncTouched, onSyncChanges, onComeBack, newestRead } from '.
 test('pullKinds: the kinds a pull brought rows for', () => {
   assert.deepEqual(pullKinds({}), []);
   assert.deepEqual(pullKinds(null), []);
-  assert.deepEqual(pullKinds({ exercises: 0, programs: 0, workouts: 0 }), [], 'zero rows is nothing');
+  assert.deepEqual(pullKinds({ exercises: 0, bodyStats: 0, workouts: 0 }), [], 'zero rows is nothing');
   assert.deepEqual(pullKinds({ exercises: 2, bodyStats: 1, settings: 3 }).sort(), ['bodyStats', 'exercises', 'settings']);
   assert.deepEqual(pullKinds({ workoutTombstones: 1 }), ['workouts'], 'a set deleted elsewhere changes the workout');
   assert.deepEqual(pullKinds({ workouts: 1, workoutTombstones: 1 }), ['workouts']);
-  assert.deepEqual(pullKinds({ dropped: 1 }).sort(), ['programs', 'templates'], 'a program or day this account no longer keeps');
-  assert.deepEqual(pullKinds({ programsHealed: 1 }).sort(), ['programs', 'templates']);
-  assert.deepEqual(pullKinds({ templatesHealed: 1 }), ['templates']);
-  assert.deepEqual(pullKinds({ assignments: 1, excusedDays: 2 }).sort(), ['assignments', 'excusedDays']);
+  assert.deepEqual(pullKinds({ exercises: 1, excusedDays: 2 }).sort(), ['excusedDays', 'exercises']);
 });
 
 test('syncTouched: kinds decide, nothing announced is nothing to read', () => {
-  assert.equal(syncTouched(null, ['programs']), false);
-  assert.equal(syncTouched({ changed: false, kinds: [] }, ['programs']), false);
+  assert.equal(syncTouched(null, ['bodyStats']), false);
+  assert.equal(syncTouched({ changed: false, kinds: [] }, ['bodyStats']), false);
   assert.equal(syncTouched({ changed: false, kinds: [] }), false);
-  assert.equal(syncTouched({ changed: true, kinds: ['exercises'] }, ['programs']), false);
-  assert.equal(syncTouched({ changed: true, kinds: ['exercises', 'programs'] }, ['programs']), true);
+  assert.equal(syncTouched({ changed: true, kinds: ['exercises'] }, ['bodyStats']), false);
+  assert.equal(syncTouched({ changed: true, kinds: ['exercises', 'bodyStats'] }, ['bodyStats']), true);
   assert.equal(syncTouched({ changed: true, kinds: ['exercises'] }), true, 'a page that shows everything');
   // An event that does not say what it touched counts when it says it brought rows.
-  assert.equal(syncTouched({ changed: true }, ['programs']), true);
-  assert.equal(syncTouched({ changed: false }, ['programs']), false);
+  assert.equal(syncTouched({ changed: true }, ['bodyStats']), true);
+  assert.equal(syncTouched({ changed: false }, ['bodyStats']), false);
 });
 
 test('onSyncChanges: calls for the kinds it shows, and stops when told', () => {
@@ -45,13 +42,13 @@ test('onSyncChanges: calls for the kinds it shows, and stops when told', () => {
   try {
     const fire = detail => (listeners.get('lt:sync-complete') || []).slice().forEach(f => f({ detail }));
     const seen = [];
-    const off = onSyncChanges(d => seen.push(['a', d.kinds]), ['programs']);
+    const off = onSyncChanges(d => seen.push(['a', d.kinds]), ['bodyStats']);
     const offAll = onSyncChanges(d => seen.push(['all', d.kinds]));
     assert.equal(listeners.get('lt:sync-complete').length, 2);
     fire({ changed: true, kinds: ['exercises'] });
-    fire({ changed: true, kinds: ['programs'] });
+    fire({ changed: true, kinds: ['bodyStats'] });
     fire({ changed: false, kinds: [] });
-    assert.deepEqual(seen, [['all', ['exercises']], ['a', ['programs']], ['all', ['programs']]]);
+    assert.deepEqual(seen, [['all', ['exercises']], ['a', ['bodyStats']], ['all', ['bodyStats']]]);
     off(); offAll();
     assert.equal(listeners.get('lt:sync-complete').length, 0, 'nothing left behind');
   } finally { delete globalThis.window; }
@@ -122,12 +119,10 @@ test('no sync listener hides in an async onMount', () => {
 // What each page that reads once shows, as the kinds it listens for.
 const PAGES = {
   'src/routes/ExerciseDetail.svelte': ['exercises', 'workouts'],
-  'src/routes/ProgramDetail.svelte': ['programs', 'templates', 'assignments', 'workouts', 'excusedDays'],
   'src/components/progress-photos/ProgressPhotosTimeline.svelte': ['bodyStats'],
   'src/components/settings/SettingsCatalog.svelte': ['exercises'],
   'src/components/diary/ExerciseCard.svelte': ['workouts'],
   'src/components/diary/BodyStats.svelte': ['bodyStats'],
-  'src/routes/WorkoutEditor.svelte': ['templates', 'programs'],
 };
 for (const [page, kinds] of Object.entries(PAGES)) {
   test(`${page} listens for ${kinds.join(', ')}`, () => {
@@ -139,10 +134,9 @@ for (const [page, kinds] of Object.entries(PAGES)) {
   });
 }
 
-test('the Diary passes what a pull brought on: body stats to the side rail, a followed program to the plan', () => {
+test('the Diary passes what a pull brought on: body stats to the side rail', () => {
   const src = readFileSync(join(root, 'src/routes/Diary.svelte'), 'utf8');
   assert.match(src, /syncTouched\(e\?\.detail, \['bodyStats'\]\)\) window\.dispatchEvent\(new CustomEvent\('lt:body-stats-saved'\)\)/);
-  assert.match(src, /syncTouched\(e\?\.detail, \['programs', 'templates', 'assignments'\]\)\) loadActiveProgram\(\{ quiet: true \}\)/);
 });
 
 test('the pages with a listener of their own read what the sync brought for their other parts', () => {
@@ -214,15 +208,4 @@ test('the server-read pages read again when you come back, and keep what you typ
   }
   const pt = readFileSync(join(root, 'src/components/progress-photos/ProgressPhotosTimeline.svelte'), 'utf8');
   assert.match(pt, /photosBusy = loading \|\| uploading \|\| compareMode/, 'photos picked to compare wait');
-});
-
-test('the workout editor takes in a sync field by field, and says when the workout is gone', () => {
-  const src = readFileSync(join(root, 'src/routes/WorkoutEditor.svelte'), 'utf8');
-  assert.match(src, /mergeTemplate\(_base, template, fresh\)/);
-  assert.match(src, /if \(!fresh\) \{ gone = true; return; \}/);
-  assert.match(src, /async function save\(\) \{\s+if \(gone\) return;/, 'a deleted workout is not saved into');
-  assert.match(src, /\$_\('workout_editor\.gone'\)/);
-  assert.match(src, /\$: if \(!syncBusy && syncWaiting\)/, 'a read under an open sheet waits');
-  assert.match(src, /\$: syncBusy = loading \|\| saving \|\| inField \|\|/, 'and one while you are in a field');
-  assert.match(src, /if \(syncBusy\) \{ syncWaiting = true; return; \}/, 'and one that finds a sheet opened while it was read');
 });

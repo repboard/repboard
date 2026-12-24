@@ -43,7 +43,7 @@ const cleanEnv = () => {
 };
 
 const PW = 'Str0ng-Pass-77!x';
-const EVENTS = ['workout.completed', 'body_stat.logged', 'pr.set', 'program.advanced', 'cardio.logged'];
+const EVENTS = ['workout.completed', 'body_stat.logged', 'pr.set', 'cardio.logged'];
 let proc = null, base = null, dir = null, receiver = null;
 let secret = null;
 const deliveries = [];
@@ -120,7 +120,7 @@ async function upload(token, h, { marked = true } = {}) {
   const mark = marked ? { history_upload: true } : {};
   for (const w of h.workouts) {
     const r = await call(token, 'PUT', `/api/workout/${w.date}`, {
-      new_session: true, client_key: key('workout', w), template_id: null, program_id: null, program_week: null,
+      new_session: true, client_key: key('workout', w),
       name: w.name, exercises: w.exercises, notes: w.notes, duration_min: w.duration_min, completed: !!w.completed, ...mark,
     });
     assert.equal(r.status, 200, JSON.stringify(r.data));

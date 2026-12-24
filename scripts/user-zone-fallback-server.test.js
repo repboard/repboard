@@ -3,14 +3,14 @@
  * server/lib/user-zone.js), against the real server on scratch databases:
  *
  * - The order: the zone the athlete's own app said last, else the server's
- *   own. A zone that isn't one is skipped. MCP and the program.advanced
- *   webhook call getActiveProgramCore with no zone, so they use this.
+ *   own. A zone that isn't one is skipped. The app says its zone when it
+ *   reads its settings.
  * - Two devices of one account in different zones don't swap the kept zone
  *   back and forth: a zone that differs waits out ZONE_SETTLE_MS.
  *
  * Two zones that never share a date (25 hours apart) stand for "ahead" and
  * "behind"; the server runs in one of them and the athlete's app in one, and
- * the streak and plan week say whose day it was.
+ * the streak says whose day it was.
  */
 import assert from 'node:assert/strict';
 import { spawn, execFile } from 'node:child_process';
@@ -85,21 +85,16 @@ const dAhead = dayIn(AHEAD), dBehind = dayIn(BEHIND);
 const enc = encodeURIComponent;
 const ZONE_ROW = "SELECT value, updated_at FROM user_settings WHERE user_id = ? AND key = 'timezone'";
 // Trained the day before BEHIND's today: a streak of 1 there, none ahead
-// (its today and yesterday are untrained). A calendar program started 6 days
-// before BEHIND's today: week 1 there, week 2 ahead.
-const BEHIND_SEES = { streak: 1, week: 1 }, AHEAD_SEES = { streak: 0, week: 2 };
+// (its today and yesterday are untrained).
 
 async function setUp(S) {
   await S.ok(null, 'POST', '/api/auth/register', { username: 'admin', password: PW });
   S.tok.admin = (await S.ok(null, 'POST', '/api/auth/login', { username: 'admin', password: PW })).token;
   await S.user('client', 'member');
-  const p = await S.ok('client', 'POST', '/api/programs', { name: 'Block', duration_weeks: 8, advance_mode: 'calendar' });
-  await S.ok('client', 'POST', `/api/programs/${p.id}/activate`);
-  S.sql((d) => d.prepare('UPDATE program_assignments SET start_date = ? WHERE program_id = ?').run(shift(dBehind, -6), p.id));
   await S.ok('client', 'PUT', `/api/workout/${shift(dBehind, -1)}`, { exercises: lift });
   S.kept = () => S.sql((d) => d.prepare(ZONE_ROW).get(S.ids.client));
   S.unkeep = () => S.sql((d) => d.prepare("DELETE FROM user_settings WHERE key = 'timezone'").run());
-  S.core = async (extra = '') => JSON.parse(await S.node(`const m = await import('./lib/mcp/tools/get-active-program.js'); console.log(JSON.stringify(m.getActiveProgramCore(${S.ids.client}${extra})));`)).current_week;
+  S.streak = async () => (await S.ok('client', 'GET', '/api/stats/streaks')).currentStreak;
 }
 
 test('no zone in the request: the zone kept, else the server\'s', { skip }, async () => {
@@ -107,16 +102,15 @@ test('no zone in the request: the zone kept, else the server\'s', { skip }, asyn
   await S.boot();
   try {
     await setUp(S);
-    // MCP, /api/v1 and the program.advanced webhook (getActiveProgramCore with no zone).
-    assert.equal(await S.core(), AHEAD_SEES.week, 'none kept: the server\'s');
+    assert.equal(await S.streak(), 0, "none kept: the server's");
     S.sql((d) => d.prepare("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'timezone', ?)").run(S.ids.client, JSON.stringify('Not/AZone')));
-    assert.equal(await S.core(), AHEAD_SEES.week, 'a kept value that is not a zone: the server\'s');
-    await S.ok('client', 'GET', `/api/programs?tz=${enc(BEHIND)}`);
-    assert.equal(await S.core(), BEHIND_SEES.week, 'the kept zone');
-    // The athlete's own streaks, with no zone sent: the kept one, then the server's.
-    assert.equal((await S.ok('client', 'GET', '/api/stats/streaks')).currentStreak, 1, 'their own: the kept zone');
+    assert.equal(await S.streak(), 0, "a kept value that is not a zone: the server's");
+    await S.ok('client', 'GET', `/api/settings?tz=${enc(BEHIND)}`);
+    assert.equal(await S.streak(), 1, 'the kept zone');
+    await S.ok('client', 'GET', '/api/settings');
+    assert.equal(await S.streak(), 1, 'settings read with no zone said: still the kept one');
     S.unkeep();
-    assert.equal((await S.ok('client', 'GET', '/api/stats/streaks')).currentStreak, 0, "their own, none kept: the server's");
+    assert.equal(await S.streak(), 0, "none kept again: the server's");
   } finally { await S.close(); }
 });
 
@@ -128,14 +122,11 @@ test('userToday and zoneFor: the order in one place', { skip }, async () => {
     const id = S.ids.client;
     const run = async (code) => JSON.parse(await S.node(`const z = await import('./lib/user-zone.js'); console.log(JSON.stringify(${code}));`));
     assert.equal(await run(`z.userToday(${id})`), dAhead, "none: the server's");
-    assert.equal(await run(`z.userToday(${id}, { fallbackZone: ${JSON.stringify(BEHIND)} })`), dBehind, "the fallback");
-    assert.equal(await run(`z.userToday(${id}, { fallbackZone: 'Not/AZone' })`), dAhead, 'a fallback that is not a zone: the server');
-    assert.equal(await run(`z.userToday(${id}, { fallbackZone: ['${BEHIND}'] })`), dAhead, 'a fallback that is not a string: the server');
-    assert.equal(await run(`z.userToday(null, { fallbackZone: ${JSON.stringify(BEHIND)} })`), dBehind, 'no account (single-user): the fallback');
-    assert.equal(await run(`z.zoneFor(${id}, undefined) ?? null`), null);
-    await S.ok('client', 'GET', `/api/programs?tz=${enc(BEHIND)}`);
-    assert.equal(await run(`z.zoneFor(${id}, ${JSON.stringify(AHEAD)})`), BEHIND, 'kept over the fallback');
-    assert.equal(await run(`z.userToday(${id}, { fallbackZone: ${JSON.stringify(AHEAD)} })`), dBehind);
+    assert.equal(await run('z.userToday(null)'), dAhead, "no account (single-user): the server's");
+    assert.equal(await run(`z.zoneFor(${id}) ?? null`), null);
+    await S.ok('client', 'GET', `/api/settings?tz=${enc(BEHIND)}`);
+    assert.equal(await run(`z.zoneFor(${id})`), BEHIND, 'the one kept');
+    assert.equal(await run(`z.userToday(${id})`), dBehind);
   } finally { await S.close(); }
 });
 
@@ -147,7 +138,7 @@ test("two devices of one account in different zones don't swap the kept zone bac
     const kept = () => { const r = S.kept(); return r && JSON.parse(r.value); };
     const age = (hours) => S.sql((d) => d.prepare("UPDATE user_settings SET updated_at = datetime('now', ?) WHERE user_id = ? AND key = 'timezone'").run(`-${hours} hours`, S.ids.client));
     const phone = (z) => S.ok('client', 'GET', `/api/sync/pull?since=2999-01-01T00:00:00.000Z&tz=${enc(z)}`);
-    const browser = (z) => S.ok('client', 'GET', `/api/programs?tz=${enc(z)}`);
+    const browser = (z) => S.ok('client', 'GET', `/api/settings?tz=${enc(z)}`);
     await phone(BEHIND);
     assert.equal(kept(), BEHIND, 'the first zone is kept at once');
     await browser(AHEAD);

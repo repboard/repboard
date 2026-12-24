@@ -2,20 +2,19 @@
   import { closeOnBack } from '../lib/back-stack.js';
   import { onMount, onDestroy, tick } from 'svelte';
   import { withFreshIds } from '../lib/workout-uuid.js';
-  import { buildPlannedExercises, linkByName } from '../lib/planned-workout.js';
-  import { foldText } from '../lib/search-text.js';
+  import { generateWarmupSets } from '../lib/planned-workout.js';
   import { push, replace, querystring } from 'svelte-spa-router';
   import { shortcutFromQuery, startWorkoutPlan } from '../lib/app-shortcut.js';
   import { _ } from 'svelte-i18n';
   import { isNative, getServerUrl } from '../lib/platform.js';
-  import { currentDate, todayLog, loadWorkout, loadWorkoutSessions, saveWorkout, saveMadeTheFinish, completedSetsToday, activeProgram, loadActiveProgram, todaySessions, currentSessionId, switchSession, startNewSession, deleteSession } from '../stores/workout.js';
+  import { currentDate, todayLog, loadWorkout, loadWorkoutSessions, saveWorkout, saveMadeTheFinish, completedSetsToday, todaySessions, currentSessionId, switchSession, startNewSession, deleteSession } from '../stores/workout.js';
   import { weightUnit, screenKeepAwake, pageBanners, bannerStyle, restTimerEnabled, restAutoStart, restDuration, autoFillLastWeights, showCompletionSummary, exerciseReorderMethod, autoCollapseCompleted, autoNameWorkouts, bodyStatsVisible, confirmExerciseRemoval, autoGenerateWarmups, exerciseLoadTypes, exerciseSetTypes, exerciseDistanceUnits, caloriesBurnedEnabled, currentWeightKg, heightCm, ntFederationEnabled, cardioEnabled } from '../stores/settings.js';
   import { screenOn, enableWakeLock, disableWakeLock, toggleWakeLock } from '../stores/wakeLock.js';
   import { timerState, timerMs, pauseTimer, resetTimer, formatTimerMs } from '../stores/workoutTimer.js';
   import WorkoutSummary from '../components/diary/WorkoutSummary.svelte';
   import { celebrateWorkoutComplete, celebratePR, celebrateHoldPR, celebrateAmountPR, requestPermission } from '../lib/notifications.js';
   import { prFlags, celebrationFor, earlierWorkouts } from '../lib/pr-sets.js';
-  import { estimateWorkoutCalories, ageFromDob, setKind, parseDuration, fmtSetDuration, startSetType, distanceUnitOf, fmtSetAmount, lastCompletedSession, setReps } from '../lib/workout.js';
+  import { estimateWorkoutCalories, ageFromDob, setKind, startSetType, distanceUnitOf, fmtSetAmount, lastCompletedSession, setReps } from '../lib/workout.js';
   import Spinner from '../components/ui/Spinner.svelte';
   import { startRest as startRestTimer, stopRest, noteRestLastTime } from '../stores/restTimer.js';
   import { nextUp, lastTimeFor } from '../lib/rest-next.js';
@@ -62,7 +61,6 @@
   }
   async function saveWod(wod) { await saveWorkout($currentDate, { ...($todayLog || {}), exercises: $todayLog?.exercises || [], wod }); loadWorkoutDates(); }
   let showLoadWorkout = false;
-  let showProgramWorkouts = false;
   let showWorkoutActions = false;
   let showDatePicker = false;
 
@@ -70,19 +68,19 @@
   // that's already unambiguous about intent (issue #76) — the session-
   // tab strip's own "+" and the Add-menu's "Start a new session" both
   // already told the user exactly what's about to happen, so asking
-  // Replace-vs-New-Session AGAIN once they pick a template would be a
+  // Replace-vs-New-Session AGAIN once they pick a workout would be a
   // pointless, confusing second prompt for a decision they already
-  // made. loadTemplate consumes and clears this; the Sheet's on:close
+  // made. _askWhereToLoad consumes and clears this; the Sheet's on:close
   // also clears it, so dismissing without picking anything can't leak
-  // a forced mode into the next, unrelated template load.
+  // a forced mode into the next, unrelated load.
   let loadWorkoutForcedMode = null;
   function openLoadWorkoutForNewSession() {
     loadWorkoutForcedMode = 'new_session';
     openLoadWorkout();
   }
 
-  // Replace-vs-new-session choice for loadTemplate (issue #76). Promise-
-  // wrapped around the ActionSheet's event-based API so loadTemplate can
+  // Replace-vs-new-session choice for Load Workout (issue #76). Promise-
+  // wrapped around the ActionSheet's event-based API so a load can
   // just `await` the user's choice like it already does with
   // confirmDialog elsewhere in this file.
   let showReplaceOrNewSession = false;
@@ -109,7 +107,7 @@
   // switchSession() only touches the workout store — `notes` here is a
   // local component variable bound to the textarea (same pattern as
   // every other action in this file that imperatively re-syncs it after
-  // changing $todayLog, e.g. loadTemplate/copyFromYesterday), so it
+  // changing $todayLog, e.g. quickLoad/copyFromYesterday), so it
   // needs its own re-sync or switching sessions would leave the
   // PREVIOUS session's notes showing in the box.
   async function handleSwitchSession(sessionId) {
@@ -400,7 +398,7 @@
   $: _railPinnedShown = $wideContent && _railRoom && _railMode === 'pinned';
   // Wherever the pinned rail is not up at a wide-content width (rail hidden,
   // or no room for its column), the edge tab opens the same widgets as an
-  // overlay, so This Week, Recent and the program card stay one tap away.
+  // overlay, so This Week and Recent stay one tap away.
   // An overlay left open closes when the pinned rail takes over, or when the
   // window gets too narrow for it.
   $: if ((_railPinnedShown || !$wideContent) && _railOverlay) _railOverlay = false;
@@ -487,61 +485,6 @@
     return d.toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' });
   }
 
-
-  // Program templates for "Load Workout" sheet
-  let programs = [];
-  let loadingPrograms = false;
-  let selectedProgram = null;
-
-  // Template preview — info icon on each row in the Load Workout sheet
-  // opens a second sheet showing what's inside the template (exercises +
-  // target sets/reps/weight + superset groupings) so the user can decide
-  // before loading. Mirrors NutriTrace's meal/recipe info-button pattern
-  // on the Foods picker.
-  let templateInfo = null; // null = closed, else the template object
-  function openTemplateInfo(t) { templateInfo = t; }
-  function loadFromInfo() {
-    const t = templateInfo;
-    templateInfo = null;
-    if (t) loadTemplate(t);
-  }
-  function _fmtTplExerciseTarget(ex) {
-    // Timed exercises (issue #89) prescribe a duration, not reps.
-    if (ex.set_type === 'time') {
-      const t = (v) => fmtSetDuration(parseDuration(v)) || '-';
-      if (ex.set_specs?.length) {
-        return ex.set_specs.map(s => s.weight ? `${t(s.duration)} @ ${s.weight}${$weightUnit}` : t(s.duration)).join(', ');
-      }
-      const sets = ex.target_sets || 1;
-      const w = ex.target_weight ? ` @ ${ex.target_weight}${$weightUnit}` : '';
-      return `${sets}×${t(ex.target_duration)}${w}`;
-    }
-    // Distance and calorie exercises (issue #119) prescribe an amount.
-    if (ex.set_type === 'distance' || ex.set_type === 'calories') {
-      const u = ex.set_type === 'distance' ? ` ${distanceUnitOf(ex, $weightUnit === 'lbs', $exerciseDistanceUnits)}` : ' cal';
-      const t = (v) => (v ? `${v}${u}` : '-');
-      const key = ex.set_type === 'distance' ? 'distance' : 'calories';
-      if (ex.set_specs?.length) {
-        return ex.set_specs.map(s => s.weight ? `${t(s[key])} @ ${s.weight}${$weightUnit}` : t(s[key])).join(', ');
-      }
-      const sets = ex.target_sets || 1;
-      const w = ex.target_weight ? ` @ ${ex.target_weight}${$weightUnit}` : '';
-      return `${sets}×${t(ex[`target_${key}`])}${w}`;
-    }
-    // Per-set spec wins when present (template author pinned each set);
-    // otherwise fall back to the uniform sets/reps/weight target row.
-    if (ex.set_specs?.length) {
-      return ex.set_specs.map(s => {
-        const w = s.weight ? `${s.weight}${$weightUnit}` : '';
-        const r = s.reps || '—';
-        return w ? `${r}×${w}` : `${r} reps`;
-      }).join(', ');
-    }
-    const sets = ex.target_sets || 1;
-    const reps = ex.target_reps || '—';
-    const w = ex.target_weight ? `${ex.target_weight}${$weightUnit}` : '';
-    return w ? `${sets}×${reps} @ ${w}` : `${sets}×${reps}`;
-  }
 
   $: exercises = $todayLog?.exercises || [];
   $: workoutName = $todayLog?.name || '';
@@ -700,7 +643,6 @@
     loading = false;
     // A shortcut that arrived during the first load.
     if (_pendingShortcut) _runShortcut();
-    loadActiveProgram();
     loadSetMedia($currentDate);
 
     // Deep-link: ExerciseDetail's "Log this today" stashes the exercise
@@ -754,8 +696,8 @@
     loadPrevBests();
   }
 
-  // Another workout opened from outside the Diary (Trace starting one from a
-  // template): the notes box shows its notes, not the last one's, which a
+  // Another workout opened from outside the Diary (Trace
+  // logging one): the notes box shows its notes, not the last one's, which a
   // tap away would have saved onto it.
   function _onWorkoutOpened() {
     notes = $todayLog?.notes || '';
@@ -861,8 +803,6 @@
     // Body stats the sync brought (a weight logged on the web): the summary in
     // the side rail listens for this signal, which is what a save here sends.
     if (syncTouched(e?.detail, ['bodyStats'])) window.dispatchEvent(new CustomEvent('lt:body-stats-saved'));
-    // The program you follow, or its days, changed on the web.
-    if (syncTouched(e?.detail, ['programs', 'templates', 'assignments'])) loadActiveProgram({ quiet: true });
     const t = e?.detail?.tables;
     const workoutRelevant = t && ((t.workouts || 0) > 0 || (t.workoutTombstones || 0) > 0);
     if ($currentDate && workoutRelevant) {
@@ -967,16 +907,16 @@
   async function handleWorkoutAction(e) {
     const action = e.detail?.value;
     if (action === 'replace') {
-      // No confirm here anymore — this only opens the template picker sheet,
-      // it doesn't touch $todayLog. The real guard is inside loadTemplate()
-      // itself, which fires reliably regardless of how the user got there
+      // No confirm here anymore — this only opens the Load Workout sheet,
+      // it doesn't touch $todayLog. The real guard is in _askWhereToLoad(),
+      // which fires reliably regardless of how the user got there
       // (this menu, a direct picker tap, "load most recent", etc.) instead
       // of only covering this one entry path.
       openLoadWorkout();
     } else if (action === 'clear') {
       // `completed` goes too: the row outlives the clear, and a finished
       // flag left on an empty row keeps counting as a trained day.
-      await saveWorkout($currentDate, { ...($todayLog || {}), name: '', template_id: null, program_id: null, exercises: [], notes: '', wod: null, completed: false });
+      await saveWorkout($currentDate, { ...($todayLog || {}), name: '', exercises: [], notes: '', wod: null, completed: false });
       notes = '';
       loadWorkoutDates();
       showSuccess($_('diary.toast.workout_cleared'));
@@ -1100,124 +1040,6 @@
     catch (e) { showError(e?.message || $_('common.errors.save_failed')); }
   }
 
-  // ── Load Workout from Program ──────────────────────────────────────
-  async function openProgramWorkouts() {
-    showProgramWorkouts = true;
-    loadingPrograms = true;
-    try {
-      programs = await LtApi.getPrograms();
-      // Auto-expand the active program
-      const active = programs.find(p => p.is_active);
-      if (active) {
-        selectedProgram = await LtApi.getProgram(active.id);
-      }
-    } catch(e) { showError(e.message); }
-    loadingPrograms = false;
-  }
-
-  async function selectProgram(id) {
-    try { selectedProgram = await LtApi.getProgram(id); }
-    catch(e) { showError(e.message); }
-  }
-
-  // Repeat/regress the current plan week (issue #13). Pass null to clear the
-  // manual pin and return to auto-advance. Re-fetches so current_week and the
-  // week-aware prefill reflect the change immediately.
-  async function setPlanWeek(week) {
-    if (!selectedProgram) return;
-    try {
-      await LtApi.setProgramWeekCursor(selectedProgram.id, week);
-      selectedProgram = await LtApi.getProgram(selectedProgram.id);
-    } catch(e) { showError(e.message); }
-  }
-
-  // Advance the plan week. Past the final week a 'repeat' block loops back to
-  // week 1 (the "step from Week 4 to Week 1" case); 'hold' can't advance past
-  // the end so the button is disabled there.
-  function advancePlanWeek() {
-    const cur = selectedProgram.current_week || 1;
-    const dur = selectedProgram.duration_weeks || 1;
-    if (cur >= dur) {
-      if (selectedProgram.on_complete === 'repeat') setPlanWeek(1);
-    } else {
-      setPlanWeek(cur + 1);
-    }
-  }
-
-  async function loadTemplate(template, confirmMsgKey = 'diary.confirm.replace_template_msg') {
-    // Loading a template replaces $todayLog's exercises wholesale — any
-    // exercise from the currently-loaded workout that isn't in the new
-    // template gets tombstoned (deleted) by the uuid-diff in
-    // stores/workout.js's _mergeAndSave, with no way to undo it. This is
-    // the one confirm choke-point every entry path (menu action, template
-    // picker tap, template-info sheet) funnels through, so gating it here
-    // covers all of them instead of each caller individually.
-    //
-    // Issue #76: rather than only "replace or cancel", offer "start a
-    // new session" too — today's already-logged workout stays completely
-    // untouched, and the new template becomes an independent second
-    // session. mode stays 'replace' (today's exact behavior) when there's
-    // nothing to protect, so an empty day skips the picker entirely.
-    // A forced mode (set by an entry point that already told the user
-    // exactly what's about to happen — see openLoadWorkoutForNewSession)
-    // skips the ask entirely rather than re-litigating a decision already
-    // made one tap ago.
-    let mode = 'replace';
-    if (loadWorkoutForcedMode) {
-      mode = loadWorkoutForcedMode;
-      loadWorkoutForcedMode = null;
-    } else if (($todayLog?.exercises?.length || 0) > 0) {
-      mode = await _askReplaceOrNewSession(confirmMsgKey);
-      if (!mode) return; // cancelled
-    }
-    showProgramWorkouts = false;
-    // Current plan week for a multi-week program — drives week-aware prefill.
-    // Only meaningful when this template's program is the active one.
-    const planWeek = selectedProgram?.is_active ? (selectedProgram?.current_week || null) : null;
-    // The day's exercises with this week's sets, filled from last session if
-    // enabled: the rule start_program_workout uses on the server too
-    // (lib/planned-workout.js, issue #140). Last session's sets, warm-ups
-    // included, fetched first for every exercise at once.
-    let exs = template.exercises || [];
-    // A starter program's exercises have names only (#171): linked to the
-    // library's, they find last session and log with their ids.
-    if (exs.some(ex => ex && ex.exercise_id == null && ex.exercise_name)) {
-      try { exs = linkByName(exs, await LtApi.getExercises(), foldText); } catch { /* left by name */ }
-    }
-    const lastAll = await Promise.all(exs.map(ex => getLastSets(ex.exercise_id, { withWarmups: true })));
-    const withWarmups = buildPlannedExercises(exs, {
-      planWeek,
-      lastSets: (ex, i) => lastAll[i],
-      autoWarmups: $autoGenerateWarmups,
-      weightUnit: $weightUnit,
-    });
-
-    // 'new_session' (issue #76) deliberately does NOT spread $todayLog —
-    // a new session starts clean rather than inheriting the old
-    // session's completed/duration_min/notes. 'replace' keeps today's
-    // exact pre-#76 behavior (spread first so anything the template
-    // doesn't set falls back to what was already there).
-    const payload = {
-      ...(mode === 'new_session' ? {} : ($todayLog || {})),
-      name: template.name,
-      template_id: template.id,
-      program_id: selectedProgram?.id || null,
-      // Stamp the plan week this session was performed in (issue #13) so the
-      // diary can label it and it stays accurate after the athlete advances.
-      program_week: planWeek,
-      program_duration_weeks: planWeek ? (selectedProgram?.duration_weeks || null) : null,
-      // New ids: see withFreshIds (issue #99).
-      exercises: withFreshIds(withWarmups),
-    };
-    if (mode === 'new_session') {
-      await startNewSession($currentDate, payload);
-    } else {
-      await saveWorkout($currentDate, payload);
-    }
-    notes = '';
-    showSuccess($_('diary_extra.toast.loaded_named', { values: { name: template.name } }));
-  }
-
   // ── Recent workouts for quick-load ──────────────────────────────────
   let recentWorkouts = [];
   // A workout's exercises, whether the row carries them as a list (the server
@@ -1282,6 +1104,12 @@
       } else {
         sets = Array.from({ length: numSets }, () => ({ weight: 0, reps: 0, completed: false, notes: '' }));
       }
+      // Auto Warm-Ups: a ramp up to the working weight, for a lift loaded
+      // without warm-ups of its own. It means nothing for a hold, a carry
+      // or a row, whatever load it is done with.
+      if ($autoGenerateWarmups && !warmups.length && ![...(ex.sets || []), ...sets].some(s => setKind(ex, s) !== 'reps')) {
+        warmups.push(...generateWarmupSets(sets[0]?.weight, $weightUnit));
+      }
       sets = [...warmups, ...sets];
       // Regenerated sets would otherwise lose the only evidence an exercise
       // was timed (issue #89), or tracked by distance or calories (#119), so
@@ -1294,8 +1122,6 @@
     const payload = {
       ...(mode === 'new_session' ? {} : ($todayLog || {})),
       name: recent.name || '',
-      template_id: recent.template_id || null,
-      program_id: recent.program_id || null,
       exercises: withFreshIds(filled),
     };
     // Its WOD comes too, to be scored again.
@@ -2198,7 +2024,7 @@
        separately sticky with computed top offsets that drifted relative
        to one another as the header re-laid out. -->
   <div class="diary-sticky-top">
-  <!-- Page header — same pattern as Exercises/Programs/Statistics/Settings -->
+  <!-- Page header — same pattern as Exercises/Statistics/Settings -->
   <header class="page-header" class:banner-gradient={$bannerStyle === 'gradient'} class:banner-animated={$bannerStyle === 'animated'}>
     <h1>{$_('routes.diary.title')}</h1>
     <!-- Header actions only where the pinned rail shows; everywhere else
@@ -2250,7 +2076,7 @@
        mobile viewports this becomes a three-column grid: left column
        hoists the .summary-bar and .now-strip (session HUD), center is
        the exercise list + banners + notes + cardio, right column is a
-       program-context rail (Active program, Today's plan, Session stats).
+       widget rail (This Week, Recent, the tools).
        On mobile the wrapper is a plain block — DOM order stays intact,
        .diary-right-rail is display:none. Gated by
        html:not(.force-mobile-layout) so the desktop opt-out toggle
@@ -2326,7 +2152,7 @@
       <div class="hud-empty-card">
         <span class="material-symbols-rounded hud-empty-icon">fitness_center</span>
         <p class="hud-empty-title">Nothing logged yet</p>
-        <p class="hud-empty-desc">Load a workout from a program or add an exercise to get started.</p>
+        <p class="hud-empty-desc">Load a workout or add an exercise to get started.</p>
         <button type="button" class="rail-action" on:click={openLoadWorkout}>
           <span class="material-symbols-rounded">library_books</span>
           Load Workout
@@ -2387,7 +2213,7 @@
        than one session; a lone session's date keeps looking exactly
        like it always has. "+" reuses the existing Load Workout flow,
        which now asks replace-vs-new-session once there's something to
-       protect (loadTemplate's confirm gate). -->
+       protect (_askWhereToLoad). -->
   {#if $todaySessions.length > 1}
     <div class="session-tabs" role="tablist">
       {#each $todaySessions as s (s.id)}
@@ -2470,15 +2296,6 @@
           <span class="material-symbols-rounded title-edit-icon">edit</span>
         </button>
       {/if}
-      {#if $todayLog?.program_week}
-        <!-- Plan week this session was logged in (issue #13). Persisted on the
-             log, so it stays accurate even after the athlete advances. -->
-        <span class="week-chip" title={$_('diary.week_chip_title')}>
-          {$todayLog.program_duration_weeks
-            ? $_('programs.week_of', { values: { week: $todayLog.program_week, total: $todayLog.program_duration_weeks } })
-            : $_('workout_editor.week', { values: { n: $todayLog.program_week } })}
-        </span>
-      {/if}
     </div>
   {/if}
 
@@ -2507,19 +2324,12 @@
           <p>{isFuture ? 'Schedule a workout for this day or add exercises manually.' : 'Pick a quick start, or build from scratch.'}</p>
         {/if}
 
-        <!-- Quick-start cards: active program, last workout. Replaces the
+        <!-- Quick-start card: the last workout. Replaces the
              plain Recent list with tappable cards so
              the most likely "what should I do today" answers are one tap
              away. Cards only render when there's data; the buttons below
              still cover the manual path. -->
         <div class="quick-starts">
-          {#if $activeProgram}
-            <button class="quick-card" on:click={openProgramWorkouts}>
-              <span class="qc-tag">{$_('diary_extra.active_program')}</span>
-              <span class="qc-title">{$activeProgram.name}</span>
-              <span class="qc-meta">{$_('diary_extra.tap_pick_workout')}</span>
-            </button>
-          {/if}
           {#each recentWorkouts.slice(0, 1) as rw (rw.id)}
             {@const exs = exercisesOf(rw)}
             <button class="quick-card" on:click={() => quickLoad(rw)}>
@@ -2661,7 +2471,7 @@
 
   </div><!-- /.diary-main-col -->
 
-  <!-- Right rail, program context. Only renders where the grid has room
+  <!-- Right rail, widgets. Only renders where the grid has room
        for its column and it is pinned (_railPinnedShown). NT-parity: pinned mode portals
        to document.body so position:fixed resolves against the viewport
        (not against .page-transition, which has will-change:transform
@@ -2673,7 +2483,7 @@
     <aside
       use:portal
       class="diary-right-rail"
-      aria-label="Program context"
+      aria-label="Widgets"
       bind:this={_diaryRightRailEl}
       style="--diary-rail-top:{_railStickyTopPx}px; --diary-rail-left:{_railFixedLeftPx}px; --diary-rail-width:{_railFixedWidthPx}px">
       {@render railWidgets()}
@@ -2705,7 +2515,7 @@
        widget snippet. Only mounts when the overlay is actually open
        so widgets don't double-instantiate under the pinned aside. -->
   {#if _railOverlay && $wideContent && !_railPinnedShown}
-    <aside use:portal class="diary-right-rail diary-right-rail-overlay" use:closeOnBack={() => _railOverlay = false} aria-label="Program context">
+    <aside use:portal class="diary-right-rail diary-right-rail-overlay" use:closeOnBack={() => _railOverlay = false} aria-label="Widgets">
       {@render railWidgets()}
     </aside>
   {/if}
@@ -2801,25 +2611,6 @@
         </div>
       </div>
     {/if}
-    {#if $activeProgram}
-      <div class="rail-card">
-        <div class="rail-card-head">
-          <span class="material-symbols-rounded">event_note</span>
-          <span class="rail-card-title">{$activeProgram.name}</span>
-        </div>
-        {#if $todayLog?.program_week}
-          <div class="rail-card-meta">
-            {$todayLog.program_duration_weeks
-              ? $_('programs.week_of', { values: { week: $todayLog.program_week, total: $todayLog.program_duration_weeks } })
-              : $_('workout_editor.week', { values: { n: $todayLog.program_week } })}
-          </div>
-        {:else if $activeProgram.duration_weeks}
-          <div class="rail-card-meta">
-            {$_('programs.n_week_program', { values: { n: $activeProgram.duration_weeks } })}
-          </div>
-        {/if}
-      </div>
-    {/if}
     <!-- (Session stats card removed — .diary-hud-col in the left
          column already owns session progress; two Session displays
          on one screen was redundant. Live stats stay in the summary
@@ -2907,141 +2698,6 @@
     on:workout={(e) => loadOwnWorkout(e.detail)}
     on:close={() => { loadWorkoutForcedMode = null; }} />
 
-  <!-- A program's workouts, from the Diary's active-program card -->
-  <Sheet open={showProgramWorkouts} on:close={() => { showProgramWorkouts = false; selectedProgram = null; }}>
-    <div class="load-workout">
-      <h3 class="lw-title">{$_('diary_extra.load_workout')}</h3>
-
-      {#if loadingPrograms}
-        <div class="lw-loading">Loading programs...</div>
-      {:else if programs.length === 0}
-        <div class="lw-empty">
-          <p>No programs found. Create one in the Programs tab.</p>
-        </div>
-      {:else}
-        <!-- Program selector -->
-        <div class="lw-programs">
-          {#each programs as p}
-            <button
-              class="lw-program-btn"
-              class:active={selectedProgram?.id === p.id}
-              on:click={() => selectProgram(p.id)}
-            >
-              {p.name}
-              {#if p.is_active}<span class="lw-active-dot"></span>{/if}
-            </button>
-          {/each}
-        </div>
-
-        <!-- Multi-week progression: current plan week + repeat/regress. Only
-             shown for a progressed program (duration_weeks > 1). -->
-        {#if selectedProgram?.duration_weeks > 1 && selectedProgram?.is_active}
-          <div class="lw-week-bar">
-            <button class="lw-week-nav" title="Regress a week"
-              disabled={(selectedProgram.current_week || 1) <= 1}
-              on:click={() => setPlanWeek((selectedProgram.current_week || 1) - 1)}>
-              <span class="material-symbols-rounded">chevron_left</span>
-            </button>
-            <span class="lw-week-label">{$_('programs.week_of', { values: { week: selectedProgram.current_week || 1, total: selectedProgram.duration_weeks } })}</span>
-            <button class="lw-week-nav" title="Advance a week"
-              disabled={selectedProgram.on_complete !== 'repeat' && (selectedProgram.current_week || 1) >= selectedProgram.duration_weeks}
-              on:click={advancePlanWeek}>
-              <span class="material-symbols-rounded">chevron_right</span>
-            </button>
-            <button class="lw-week-auto" title="Resume automatic week tracking"
-              on:click={() => setPlanWeek(null)}>{$_('diary_extra.auto')}</button>
-          </div>
-          <!-- Excused days push a calendar program back a day each (#121). -->
-          {#if selectedProgram.paused_days > 0}
-            <div class="lw-week-paused">
-              <span class="material-symbols-rounded" aria-hidden="true">event_busy</span>
-              {$_('programs.paused_days', { values: { count: selectedProgram.paused_days } })}
-            </div>
-          {/if}
-        {/if}
-
-        <!-- Templates list — restored to the original single-button-per-row
-             layout that was reliably full-width. The info preview is now
-             reached via the small "i" badge tucked into the right edge of
-             the same button (stops propagation so it doesn't trigger the
-             row's main load action). -->
-        {#if selectedProgram?.templates?.length}
-          <div class="lw-templates">
-            {#each selectedProgram.templates as t, idx}
-              <button class="lw-template" on:click={() => loadTemplate(t)}>
-                <span class="lw-tpl-num">{idx + 1}</span>
-                <div class="lw-tpl-info">
-                  <span class="lw-tpl-name">{t.name}</span>
-                  <span class="lw-tpl-meta">{(t.exercises || []).length} exercises</span>
-                </div>
-                <span class="lw-tpl-info-badge"
-                  role="button" tabindex="0"
-                  aria-label="Show {t.name} details" title="Show details"
-                  on:click|stopPropagation={() => openTemplateInfo(t)}
-                  on:keydown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openTemplateInfo(t); } }}>
-                  <span class="material-symbols-rounded">info</span>
-                </span>
-                <span class="material-symbols-rounded lw-tpl-arrow">chevron_right</span>
-              </button>
-            {/each}
-          </div>
-        {:else if selectedProgram}
-          <p class="lw-empty">This program has no workout templates.</p>
-        {:else}
-          <p class="lw-hint">Select a program above to see its workouts.</p>
-        {/if}
-      {/if}
-    </div>
-  </Sheet>
-
-  <!-- Template info preview sheet — shows the contents of a workout
-       template (exercise list with target sets/reps/weight, superset
-       grouping pills) without loading it into the diary. Equivalent to
-       NutriTrace's meal/recipe info-button → contents sheet on the Foods
-       picker. The "Load Workout" CTA at the bottom hands off to the
-       existing loadTemplate() flow. -->
-  <Sheet open={templateInfo != null}
-    title={templateInfo ? templateInfo.name : ''}
-    on:close={() => templateInfo = null}>
-    {#if templateInfo}
-      <div class="tpl-info-body">
-        {#if templateInfo.day_label}
-          <div class="tpl-info-meta">{templateInfo.day_label}</div>
-        {/if}
-        {#if (templateInfo.exercises || []).length === 0}
-          <p class="lw-empty" style="padding:24px 0">This template has no exercises yet.</p>
-        {:else}
-          <div class="tpl-info-list">
-            {#each templateInfo.exercises as ex, i}
-              {@const prevSsId = i > 0 ? templateInfo.exercises[i - 1]?.superset_id : null}
-              {@const showSsHeader = ex.superset_id && ex.superset_id !== prevSsId}
-              {#if showSsHeader}
-                <div class="tpl-info-ss-header">
-                  <span class="material-symbols-rounded" style="font-size:14px">link</span>
-                  Superset
-                </div>
-              {/if}
-              <div class="tpl-info-row" class:in-superset={!!ex.superset_id}>
-                <span class="tpl-info-row-num">{i + 1}</span>
-                <div class="tpl-info-row-text">
-                  <span class="tpl-info-row-name">{ex.exercise_name}</span>
-                  <span class="tpl-info-row-target">{_fmtTplExerciseTarget(ex)}</span>
-                  {#if ex.notes}<span class="tpl-info-row-notes">{ex.notes}</span>{/if}
-                </div>
-              </div>
-            {/each}
-          </div>
-        {/if}
-        <button class="btn btn-primary tpl-info-cta"
-          on:click={loadFromInfo}
-          disabled={!(templateInfo.exercises || []).length}>
-          <span class="material-symbols-rounded" style="font-size:18px">play_arrow</span>
-          Load Workout
-        </button>
-      </div>
-    {/if}
-  </Sheet>
-
   <!-- Workout actions sheet -->
   <ActionSheet
     bind:open={showWorkoutActions}
@@ -3051,8 +2707,8 @@
     on:cancel={() => showWorkoutActions = false}
   />
 
-  <!-- Replace vs start-new-session choice (issue #76) — the loadTemplate
-       confirm gate, shown whenever the current day already has exercises. -->
+  <!-- Replace vs start-new-session choice (issue #76),
+       shown whenever the current day already has exercises. -->
   <ActionSheet
     bind:open={showReplaceOrNewSession}
     title={replaceOrNewSessionTitle}
@@ -3556,14 +3212,6 @@
 
   /* Inline workout title */
   .workout-title-row { padding: 8px var(--page-px) 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .week-chip {
-    flex-shrink: 0;
-    padding: 3px 10px;
-    background: var(--accent-dim); color: var(--accent);
-    border-radius: var(--radius-full);
-    font-size: 12px; font-weight: 800; white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-  }
   .workout-title {
     display: inline-flex; align-items: center; gap: 6px;
     background: none; border: none; cursor: pointer;
@@ -3685,9 +3333,8 @@
   .empty-actions button { display: flex; align-items: center; gap: 6px; padding: 12px 20px; font-size: 14px; }
   .empty-actions .material-symbols-rounded { font-size: 20px; }
 
-  /* Quick-start cards on the empty state. Three cards stacked
-     (active program / last workout), each tappable and
-     visually distinct from the manual Add Exercise / Smart Add buttons. */
+  /* Quick-start card on the empty state (the last workout), tappable
+     and visually distinct from the manual Add Exercise / Smart Add buttons. */
   .quick-starts {
     width: 100%;
     display: flex; flex-direction: column; gap: 8px;
@@ -3800,150 +3447,6 @@
     color: var(--accent);
   }
   .fab-secondary .material-symbols-rounded { font-size: 22px; }
-
-  /* Load Workout sheet */
-  .load-workout { padding: 4px 0 8px; }
-  .lw-title { font-size: 20px; font-weight: 700; color: var(--text-1); margin: 0 0 16px; }
-
-  .lw-programs {
-    display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none;
-    padding-bottom: 12px; margin-bottom: 4px;
-  }
-  .lw-programs::-webkit-scrollbar { display: none; }
-  .lw-program-btn {
-    display: flex; align-items: center; gap: 6px;
-    white-space: nowrap; padding: 8px 16px;
-    border-radius: var(--radius-full);
-    background: var(--surface-2); border: 1px solid var(--border);
-    color: var(--text-2); font-size: 13px; font-weight: 600;
-    cursor: pointer; flex-shrink: 0;
-    transition: all var(--dur-fast);
-  }
-  .lw-program-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
-  .lw-active-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-
-  /* Current plan week + repeat/regress controls (issue #13) */
-  .lw-week-bar {
-    display: flex; align-items: center; gap: 8px;
-    margin: 0 0 12px; padding: 6px 8px;
-    background: var(--surface-2); border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-  }
-  .lw-week-label { flex: 1; text-align: center; font-size: 14px; font-weight: 700; color: var(--text-1); }
-  .lw-week-nav {
-    width: 32px; height: 32px; padding: 0; flex-shrink: 0;
-    display: flex; align-items: center; justify-content: center;
-    background: var(--surface-1); border: 1px solid var(--border);
-    border-radius: var(--radius-sm); color: var(--text-1); cursor: pointer;
-  }
-  .lw-week-nav:disabled { opacity: 0.35; cursor: default; }
-  .lw-week-nav .material-symbols-rounded { font-size: 20px; }
-  .lw-week-auto {
-    flex-shrink: 0; padding: 6px 10px;
-    background: var(--surface-1); border: 1px solid var(--border);
-    border-radius: var(--radius-sm); color: var(--text-2);
-    font-size: 12px; font-weight: 700; font-family: inherit; cursor: pointer;
-  }
-  .lw-week-auto:hover { color: var(--text-1); border-color: var(--text-3); }
-  .lw-week-paused {
-    display: flex; align-items: center; justify-content: center; gap: 4px;
-    margin: -6px 0 12px; font-size: 12px; color: var(--text-3);
-  }
-  .lw-week-paused .material-symbols-rounded { font-size: 15px; color: var(--excused); }
-
-  .lw-templates {
-    display: flex; flex-direction: column; gap: 4px;
-    max-height: 50dvh; overflow-y: auto;
-  }
-  /* Restored to original full-width single-button row. The earlier
-     wrapper-with-sibling-info-button refactor introduced an intrinsic-
-     width bug on desktop PWA where the row failed to stretch across
-     the sheet panel. The info button now lives INSIDE the same flex
-     row as a clickable badge — same visual placement, simpler layout. */
-  .lw-template {
-    display: flex; align-items: center; gap: 12px;
-    padding: 12px;
-    background: var(--surface-1); border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    cursor: pointer; width: 100%; text-align: left;
-    transition: background var(--dur-fast);
-  }
-  .lw-template:hover { background: var(--surface-2); }
-  .lw-template:active { transform: scale(0.99); }
-  .lw-tpl-info-badge {
-    flex-shrink: 0;
-    width: 32px; height: 32px;
-    border-radius: var(--radius-sm);
-    display: flex; align-items: center; justify-content: center;
-    color: var(--text-3);
-    cursor: pointer;
-    transition: background var(--dur-fast), color var(--dur-fast);
-  }
-  .lw-tpl-info-badge:hover {
-    background: var(--surface-2); color: var(--accent);
-  }
-  .lw-tpl-info-badge .material-symbols-rounded { font-size: 20px; }
-  .lw-tpl-num {
-    width: 28px; height: 28px; border-radius: var(--radius-sm);
-    background: var(--accent-dim); color: var(--accent);
-    font-size: 12px; font-weight: 700;
-    display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0;
-  }
-  .lw-tpl-info { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .lw-tpl-name { font-size: 14px; font-weight: 600; color: var(--text-1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .lw-tpl-meta { font-size: 12px; color: var(--text-3); }
-  .lw-tpl-arrow { color: var(--text-3); font-size: 20px; }
-
-  .lw-loading, .lw-empty, .lw-hint { text-align: center; padding: 24px 16px; color: var(--text-3); font-size: 14px; }
-
-  /* Template-info preview sheet (info-button → contents). */
-  .tpl-info-body { padding: 4px 4px 12px; display: flex; flex-direction: column; gap: 12px; }
-  .tpl-info-meta {
-    font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
-    text-transform: uppercase; color: var(--text-3);
-    padding: 0 4px;
-  }
-  .tpl-info-list { display: flex; flex-direction: column; gap: 4px; }
-  .tpl-info-ss-header {
-    display: flex; align-items: center; gap: 4px;
-    font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
-    text-transform: uppercase; color: var(--accent);
-    padding: 8px 8px 2px;
-  }
-  .tpl-info-row {
-    display: flex; align-items: flex-start; gap: 10px;
-    padding: 10px 12px;
-    background: var(--surface-1);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-  }
-  .tpl-info-row.in-superset { border-left: 3px solid var(--accent); }
-  .tpl-info-row-num {
-    flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%;
-    background: var(--accent-dim); color: var(--accent);
-    font-size: 11px; font-weight: 700;
-    display: flex; align-items: center; justify-content: center;
-  }
-  .tpl-info-row-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-  .tpl-info-row-name {
-    font-size: 14px; font-weight: 600; color: var(--text-1);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  }
-  .tpl-info-row-target {
-    font-size: 12px; color: var(--text-3);
-    font-variant-numeric: tabular-nums;
-  }
-  .tpl-info-row-notes {
-    font-size: 11px; color: var(--text-3); font-style: italic;
-  }
-  .tpl-info-cta {
-    width: 100%; height: 44px;
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    font-size: 14px; font-weight: 600;
-    margin-top: 4px;
-  }
-  .tpl-info-cta:disabled { opacity: 0.5; cursor: default; }
 
   .spin { animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
@@ -4072,8 +3575,8 @@
 
      Phase 1 shell: three-column grid — session HUD (left, summary +
      now-strip), main content (center, exercise list + banners +
-     notes + cardio), program context (right, active-program +
-     today's plan + session stats + Load Workout).
+     notes + cardio), widgets (right, This Week, Recent,
+     Load Workout and the tools).
 
      Mobile default: .diary-body is a plain block; the right rail is
      display:none; DOM order is unchanged so summary-bar /
@@ -4391,7 +3894,7 @@
     :global(html.wide-content) .diary-body.rail-hidden {
       grid-template-columns: 280px minmax(0, 1fr);
     }
-    /* Right column — program context rail. Pinned mode is portaled
+    /* Right column — widget rail. Pinned mode is portaled
        to document.body so position:fixed resolves against the viewport
        (not against .page-transition, which has will-change:transform
        and breaks fixed positioning for descendants). JS keeps the

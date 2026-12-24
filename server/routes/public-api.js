@@ -42,15 +42,12 @@ import { listRecentWorkoutsCore } from '../lib/mcp/tools/list-recent-workouts.js
 import { getRecordsCore } from '../lib/mcp/tools/get-records.js';
 import { getExerciseProgressCore } from '../lib/mcp/tools/get-exercise-progress.js';
 import { searchExercisesCore } from '../lib/mcp/tools/search-exercises.js';
-import { listProgramsCore } from '../lib/mcp/tools/list-programs.js';
-import { getActiveProgramCore } from '../lib/mcp/tools/get-active-program.js';
 import { getBodyStatCore } from '../lib/mcp/tools/get-body-stat.js';
 import { getWorkoutsCore } from '../lib/mcp/tools/get-workouts.js';
 import { getBodyStatsCore } from '../lib/mcp/tools/get-body-stats.js';
 import { listProgressPhotosCore } from '../lib/mcp/tools/list-progress-photos.js';
 import { addProgressPhotoCore } from '../lib/mcp/tools/add-progress-photo.js';
 import { logSetCore } from '../lib/mcp/tools/log-set.js';
-import { startProgramWorkoutCore } from '../lib/mcp/tools/start-program-workout.js';
 import { logBodyStatCore } from '../lib/mcp/tools/log-body-stat.js';
 import { getCardioCore } from '../lib/mcp/tools/get-cardio.js';
 import { logCardioCore } from '../lib/mcp/tools/log-cardio.js';
@@ -150,14 +147,6 @@ router.get('/exercises/:name/progress', requireScope('mcp:read'), core(req =>
   })
 ));
 
-router.get('/programs', requireScope('mcp:read'), core(req =>
-  listProgramsCore(req.apiUser.id)
-));
-
-router.get('/programs/active', requireScope('mcp:read'), core(req =>
-  getActiveProgramCore(req.apiUser.id)
-));
-
 // Declared before /body-stats/:date, or Express matches "photos" as a
 // date param. Same xCore functions the MCP tools call.
 router.get('/body-stats/photos', requireScope('mcp:read'), core(req =>
@@ -200,12 +189,6 @@ router.get('/wods', requireScope('mcp:read'), core(req =>
 // Days marked as excused, with the reason (issue #121).
 router.get('/excused-days', requireScope('mcp:read'), core(req =>
   getExcusedDaysCore(req.apiUser.id, { start: req.query.start, end: req.query.end })
-));
-
-// Starts a program's workout day on the date (issue #140): template_id, or
-// the active program's next day. Sent again, it returns the one started.
-router.post('/workouts/:date/start', requireWriteEnabled, requireScope('mcp:write'), core(req =>
-  startProgramWorkoutCore(req.apiUser.id, { template_id: req.body?.template_id, date: req.params.date })
 ));
 
 router.post('/workouts/:date/sets', requireWriteEnabled, requireScope('mcp:write'), core(req =>

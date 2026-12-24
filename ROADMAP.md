@@ -27,7 +27,7 @@ and restore, the Android sync layer through a Node harness, and wiring checks on
 Svelte components.
 
 Still not covered: a browser end-to-end suite (the Playwright smoke run the audit
-proposed: sign in, log a workout, open Statistics, create a program).
+proposed: sign in, log a workout, open Statistics).
 
 ### ~~i18n extraction to 55-60% coverage~~ *(done, v1.1.0)*
 
@@ -40,8 +40,7 @@ Russian translation is finished on Weblate and its file is on dev, but it is not
 ### Onboarding tour (first-run overlay)
 
 Not started. Setup ends with a "You're All Set" screen, then the Diary opens on a UI new
-users have never seen. An overlay walkthrough ("this is where you log sets, this is your
-active program, this is Trace") would help. Pattern: a stepped tooltip system keyed on a
+users have never seen. An overlay walkthrough ("this is where you log sets, this is Trace") would help. Pattern: a stepped tooltip system keyed on a
 first-launch value in `localStorage`.
 
 ### Accessibility cleanup
@@ -99,7 +98,7 @@ An exercise can be tracked by Time instead of Reps, with a hold timer. See Bundl
 Independent sessions on the same date, such as a stretching routine and a lifting session.
 
 ### ~~Excuse a day you couldn't train~~ *(done, on dev, [#121](https://github.com/TraceApps/lifttrace/issues/121))*
-Injury, Illness, Appointment or Other, with a note. Comes off the weekly goal, has its own mark in the calendar and heatmap, and pauses a calendar-based program.
+Injury, Illness, Appointment or Other, with a note. Comes off the weekly goal, has its own mark in the calendar and heatmap.
 
 ### ~~Cardio session logging~~ *(done, v1.1.0, [#23](https://github.com/TraceApps/lifttrace/issues/23))*
 Opt-in Track Cardio: sessions with activity, duration, optional distance and average heart rate, kept apart from lifting volume and PRs, with a weekly Cardio view in Statistics and pinned quick-log templates.
@@ -108,26 +107,10 @@ Opt-in Track Cardio: sessions with activity, duration, optional distance and ave
 An exercise tracked by Distance (m, km, yd or mi) or Calories next to Reps and Time, for rowers, SkiErgs, sled pushes, carries, runs and air bikes, with weight still there for a loaded sled. Longest distance and most calories are records; built-ins that are naturally distance or calorie based start that way only if never logged. This replaces the old "cardio fields on the set row" idea for distance. Live heart rate on a set is not planned (see Bundle B).
 
 ### ~~Per-side hold timer~~ *(done, on dev, [#143](https://github.com/TraceApps/lifttrace/issues/143))*
-A timed Alternating exercise times the left side, counts a switch down, then times the right, and keeps both times; the shorter side is the set's time, so the longest-hold record tracks the weaker side. Per Side (both sides at once) keeps one timer. A program can't prescribe a different time for each side yet.
+A timed Alternating exercise times the left side, counts a switch down, then times the right, and keeps both times; the shorter side is the set's time, so the longest-hold record tracks the weaker side. Per Side (both sides at once) keeps one timer.
 
 ### Collapsed-card summary
 Not started. When an ExerciseCard auto-collapses after completing all sets, show the best working set on the header (e.g. `Bench Press · 4/4 · 225×5`) instead of only the set count.
-
----
-
-## Programs & Templates
-
-### ~~Multi-week progression plans~~ *(done, v1.0.1, [#13](https://github.com/TraceApps/lifttrace/issues/13))*
-A program spans a block of weeks with a per-week Sets / Reps / Tempo / Rest / Load matrix, advancing by sessions or by the calendar.
-
-### ~~Start a program's workout from the API~~ *(done, on dev, [#140](https://github.com/TraceApps/lifttrace/issues/140))*
-`POST /api/v1/workouts/:date/start` and the MCP tool `start_program_workout` start the active program's next day, planned the way Load Workout plans it.
-
-### Template auto-suggest
-Partly done. The API and MCP above pick the program's next day (the one after the last finished). The Diary does not suggest it yet: its active-program card opens the program's day list for you to pick.
-
-### Share a routine as a file, and print it
-Not started. Export a program or template as a JSON file and import it, plus a print layout. Training-depth plan, item 12. Today single exercises can be shared as JSON.
 
 ---
 
@@ -154,7 +137,6 @@ Draft pull request open ([#117](https://github.com/TraceApps/lifttrace/pull/117)
 Since v1.3.0 the summary reports sessions against the weekly goal, sets, volume, time trained, PRs and sets per muscle group, each against the average week over the month before, with a link into Statistics. Still to come:
 - **Translated emails.** Server emails are English for every locale (the numbers already follow the language setting). A family-wide job, since CookTrace and NutriTrace have the same gap.
 - **Choosing what goes in.** Per-user picks for which metrics and which comparison, before any editable template.
-- **Program-aware comparison.** Week 3 of this block against week 3 of the last one, from the `program_id` and `program_week` already stamped on every workout.
 - **Admin-set schedule.** An instance-wide default day and time, the way scheduled backups are set.
 - **An exact week link.** Statistics only has rolling ranges, so the email opens the last seven days rather than that calendar week.
 
@@ -203,7 +185,7 @@ A Custom option on the Model list for Claude, OpenAI and Gemini.
 RENDER_LERP 0.08 → 0.35 so the frequency ring tracks music dynamics with the same amplitude as the PWA.
 
 ### Trace deload suggestions
-Not started. Trace mentions a deload when asked and the RPE trend calls for it, but it does not suggest one on its own. Planned deloads in programs are item 8 of the training-depth plan.
+Not started. Trace mentions a deload when asked and the RPE trend calls for it, but it does not suggest one on its own.
 
 ---
 
@@ -255,13 +237,13 @@ LiftTrace posts each completed workout's estimated calories into NutriTrace's wo
 ### ~~Model Context Protocol (MCP) server~~ *(done, v1.3.0, [#78](https://github.com/TraceApps/lifttrace/issues/78))*
 `/api/mcp` for external AI clients (Claude Desktop, Cursor, Codex, VS Code). Off by default (`MCP_ENABLED=1` plus a token with `mcp:read`); write tools need `MCP_WRITE_ENABLED=1` and `mcp:write`, the delete tool `MCP_DESTROY_ENABLED=1` and `mcp:destroy`.
 
-v1.4.0 has 15 tools (11 read, 3 write, 1 delete), including the date-range reads `get_workouts` and `get_body_stats` ([#93](https://github.com/TraceApps/lifttrace/pull/93)). Dev has 19: `get_cardio` and `log_cardio` ([#134](https://github.com/TraceApps/lifttrace/issues/134)), `start_program_workout` ([#140](https://github.com/TraceApps/lifttrace/issues/140)) and `get_excused_days` ([#121](https://github.com/TraceApps/lifttrace/issues/121)). Not done from the original sketch: `edit_set` and `create_custom_exercise`.
+v1.4.0 has 15 tools (11 read, 3 write, 1 delete), including the date-range reads `get_workouts` and `get_body_stats` ([#93](https://github.com/TraceApps/lifttrace/pull/93)). Added since: `get_cardio` and `log_cardio` ([#134](https://github.com/TraceApps/lifttrace/issues/134)) and `get_excused_days` ([#121](https://github.com/TraceApps/lifttrace/issues/121)). Not done from the original sketch: `edit_set` and `create_custom_exercise`.
 
 ### ~~Public REST API~~ *(done, v1.3.0, [#77](https://github.com/TraceApps/lifttrace/issues/77))*
 A versioned API at `/api/v1`, off by default (`PUBLIC_API_ENABLED`). Reference in [`docs/public-api.md`](docs/public-api.md). An OpenAPI spec for it is item 13 of the training-depth plan.
 
 ### ~~Outgoing webhooks~~ *(done, v1.3.0, [#79](https://github.com/TraceApps/lifttrace/issues/79))*
-Signed POSTs on events: `workout.completed`, `pr.set`, `body_stat.logged`, `progress_photo.logged`, `program.advanced`, plus `cardio.logged` on dev. Reference in [`docs/webhooks.md`](docs/webhooks.md).
+Signed POSTs on events: `workout.completed`, `pr.set`, `body_stat.logged`, `progress_photo.logged`, plus `cardio.logged` on dev. Reference in [`docs/webhooks.md`](docs/webhooks.md).
 
 ### Prometheus metrics
 Open ([#136](https://github.com/TraceApps/lifttrace/issues/136), pull request [#137](https://github.com/TraceApps/lifttrace/pull/137) under review): optional metrics for HTTP requests.
@@ -327,7 +309,7 @@ Settings → Updates checks for a newer release and, on Android, downloads the s
 For watches on Wear OS 3 and up: opens on the set in front of you with weight and reps filled in. On dev the watch also finishes a workout like the phone does.
 
 ### ~~Preliminary foldable support~~ *(done, v1.4.0)*
-Half open like a book, Settings splits on the crease and dialogs, sheets, the rest timer and Trace keep off the fold; opened flat, Programs and Exercises split into list and preview.
+Half open like a book, Settings splits on the crease and dialogs, sheets, the rest timer and Trace keep off the fold; opened flat, Exercises splits into list and preview.
 
 ### ~~Plain HTTP to a server on your own network~~ *(done, on dev)*
 The Android app connects to an `http://` address on your own network after a warning that the connection is not encrypted.
@@ -383,7 +365,7 @@ Long-format CSV (one row per set) downloads from WorkoutSummary. PWA path is a d
 PNG render from completion summary.
 
 ### Per-entity CSV/JSON export
-Not started in the app. Workouts.csv, programs.json, exercises.csv separate from the full-backup ZIP; CSV export is still one workout at a time. Since v1.3.0 the REST API reads the same data for scripts.
+Not started in the app. Workouts.csv, exercises.csv separate from the full-backup ZIP; CSV export is still one workout at a time. Since v1.3.0 the REST API reads the same data for scripts.
 
 ---
 
@@ -456,7 +438,7 @@ support: the page sends the queue itself, with retries backing off from 3s to 30
 `online` events.
 
 Covered offline: sets, notes, body stats, cardio, your own exercises, progress photos and
-settings. Still online only: Trace, exercise videos, catalog imports, editing programs, and
+settings. Still online only: Trace, exercise videos, catalog imports, and
 anything admin. The menu button shows an amber cloud while anything waits to go up.
 
 iOS caveat: Safari evicts site data after about 7 days of no use unless the PWA is on the
@@ -500,8 +482,7 @@ done; Bundle B is not planned. The notes below are kept as the design record.
 
 **Status:** phases 1 and 2 (timed sets and the hold timer) were released in v1.3.0
 ([#89](https://github.com/TraceApps/lifttrace/issues/89)). Phase 3 (per-set and per-round
-rest) is not started, and the framing question below is still open. Per-exercise rest is
-already set per week in a program (`rest_sec`, v1.0.1).
+rest) is not started, and the framing question below is still open.
 
 **Open architectural decision: which framing**
 
@@ -518,7 +499,7 @@ Two viable shapes, neither chosen yet. Pick before writing code.
 
 **Option 2, Set metadata**
 
-- Add `set.rest_after_sec` (null = program default, number = per-set override).
+- Add `set.rest_after_sec` (null = exercise default, number = per-set override).
 - Add `superset.round_break_sec` (rest after the LAST exercise in a round).
 - Cleaner stats (rest never exists as a row), messier vocabulary (rest has its own non-set identity).
 - **Visible cost**: rest stays invisible between rows (current behavior). Per-set rest override is hidden behind long-press by default. Diary view stays clean.

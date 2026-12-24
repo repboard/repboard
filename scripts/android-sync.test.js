@@ -7,11 +7,10 @@
  * scenario. Each scenario failed before the fix it covers:
  *
  *   - rows made offline went up under the phone's own ids, which named other
- *     accounts' programs, days and exercises on the server;
+ *     accounts' workouts and exercises on the server;
  *   - those ids also hid the server's row with the same number from the phone;
  *   - an offline edit left the row deaf to every later change from the web;
- *   - rows deleted outright on the server stayed on the phone, as did days
- *     older servers handed every phone;
+ *   - rows deleted outright on the server stayed on the phone;
  *   - a write the server refused vanished without a word, and the phone kept
  *     showing it;
  *   - a second sync pulled while the first was still sending;
@@ -114,7 +113,7 @@ function runPhone(srv, scenario, second = null, phoneEnv = {}) {
   return new Promise((resolve, reject) => {
     track(execFile(process.execPath, ['--import', './scripts/android-sync/register.mjs', 'scripts/android-sync/phone.mjs', scenario], {
       cwd: root,
-      env: { ...process.env, LT_SERVER: srv.base, LT_TOKEN: srv.tokens.phone, LT_TOKENS: JSON.stringify(srv.tokens), LT_PHONE_USER: String(srv.memberId), LT_SERVER_DB: srv.dbPath,
+      env: { ...process.env, LT_SERVER: srv.base, LT_TOKEN: srv.tokens.phone, LT_TOKENS: JSON.stringify(srv.tokens), LT_PHONE_USER: String(srv.memberId),
         LT_OTHER_USER: String(srv.adminId ?? ''),
         // A second server (another one the phone connects to after Disconnect).
         LT_SERVER_B: second?.base || '', LT_TOKENS_B: JSON.stringify(second?.tokens || {}), LT_B_USER: String(second?.memberId ?? ''), ...phoneEnv },
@@ -189,76 +188,58 @@ test('rows made offline go up under the server\'s ids, and point at each other t
   const { srv, out } = await scenario('offlineIds');
   assert.ok(out.deviceIds.every(id => id < 0), 'made offline with ids below zero');
   // Made by the signed-in account (not account 1), as the server records it,
-  // so the program's screens treat it as theirs before and after it syncs.
+  // so its screens treat it as theirs before and after it syncs.
   const me = Number(srv.memberId);
   assert.notEqual(me, 1);
-  assert.deepEqual(out.madeBy, { program: me, exercise: me });
+  assert.equal(out.madeBy, me);
   assert.equal(out.serverMadeBy, me);
   assert.equal(out.pulledMadeBy, me);
-  assert.equal(out.serverPlans, 1);
-  assert.deepEqual(out.serverDay, ['Phone Day']);
-  assert.deepEqual(out.workout, { program: 'Phone Plan', template: 'Phone Day', exercise: 'Phone Curl' });
-  assert.deepEqual(out.phonePlans, ['Phone Plan'], 'one copy on the phone');
+  assert.deepEqual(out.serverExercises, ['Phone Curl', 'Phone Press']);
+  assert.deepEqual(out.workout, { name: 'Phone Session', exercises: ['Phone Curl', 'Phone Press'] });
+  assert.deepEqual(out.phoneExercises, ['Phone Curl', 'Phone Press'], 'one copy of each on the phone');
   assert.equal(out.phoneDeviceRows, 0);
   assert.equal(out.queue, 0);
-  assert.equal(out.staleIdOpens, 'Phone Plan', 'a screen still holding the device id finds the row');
+  assert.equal(out.staleIdOpens, 'Phone Curl', 'a screen still holding the device id finds the row');
   assert.deepEqual(out.refused, []);
 });
 
 test('a row made offline never hides the server\'s row with the same number', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('collide');
-  assert.deepEqual(out.phone, ['Phone Plan', 'Web Plan', 'Web Plan 2']);
+  assert.deepEqual(out.phone, ['Phone Lift', 'Web Lift', 'Web Lift 2']);
 });
 
 test('after an offline edit has gone up, later changes on the web still arrive', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('editThenWeb');
-  assert.deepEqual(out, { program: 'Renamed on the web', exercise: 'Ex renamed on the web' });
+  assert.deepEqual(out, { exercise: 'Ex renamed on the web', workout: ['Renamed on the web'] });
 });
 
 test('a sync with nothing new says so, and a page reading right after it starts no other', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('idleQuiet');
-  assert.deepEqual(out, { quiet: false, kicked: 0, changed: true, assignments: 0 });
-});
-
-test('a server without accounts following a program: its pull is not a change every time', { skip, timeout: SCENARIO_MS }, async () => {
-  const { out } = await scenario('idleQuiet', { accounts: false, phoneEnv: { LT_SOLO: '1' } });
-  assert.deepEqual(out, { quiet: false, kicked: 0, changed: true, assignments: 1 });
+  assert.deepEqual(out, { quiet: false, kicked: 0, changed: true });
 });
 
 test('every pull says which kinds of rows it changed, so an open page reads only what it shows', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('syncKinds');
   assert.deepEqual(out.idle, [], 'nothing changed, nothing to read again');
   assert.deepEqual(out.exercise, ['exercises']);
-  assert.ok(out.program.includes('programs'), 'a program renamed on the web: ' + out.program);
-  assert.ok(out.day.includes('templates'), 'a day added on the web: ' + out.day);
-  assert.ok(out.dayDeleted.includes('templates'), 'a delete is a change: ' + out.dayDeleted);
   assert.ok(out.workout.includes('workouts'), 'a set changed on the web: ' + out.workout);
   assert.ok(out.bodyStats.includes('bodyStats'), 'a weight logged on the web: ' + out.bodyStats);
-  assert.ok(out.programDeleted.includes('programs'), 'a program deleted on the web: ' + out.programDeleted);
-  // (The pull after a delete may still clear what hung off the deleted program.)
+  assert.ok(out.exerciseDeleted.includes('exercises'), 'a delete is a change: ' + out.exerciseDeleted);
   assert.deepEqual(out.idleAgain2, [], 'and nothing again');
   assert.deepEqual(out.idleAgain3, []);
 });
 
-test('rows deleted on the server leave the phone, as do days it should never have had', { skip, timeout: SCENARIO_MS }, async () => {
+test('rows deleted on the server leave the phone, and another account\'s never reach it', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('deletes');
-  assert.ok(out.before.programs.includes('Gone Plan') && out.before.programs.includes('Other Private') && out.before.chat === 1);
-  assert.deepEqual(out.programs, ['Keep Plan']);
-  assert.deepEqual(out.days, []);
-  assert.deepEqual(out.exercises, []);
-  assert.equal(out.assignments, 0);
-  assert.equal(out.chat, 0);
-  assert.equal(out.weightUnit, null);
+  assert.deepEqual(out.before, { exercises: ['Gone Ex', 'Keep Ex'], workouts: ['Gone Session', 'Keep Session'], chat: 1, weightUnit: '"lb"' });
+  assert.deepEqual(out.after, { exercises: ['Keep Ex'], workouts: ['Keep Session'], chat: 0, weightUnit: null });
 });
 
 test('a refused write is reported and the phone shows what the server has', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('refused');
   assert.equal(out.ok, false);
-  // The day added to the refused program went with it, under that one message.
-  assert.deepEqual(out.refused, ['a program workout you changed', 'a program you added', 'a program you changed']);
-  assert.equal(out.coachDay, 'Coach Day');
-  assert.deepEqual(out.programs, ['Coach Plan']);
-  assert.equal(out.orphanDay, 0);
+  assert.deepEqual(out.refused, ['an exercise you changed', 'the exercise "you added"']);
+  assert.deepEqual(out.exercises, []);
   assert.equal(out.queue, 0);
 });
 
@@ -266,8 +247,8 @@ test('a second sync waits for the first to finish sending', { skip, timeout: SCE
   const { out } = await scenario('overlap');
   assert.ok(out.timeline.includes('write'));
   assert.ok(out.timeline.every(e => !/writes in flight: [1-9]/.test(e)), out.timeline.join(', '));
-  assert.deepEqual(out.activeAfterSecond, ['Plan X']);
-  assert.deepEqual(out.listed, ['Plan X'], 'the program list shows it active');
+  assert.deepEqual(out.afterSecond, ['Phone Row server'], 'the second sync sees what the first sent');
+  assert.deepEqual(out.listed, ['Phone Row'], 'the exercise list has it once');
 });
 
 test('without user accounts, deleting all custom exercises works and writes queued after it go up', { skip, timeout: SCENARIO_MS }, async () => {
@@ -291,15 +272,13 @@ test('an earlier version\'s queued workouts go up, edits included, and leave pul
 
 test('rows only this phone has stay; Upload leaves one copy and keeps references', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('localOnly');
-  assert.deepEqual(out.programs, ['Fails To Upload', 'Standalone Plan']);
-  assert.deepEqual(out.workoutProgram, ['Standalone Plan']);
+  assert.deepEqual(out.exercises, ['Fails To Upload', 'Standalone Curl']);
+  assert.deepEqual(out.workoutExercises, ['Standalone Curl', null], 'each under its server id; the one that failed is not linked to another row');
 });
 
 test('a write naming a row made offline waits for it, even once back online', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('beforeFlush');
-  assert.equal(out.dayError, null);
   assert.equal(out.workoutExercise, true);
-  assert.deepEqual(out.serverDays, ['Day added online']);
   assert.deepEqual(out.refused, []);
 });
 
@@ -318,7 +297,7 @@ test("a workout logged on the phone before it saw the day's workouts stays its o
 
 test('a create sent again after its answer was lost makes one row', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('lostAnswer');
-  assert.deepEqual(out, { serverPlans: 1, serverCardio: 1, queue: 0 });
+  assert.deepEqual(out, { serverExercises: 1, serverCardio: 1, queue: 0 });
 });
 
 test('per-exercise settings and cardio follow an offline-made row to its server id', { skip, timeout: SCENARIO_MS }, async () => {
@@ -328,20 +307,25 @@ test('per-exercise settings and cardio follow an offline-made row to its server 
   assert.deepEqual(out.cardio, ['Phone Row 25', 'Web Run 30']);
 });
 
-test('without user accounts, the program being followed syncs both ways', { skip, timeout: SCENARIO_MS }, async () => {
-  const { out } = await scenario('soloActive', { accounts: false });
-  assert.deepEqual(out, { afterSync: ['Push / Pull / Legs'], afterWeb: ['Upper / Lower'] });
-});
-
 test('rows a pull leaves for a queued write are asked for again', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('skippedRows');
-  assert.deepEqual(out.assigned, ['Plan X', 'Plan Z']);
+  assert.deepEqual(out.whileWaiting, ['Lift X renamed legs', 'Lift Z -'], 'the queued change keeps its row as it was');
+  assert.deepEqual(out.after, ['Lift X renamed back', 'Lift Z -'], 'and what the web changed in it arrives after');
 });
 
 test('a shared sync round answers every caller alike; an already-gone delete is quiet', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('rounds');
-  assert.deepEqual(out.first, { ok: false, refused: ['a program you changed'] });
+  assert.deepEqual(out.first, { ok: false, refused: ['an exercise you changed'] });
   assert.deepEqual(out.third, { hasOk: true, hasRefused: true });
+});
+
+test("a LiftTrace phone backup restores its workouts and exercises, without the programs they came from", { skip, timeout: SCENARIO_MS }, async () => {
+  const { out } = await scenario('liftTraceBackup', { accounts: false });
+  assert.deepEqual(out, {
+    workouts: ['Leg Day'],
+    workout: { name: 'Leg Day', completed: true, exercise: 70, sets: [[5, 100, true]] },
+    exercise: 'Belt Squat', tables: [],
+  });
 });
 
 test('Replace with server deletes the phone\'s data', { skip, timeout: SCENARIO_MS }, async () => {
@@ -423,15 +407,11 @@ test('a day\'s body stats edited on the phone while a third-party client deleted
   assert.deepEqual(out.refused, [], 'neither was reported to the person as refused');
 });
 
-test('programs and days edited on the phone while a third-party client deleted them: gone if older, back if newer, a day with its program', { skip, timeout: SCENARIO_MS }, async () => {
+test('workouts edited on the phone while a third-party client deleted them: gone if older, back if newer', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('rowsDeletedElsewhere');
-  assert.equal(out.held, 3, 'the phone held the programs');
-  assert.deepEqual(out.older.server, [{ deleted: true, name: 'Older Plan' }, { deleted: true, name: 'Older Day' }], 'the edits made before the delete wrote nothing into them');
-  assert.deepEqual(out.older.phone, [null, null], 'and the phone dropped them');
-  assert.deepEqual(out.newer.server, [{ deleted: false, name: 'Newer Plan edited' }, { deleted: false, name: 'Newer Day edited' }], 'the edits made after it brought them back');
-  assert.deepEqual(out.newer.phone, ['Newer Plan edited', 'Newer Day edited']);
-  assert.deepEqual(out.viaDay.server, [{ deleted: false, name: 'ViaDay Plan' }, { deleted: false, name: 'ViaDay Day edited' }], 'a day edited after its program was deleted brings the program back');
-  assert.deepEqual(out.viaDay.phone, ['ViaDay Plan', 'ViaDay Day edited']);
+  assert.deepEqual(out.held, ['Older', 'Newer']);
+  assert.deepEqual(out.older, { phone: null, server: { deleted: true, name: 'Older' } }, 'the edit made before the delete wrote nothing into it, and the phone dropped it');
+  assert.deepEqual(out.newer, { phone: 'Newer edited', server: { deleted: false, name: 'Newer edited' } }, 'the edit made after it brought it back');
   assert.deepEqual(out.refused, [], 'none was reported to the person as refused');
 });
 
@@ -439,20 +419,19 @@ test('rows only this phone has, written to, are created on the server first and 
   const { out } = await scenario('movedRows');
   assert.deepEqual(out.movedIds, [true, true], 'moved out of the way of the server\'s rows');
   assert.deepEqual(out.server01, ['Local Only edited precious 12']);
-  assert.deepEqual(out.serverPlanDays, ['Local Day 1', 'Local Day 2']);
+  assert.deepEqual(out.serverLifts, ['Local Lift edited']);
+  assert.equal(out.workoutPointsToIt, true);
   assert.deepEqual(out.phone03, ['Local Untouched', 'Offline Session'], 'a new session doesn\'t take the place of a row only here');
-  assert.deepEqual(out.phoneDays, ['Local Day 1', 'Local Day 2']);
+  assert.deepEqual(out.phoneLifts, ['Local Lift edited']);
   assert.deepEqual(out.refused, []);
 });
 
-test('Upload keeps sessions apart, leaves the server\'s alone, sends body stats and the program being followed', { skip, timeout: SCENARIO_MS }, async () => {
+test('Upload keeps sessions apart, leaves the server\'s alone and sends body stats', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('uploadSessions');
   assert.equal(out.errors, 0);
   assert.deepEqual(out.server01, ['Evening PM', 'Morning AM']);
   assert.deepEqual(out.server02, ['Phone 2nd', 'Web Session web notes 45']);
   assert.deepEqual(out.body01, { weight: 80, waist: 81 });
-  assert.equal(out.serverActive, 'Standalone Plan week 2');
-  assert.deepEqual(out.phoneActive, ['Standalone Plan']);
   assert.equal(out.phoneSessions, 4, 'one copy of each on the phone');
 });
 
@@ -510,7 +489,7 @@ test('Settings: Disconnect sends or asks, Download clears the phone\'s data and 
   const { out } = await scenario('settingsDownload');
   assert.deepEqual(out.disconnect, { stopped: false, asked: 1, queueKept: 1, went: true, asked2: null, onServer: 1 });
   assert.deepEqual(out.download, { declined: false, asked3: 1, stillThere: ['Standalone Before Download'], go: true, signIn: true, asked4: null,
-    phone: ['Coach Server Plan'], queue: 0, leftSent: 0 });
+    phone: ['Coach Server Lift'], queue: 0, leftSent: 0 });
 });
 
 test('if the phone cannot tell whose data it holds, it shows none of it and can try again', { skip, timeout: SCENARIO_MS }, async () => {
@@ -534,18 +513,18 @@ test('another account signing in while a pull is downloading gets none of the fi
   assert.equal(out.switched, true);
   assert.equal(out.quick, true, 'the sign-in doesn\'t wait for the download');
   assert.deepEqual(out.r1, { ok: false, reason: 'account_changed' });
-  assert.deepEqual(out.afterRace, { workouts: [], programs: [], setting: 0, fullPull: '1' }, 'nothing landed, and the full pull is still to do');
-  assert.deepEqual(out.coachPhone, { workouts: ['Coach Session'], programs: ['Coach Plan'], setting: 0 });
+  assert.deepEqual(out.afterRace, { workouts: [], exercises: [], setting: 0, fullPull: '1' }, 'nothing landed, and the full pull is still to do');
+  assert.deepEqual(out.coachPhone, { workouts: ['Coach Session'], exercises: ['Coach Lift'], setting: 0 });
 });
 
 test('Upload after Disconnect sends everything the phone had, as counted, and keeps it until it\'s there', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('uploadAfterDisconnect', { second: true });
-  assert.deepEqual(out.afterDisconnect, { workouts: ['A Session own'], programs: ['A Plan'] }, 'the phone\'s own after Disconnect');
-  assert.deepEqual(out.counts, { w: 2, p: 1, t: 1, b: 1 });
+  assert.deepEqual(out.afterDisconnect, { workouts: ['A Session own'], exercises: ['A Lift'] }, 'the phone\'s own after Disconnect');
+  assert.deepEqual(out.counts, { w: 2, e: 1, b: 1 });
   assert.deepEqual(out.uploaded, out.counts, 'the dialog counted exactly what went up');
   assert.equal(out.errors, 0);
-  assert.deepEqual(out.onB, { workouts: ['A Session', 'Local Session'], days: ['A Day'], weight: 80 });
-  assert.deepEqual(out.phone, { workouts: ['A Session', 'Local Session'], programs: ['A Plan'], days: ['A Day'] });
+  assert.deepEqual(out.onB, { workouts: ['A Session', 'Local Session'], exercises: ['A Lift'], weight: 80 });
+  assert.deepEqual(out.phone, { workouts: ['A Session', 'Local Session'], exercises: ['A Lift'] });
 });
 
 test('a pulled deletion never takes a row only this phone has, or one with a change still to go up', { skip, timeout: SCENARIO_MS }, async () => {
@@ -553,13 +532,13 @@ test('a pulled deletion never takes a row only this phone has, or one with a cha
   assert.ok(out.localIds.includes(1), 'the phone\'s row had an id the server\'s deleted sessions used');
   assert.equal(out.uploadErrors, 1);
   assert.deepEqual(out.localOnly, ['Local Keep pending']);
-  assert.deepEqual(out.whileWaiting, { program: ['Edited Here, renamed'], workout: ['Edited Session, renamed'] });
+  assert.deepEqual(out.whileWaiting, { exercise: ['Edited Here, renamed'], workout: ['Edited Session, renamed'] });
 });
 
 test('a copy from an earlier version: queued creates, edited rows and the phone\'s own rows each end up as one', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('legacyUpgrade');
-  assert.deepEqual(out.phone, ['Already Up server clean', 'Legacy Plan server clean', 'No Time Plan own pending', 'Phone Only Plan own pending',
-    'Server Plan One server clean', 'Server Plan Three server clean', 'Server Plan Two server clean']);
+  assert.deepEqual(out.phone, ['Already Up server clean', 'Legacy Lift server clean', 'No Time Lift own pending', 'Phone Only Lift own pending',
+    'Server Lift One server clean', 'Server Lift Three server clean', 'Server Lift Two server clean']);
   assert.equal(out.serverLegacy, 1);
   assert.equal(out.serverTwo, 1);
   assert.equal(out.serverUp, 1);
@@ -569,7 +548,7 @@ test('a copy from an earlier version: queued creates, edited rows and the phone\
 
 test('a create whose answer was lost, then an edit to the server\'s copy: one row', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('lostAnswerEdit');
-  assert.deepEqual(out, { phone: ['Phone Plan edited'], server: ['Phone Plan edited'], queue: 0 });
+  assert.deepEqual(out, { phone: ['Phone Lift edited'], server: ['Phone Lift edited'], queue: 0 });
 });
 
 test('made offline, answers lost, then changed or deleted under the phone\'s id: the server\'s rows follow', { skip, timeout: SCENARIO_MS }, async () => {
@@ -594,26 +573,27 @@ test('the next account never sees or saves what the app held for the last one', 
 
 test('Disconnect, then the same account again with Upload: each row once, changes made meanwhile go up as changes', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('sameAccountUpload');
-  assert.deepEqual(out.counts, { w: 1, p: 0, c: 1 }, 'only what is new is counted');
+  assert.deepEqual(out.counts, { w: 1, e: 0, c: 1 }, 'only what is new is counted');
   assert.deepEqual(out.uploaded, out.counts);
   assert.equal(out.errors, 0);
-  assert.deepEqual(out.server, { sessions: ['B Session', 'Offline Session', 'S Session'], plans: ['S Plan renamed here'], days: ['S Day'], curls: 1, cardio: ['Phone Row', 'Server Row'] });
-  assert.deepEqual(out.phone, { sessions: ['B Session', 'Offline Session', 'S Session'], plans: ['S Plan renamed here server'], curlRef: [true] });
+  assert.deepEqual(out.server, { sessions: ['B Session', 'Offline Session', 'S Session'], lifts: ['S Lift renamed here'], curls: 1, cardio: ['Phone Row', 'Server Row'] });
+  assert.deepEqual(out.phone, { sessions: ['B Session', 'Offline Session', 'S Session'], lifts: ['S Lift renamed here server'], curlRef: [true] });
   assert.equal(out.queue, 0);
 });
 
 test('Disconnect stopped part way leaves the copy as it was, still the account\'s', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('disconnectKilled');
-  const unchanged = { err: 'killed', plans: ['K Plan server'], orphanDays: 0, danglingWorkouts: 0, ownRows: 0, owner: out.killed.first.owner, origins: 0 };
+  const lifts = (of) => [0, 1, 2, 3].map(i => `K Lift ${i} ${of}`);
+  const unchanged = { err: 'killed', lifts: lifts('server'), dangling: 0, ownRows: 0, owner: out.killed.first.owner, origins: 0 };
   assert.ok(out.killed.first.owner != null);
-  for (const at of ['first', 'days', 'ids', 'tag']) assert.deepEqual(out.killed[at], unchanged, `stopped at ${at}`);
-  assert.deepEqual(out.after, { plans: ['K Plan renamed own'], orphanDays: 0, danglingWorkouts: 0, ownRows: 8, owner: null, origins: 8 });
-  assert.deepEqual(out.server, ['K Plan renamed'], 'one plan, renamed');
+  for (const at of ['first', 'refs', 'ids', 'tag']) assert.deepEqual(out.killed[at], unchanged, `stopped at ${at}`);
+  assert.deepEqual(out.after, { lifts: ['K Lift 0 renamed own', ...lifts('own').slice(1)], dangling: 0, ownRows: 8, owner: null, origins: 8 });
+  assert.deepEqual(out.server, ['K Lift 0 renamed', 'K Lift 1', 'K Lift 2', 'K Lift 3'], 'one of each, renamed');
 });
 
 test('no sync runs while Disconnect is moving the rows', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('syncDuringDisconnect');
-  assert.deepEqual(out, { poll: { ok: false, reason: 'other_account' }, programs: ['P0 own', 'P1 own', 'P2 own', 'P3 own'], serverRows: 0 });
+  assert.deepEqual(out, { poll: { ok: false, reason: 'other_account' }, exercises: ['P0 own', 'P1 own', 'P2 own', 'P3 own'], serverRows: 0, dangling: 0 });
 });
 
 test('Disconnect on a big account is a few dozen statements, in one transaction, and every reference follows', { skip, timeout: SCENARIO_MS }, async () => {
@@ -626,7 +606,7 @@ test('Disconnect on a big account is a few dozen statements, in one transaction,
 
 test('the account check and a sync claiming the same copy at once leave every link intact', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('claimRace');
-  for (const round of out) assert.deepEqual(round, { own: 3, orphanDays: 0, danglingProgram: 0, danglingDay: 0 });
+  for (const round of out) assert.deepEqual(round, { own: 3, workouts: 9, dangling: 0 });
 });
 
 test('a save still out when another account signs in never lands in that account', { skip, timeout: SCENARIO_MS }, async () => {
@@ -636,13 +616,8 @@ test('a save still out when another account signs in never lands in that account
 
 test('an earlier version\'s queued creates are linked only on an exact match, never to a same-name row', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('legacySameName');
-  const both = ['- [New Push Day]', 'edited offline [Server Push Day]'];
+  const both = { push: ['-', 'edited offline'], uses: ['-'] };
   assert.deepEqual(out, { server: both, phone: both, queue: 0, refused: [] });
-});
-
-test('Upload where one program workout fails: it goes up later, and nothing is left twice', { skip, timeout: SCENARIO_MS }, async () => {
-  const { out } = await scenario('uploadPartialDay');
-  assert.deepEqual(out, { errors: ['U Plan / U D2'], server: { plans: 1, days: ['U D1', 'U D2'] }, phone: { plans: 1, days: ['U D1', 'U D2'] }, queue: 0 });
 });
 
 test('the same user id on a server that can\'t say which it is is asked about, and a copy from before tags isn\'t handed over', { skip, timeout: SCENARIO_MS }, async () => {
@@ -657,18 +632,18 @@ test('signing out sends a setting changed just before, ends the session, and the
   assert.deepEqual(out, { afterSignOut: { token: null, exerciseDb: '' }, athleteServer: 'athlete-edb-late', coachLocal: true });
 });
 
-test('a program workout added while its phone-only program is on its way up is made once', { skip, timeout: SCENARIO_MS }, async () => {
+test('a workout saved while its phone-only exercise is on its way up is made once, and uses it', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('createDuringFlush');
-  assert.deepEqual(out, { plans: ['Race Plan renamed'], days: ['Race Day'], phoneDays: ['Race Day'] });
+  assert.deepEqual(out, { lifts: ['Race Lift renamed'], sessions: ['Race Session'], phoneSessions: ['Race Session'] });
 });
 
 test('reconnecting where the server can\'t say which it is: asked once; same server puts rows back, a different one uploads them as new', { skip, timeout: SCENARIO_MS }, async () => {
   const same = (await scenario('unknownSameServer')).out;
-  assert.deepEqual(same, { asked: [[true, true]], counts: { w: 0, p: 0 }, uploaded: { w: 0, p: 0 },
-    server: { sessions: ['Q Session'], plans: 1 }, phone: { sessions: ['Q Session'], plans: 1 } });
+  assert.deepEqual(same, { asked: [[true, true]], counts: { w: 0, e: 0 }, uploaded: { w: 0, e: 0 },
+    server: { sessions: ['Q Session'], lifts: 1 }, phone: { sessions: ['Q Session'], lifts: 1 } });
   const different = (await scenario('unknownDifferentServer')).out;
-  assert.deepEqual(different, { asked: [[true, true]], counts: { w: 1, p: 1 }, uploaded: { w: 1, p: 1 },
-    server: { sessions: ['Q Session', 'Q Session'], plans: 2 }, phone: { sessions: ['Q Session', 'Q Session'], plans: 2 } });
+  assert.deepEqual(different, { asked: [[true, true]], counts: { w: 1, e: 1 }, uploaded: { w: 1, e: 1 },
+    server: { sessions: ['Q Session', 'Q Session'], lifts: 2 }, phone: { sessions: ['Q Session', 'Q Session'], lifts: 2 } });
 });
 
 test('the server reads the session from the header, never from another account\'s cookie left in the phone\'s jar', { skip, timeout: SCENARIO_MS }, async () => {
@@ -704,7 +679,7 @@ test('the server reads the session from the header, never from another account\'
 
 test('an edit made offline never overwrites a later one: the newer edit of each field stays, everywhere', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('newerWins');
-  const want = { program: 'Web Rename strength', day: 'Web Day', exercise: 'Web Curl arms', workout: 'Web Session sets:2', body: { weight: 81, waist: 90 }, goal: 5 };
+  const want = { exercise: 'Web Curl arms', workout: 'Web Session sets:2', body: { weight: 81, waist: 90 }, goal: 5 };
   assert.deepEqual(out.server, want);
   assert.deepEqual(out.phone, want);
   assert.deepEqual(out.laterPhone, ['Phone Later', 'Phone Later'], 'the phone\'s edit, made later, stays');
@@ -712,22 +687,17 @@ test('an edit made offline never overwrites a later one: the newer edit of each 
 
 test('a sync that runs while a change is half-way into the queue never makes its row twice', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('queueRace');
-  assert.deepEqual(out, { server: ['QR Day'], phone: ['QR Day'] });
+  assert.deepEqual(out, { server: ['QR Session'], phone: ['QR Session'] });
 });
 
 test('made offline then deleted or renamed offline: the delete and the rename win over the create', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('createThenEdit');
-  assert.deepEqual(out, { server: { programs: ['CT Plan renamed'], curls: 0, sessions: 0 }, phone: ['CT Plan renamed'], refused: [] });
-});
-
-test('a program and an old session under it deleted offline: both go, no refusal', { skip, timeout: SCENARIO_MS }, async () => {
-  const { out } = await scenario('deleteProgramThenSession');
-  assert.deepEqual(out, { server: { plan: 0, sessions: [] }, phone: [], refused: [] });
+  assert.deepEqual(out, { server: { exercises: ['CT Lift renamed'], curls: 0, sessions: 0 }, phone: ['CT Lift renamed'], refused: [] });
 });
 
 test('a queued change stuck half-way never blocks syncing, and its row is made once', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('stuckQueueWrite');
-  assert.deepEqual(out, { finished: [true, true], quick: true, whileStuck: 0, days: ['SQ Day'], phone: ['SQ Day'] }, 'nothing of it goes up while it is stuck');
+  assert.deepEqual(out, { finished: [true, true], quick: true, whileStuck: 0, sessions: ['SQ Session'], phone: ['SQ Session'] }, 'nothing of it goes up while it is stuck');
 });
 
 test('deleting something already deleted on the server is done, not refused as kept', { skip, timeout: SCENARIO_MS }, async () => {
@@ -745,26 +715,18 @@ test('deleting something already deleted on the server is done, not refused as k
   } finally { srv.stop(); }
 });
 
-test('a program deleted offline stays when one of its workouts was edited elsewhere later', { skip, timeout: SCENARIO_MS }, async () => {
-  const { out } = await scenario('deleteProgramDayEdited');
-  const kept = { programs: ['PD Plan'], days: ['PD Day edited later', 'PD Other Day'] };
-  assert.deepEqual(out.server, kept, 'edited first or never edited: deleted; edited later: kept with all its workouts');
-  assert.deepEqual(out.phone, kept);
-  assert.deepEqual(out.refused, ['deleting a program']);
-});
-
 test('a delete made offline never beats a later edit made elsewhere; the row comes back', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('deleteVsEdit');
   assert.equal(out.phoneWhileOffline, 0, 'deleted on the phone while offline');
-  assert.deepEqual(out.refused, ['an exercise you deleted', 'deleting a program', 'deleting a workout from a program', 'deleting the workout on 2026-09-03'], 'each losing delete is reported');
-  assert.deepEqual(out.server, { programs: ['DV Plan edited later'], day: 'DV Day edited later', exercise: 'DV Curl edited later', sessions: ['DV Session sets:2'] });
-  assert.deepEqual(out.phone, { programs: ['DV Plan edited later'], day: 'DV Day edited later', exercise: 'DV Curl edited later', sessions: ['DV Session sets:2'] });
+  assert.deepEqual(out.refused, ['an exercise you deleted', 'deleting the workout on 2026-09-03'], 'each losing delete is reported');
+  assert.deepEqual(out.server, { exercises: ['DV Curl edited later'], sessions: ['DV Session sets:2'] });
+  assert.deepEqual(out.phone, { exercises: ['DV Curl edited later'], sessions: ['DV Session sets:2'] });
 });
 
 test('signing out offline: signed out at once, the sign-in screen offline, the queue waits for the same account', { skip, timeout: SCENARIO_MS }, async () => {
   const { out } = await scenario('logoutOffline');
   assert.deepEqual(out, {
-    queue: ['/api/programs'], right: { token: null, user: null, quick: true }, relaunch: { mgmt: true, user: null },
+    queue: ['/api/exercises'], right: { token: null, user: null, quick: true }, relaunch: { mgmt: true, user: null },
     sync1: 'other_account', serverWhileOut: 0, afterSignIn: 1,
   });
 });
@@ -787,52 +749,26 @@ test('the 30-second sync runs only for a signed-in account whose data is shown; 
   assert.match(state, /scheduleNativeReminders\(\)/);
 });
 
-test('a logged workout keeps another account\'s program and exercises it was given', { skip, timeout: SCENARIO_MS }, async () => {
-  const srv = await startServer();
-  try {
-    const { call, tokens, memberId } = srv;
-    const ex = await call(tokens.other, 'POST', '/api/exercises', { name: 'Coach Sled Push' });
-    const plan = await call(tokens.other, 'POST', '/api/programs', { name: 'Coach 8wk', duration_weeks: 8 });
-    const day = await call(tokens.other, 'POST', '/api/templates', { program_id: plan.id, name: 'Rx Day', exercises: [{ exercise_id: ex.id, name: 'Coach Sled Push' }] });
-    const other = await call(tokens.other, 'POST', '/api/programs', { name: 'Other', duration_weeks: 4 });
-    const d = new Database(srv.dbPath);
-    try { d.prepare('INSERT INTO program_assignments (program_id, assigned_to, assigned_by) VALUES (?, ?, ?)').run(plan.id, memberId, srv.adminId); } finally { d.close(); }
-    const w = (await call(tokens.phone, 'PUT', '/api/workout/2026-10-07', { program_id: plan.id, template_id: day.id, program_week: 2, exercises: [{ exercise_id: ex.id, name: 'Coach Sled Push', sets: [] }] })).workout;
-    assert.deepEqual([w.program_id, w.template_id, w.exercises[0].exercise_id, w.program_duration_weeks], [plan.id, day.id, ex.id, 8]);
-    const wrong = (await call(tokens.phone, 'PUT', '/api/workout/2026-10-08', { program_id: other.id, template_id: day.id, exercises: [] })).workout;
-    assert.equal(wrong.program_id, null, 'not a way into any program: the day must belong to it');
-  } finally { srv.stop(); }
-});
-
-test('a workout keeps only a program, day and exercises its account may see', { skip, timeout: SCENARIO_MS }, async () => {
+test('a workout keeps only the exercises its account may see', { skip, timeout: SCENARIO_MS }, async () => {
   const srv = await startServer();
   try {
     const { call, tokens } = srv;
-    const priv = await call(tokens.other, 'POST', '/api/programs', { name: 'Private', duration_weeks: 12 });
-    const privDay = await call(tokens.other, 'POST', '/api/templates', { program_id: priv.id, name: 'Private Day' });
     const privEx = await call(tokens.other, 'POST', '/api/exercises', { name: 'Private Curl' });
-    const own = await call(tokens.phone, 'POST', '/api/programs', { name: 'Own', duration_weeks: 6 });
-    const ownDay = await call(tokens.phone, 'POST', '/api/templates', { program_id: own.id, name: 'Own Day' });
     const ownEx = await call(tokens.phone, 'POST', '/api/exercises', { name: 'Own Curl' });
-    const refs = w => [w.program_id, w.template_id, w.exercises[0].exercise_id];
-    const theirs = (await call(tokens.phone, 'PUT', '/api/workout/2026-10-01', { program_id: priv.id, template_id: privDay.id, exercises: [{ exercise_id: privEx.id, name: 'a', sets: [] }] })).workout;
-    assert.deepEqual(refs(theirs), [null, null, null]);
-    assert.equal(theirs.program_duration_weeks ?? null, null);
-    const mine = (await call(tokens.phone, 'PUT', '/api/workout/2026-10-02', { program_id: own.id, template_id: ownDay.id, exercises: [{ exercise_id: ownEx.id, name: 'b', sets: [] }] })).workout;
-    assert.deepEqual(refs(mine), [own.id, ownDay.id, ownEx.id]);
-    assert.equal(mine.program_duration_weeks, 6);
-    // Ids the server never handed out used to fail the save on the foreign key.
-    const unknown = (await call(tokens.phone, 'PUT', '/api/workout/2026-10-03', { program_id: 99999, template_id: -5, exercises: [{ exercise_id: 99999, name: 'c', sets: [] }] })).workout;
-    assert.deepEqual(refs(unknown), [null, null, null]);
-    const pushed = await call(tokens.phone, 'POST', '/api/sync/push', { workout_log: [{ client_id: 1, date: '2026-10-04', program_id: priv.id, template_id: privDay.id, exercises: [{ exercise_id: privEx.id, name: 'd', sets: [] }], updated_at: new Date().toISOString() }] });
+    const ref = w => w.exercises[0].exercise_id;
+    const theirs = (await call(tokens.phone, 'PUT', '/api/workout/2026-10-01', { exercises: [{ exercise_id: privEx.id, name: 'a', sets: [] }] })).workout;
+    assert.equal(ref(theirs), null);
+    const mine = (await call(tokens.phone, 'PUT', '/api/workout/2026-10-02', { exercises: [{ exercise_id: ownEx.id, name: 'b', sets: [] }] })).workout;
+    assert.equal(ref(mine), ownEx.id);
+    const unknown = (await call(tokens.phone, 'PUT', '/api/workout/2026-10-03', { exercises: [{ exercise_id: 99999, name: 'c', sets: [] }] })).workout;
+    assert.equal(ref(unknown), null);
+    const pushed = await call(tokens.phone, 'POST', '/api/sync/push', { workout_log: [{ client_id: 1, date: '2026-10-04', exercises: [{ exercise_id: privEx.id, name: 'd', sets: [] }], updated_at: new Date().toISOString() }] });
     const viaPush = (await call(tokens.phone, 'GET', `/api/workout/2026-10-04?id=${pushed.workout_log[0].server_id}`)).workout;
-    assert.deepEqual(refs(viaPush), [null, null, null]);
-    // The pull lists what the phone may keep, and what was deleted.
+    assert.equal(ref(viaPush), null);
+    // The pull lists what was deleted.
     await call(tokens.phone, 'DELETE', `/api/exercises/${ownEx.id}`);
     const since = encodeURIComponent('2000-01-01T00:00:00.000Z');
     const pull = await call(tokens.phone, 'GET', `/api/sync/pull?since=${since}`);
-    assert.ok(pull.keep.programs.includes(own.id) && !pull.keep.programs.includes(priv.id));
-    assert.ok(pull.keep.workout_templates.includes(ownDay.id) && !pull.keep.workout_templates.includes(privDay.id));
     const goneIds = (p) => p.exercises.filter(e => e.deleted_at && !e.name).map(e => e.id);
     assert.deepEqual(goneIds(pull), [ownEx.id]);
     // A first, full pull leaves deletions out; one from a phone that holds
@@ -863,19 +799,14 @@ const user = n => Number(db.prepare('INSERT INTO users (username, password_hash,
 const notes = (u, table) => db.prepare('SELECT row_id, row_key FROM sync_deletions WHERE user_id IS ? AND tbl = ?').all(u, table);
 
 test('deletes are noted for the account whose phones hold the row', { skip: db ? false : 'better-sqlite3 not built for this Node' }, () => {
-  const a = user('a'), b = user('b');
-  const p = Number(db.prepare(`INSERT INTO programs (name, created_by) VALUES ('P', ?)`).run(a).lastInsertRowid);
-  const asg = Number(db.prepare('INSERT INTO program_assignments (program_id, assigned_to) VALUES (?, ?)').run(p, b).lastInsertRowid);
+  const a = user('a');
   const custom = Number(db.prepare(`INSERT INTO exercises (name, is_global, created_by) VALUES ('C', 0, ?)`).run(a).lastInsertRowid);
   const lib = Number(db.prepare(`INSERT INTO exercises (name, is_global) VALUES ('L', 1)`).run().lastInsertRowid);
   db.prepare(`INSERT INTO user_settings (user_id, key, value) VALUES (?, 'k', '1')`).run(a);
-  db.prepare('DELETE FROM programs WHERE id = ?').run(p);   // the assignment goes with it
   db.prepare('DELETE FROM exercises WHERE id IN (?, ?)').run(custom, lib);
   db.prepare(`DELETE FROM user_settings WHERE user_id = ? AND key = 'k'`).run(a);
-  // An assignment and a library exercise are shared (no owner: every
-  // account's phones get them); a custom exercise and a setting are the
-  // account's own.
-  assert.ok(notes(null, 'program_assignments').map(r => r.row_id).includes(asg));
+  // A library exercise is shared (no owner: every account's phones get
+  // it); a custom exercise and a setting are the account's own.
   assert.deepEqual(notes(a, 'exercises').map(r => r.row_id), [custom]);
   assert.ok(notes(null, 'exercises').map(r => r.row_id).includes(lib), 'a library exercise goes to every account');
   assert.deepEqual(notes(a, 'user_settings').map(r => r.row_key), ['k']);
@@ -911,23 +842,6 @@ test('single-user mode notes deletes with no account, which every later account\
   assert.ok(!CLAIM_NULL.includes('sync_deletions'));
 });
 
-test('a program\'s maker sees its owner controls in every mode, starters stay read-only', () => {
-  const detail = readFileSync(new URL('../src/routes/ProgramDetail.svelte', import.meta.url), 'utf8');
-  const m = detail.match(/\$: isOwner = ([\s\S]*?\)\)\));/);
-  assert.ok(m, 'isOwner in ProgramDetail.svelte');
-  const expr = m[1].replace(/\$currentUser/g, 'u').replace(/\$userMgmtActive/g, 'active');
-  const isOwner = new Function('u', 'program', 'active', `return ${expr};`);
-  // Accounts: a program made by this account (offline too, now); not one by another.
-  assert.equal(isOwner({ id: 2 }, { created_by: 2, visibility: 'private' }, true), true);
-  assert.equal(isOwner({ id: 2 }, { created_by: 1, visibility: 'private' }, true), false);
-  assert.equal(isOwner({ id: 2 }, { created_by: null, visibility: 'shared' }, true), false);
-  // A server without accounts: nothing has a maker; starters are still starters.
-  assert.equal(isOwner({ id: 1 }, { created_by: null, visibility: 'private' }, false), true);
-  assert.equal(isOwner({ id: 1 }, { created_by: null, visibility: 'shared' }, false), false);
-  // Standalone: the one local user made them.
-  assert.equal(isOwner({ id: 1 }, { created_by: 1, visibility: 'private' }, false), true);
-});
-
 test("the phone's own statistics count trained days by the shared rule, as the server does (#121)", { skip, timeout: SCENARIO_MS }, async () => {
   const { CASES } = await import('./fixtures/trained-day-cases.mjs');
   const { out } = await scenario('trainedDayRule', { accounts: false });
@@ -937,51 +851,6 @@ test("the phone's own statistics count trained days by the shared rule, as the s
     assert.deepEqual(out[k].byWeek, CASES.expect[k].byWeek, `${k} per week`);
     assert.deepEqual(out[k].weekdays, CASES.expect[k].weekdays, `${k} weekdays`);
   }
-});
-
-test("excused days pause a calendar program on the phone's own (#121): the shared dated case", { skip, timeout: SCENARIO_MS }, async () => {
-  const { datedCase } = await import('./fixtures/program-week-cases.mjs');
-  const D = datedCase(new Date().toISOString().slice(0, 10));
-  const { out } = await scenario('programPauseStandalone', { accounts: false });
-  const both = (v) => ({ list: v, one: v });
-  assert.deepEqual(out.before, both({ week: 3, pausedDays: 0 }));
-  assert.deepEqual(out.excused, both(D.expect), 'before the start, trained on and ahead do not count');
-  assert.deepEqual(out.undone, both(D.afterUndo), 'a removed excuse and a day trained on give their days back');
-  assert.deepEqual(out.beforePin, both({ week: 2, pausedDays: 2 }), 'today and two days ago count');
-  assert.deepEqual(out.beforePin.one, out.beforePin.list);
-  assert.deepEqual(out.pinned, both({ week: 2, pausedDays: 1 }), 'a week chosen today: today counts, two days ago no longer does');
-  assert.equal(out.oneWeek, 2, "a one-week program's card: 7 calendar days, Week 2");
-});
-
-test('excused days pause a calendar program on a connected phone at once, offline, and the server agrees (#121)', { skip, timeout: SCENARIO_MS }, async () => {
-  const { out } = await scenario('programPauseConnected');
-  assert.deepEqual(out.before, [1, 0, 1, 0]);
-  assert.deepEqual(out.offline, [1, 1, 1, 1], 'excused today, offline: paused a day');
-  assert.deepEqual(out.server, [1, 1]);
-  assert.deepEqual(out.synced, [1, 1, 1, 1]);
-});
-
-test("without accounts, a calendar program moves on the phone from the server's start, and pauses there (#121)", { skip, timeout: SCENARIO_MS }, async () => {
-  const srv = await startServer({ accounts: false, env: { TZ: 'UTC' } });
-  try {
-    const p = await srv.call(null, 'POST', '/api/programs', { name: 'Home Block', duration_weeks: 4, advance_mode: 'calendar' });
-    await srv.call(null, 'POST', `/api/programs/${p.id}/activate`);
-    // Followed for 14 days: week 3.
-    const db = new Database(srv.dbPath);
-    db.prepare("UPDATE app_config SET value = datetime('now', '-14 days') WHERE key = 'active_program_start'").run();
-    const start = db.prepare("SELECT value FROM app_config WHERE key = 'active_program_start'").get().value;
-    db.close();
-    assert.equal((await srv.call(null, 'GET', `/api/programs/${p.id}?tz=UTC`)).current_week, 3, 'the server');
-    const out = await runPhone(srv, 'soloStart', null, { LT_PROGRAM: String(p.id), TZ: 'UTC' });
-    assert.deepEqual(out.row, { start_date: start, assigned_at: null }, "the server's start, as the calendar clock only");
-    assert.deepEqual(out.synced, [3, 0, 3, 0], 'the phone agrees');
-    assert.equal(out.weeksActive, 3, "the card's count too");
-    assert.equal(out.quiet, true, 'the next pull changes nothing');
-    assert.deepEqual(out.offline, [2, 1, 2, 1], 'excused today, offline: paused a day');
-    assert.equal(out.serverPaused, 1, 'the server too, once the excuse went up');
-    assert.equal(out.restartedServer, 1, 'and the server, once it went up: started again, week 1');
-    assert.deepEqual(out.restarted, { start: null, week: 1 }, "started again on the phone: from now, not the server's old start");
-  } finally { srv.stop(); }
 });
 
 test("the phone's pull says its zone, which the server keeps for the account (#121)", { skip, timeout: SCENARIO_MS }, async () => {

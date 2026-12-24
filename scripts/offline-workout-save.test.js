@@ -64,7 +64,7 @@ test('a workout created offline keeps its own edits: device ids are swapped for 
   assert.match(sync, /legacy\.has\(bodyId\) && swapped\.has\(bodyId\)\) \{\s*\n\s*_retargetWorkout\(payload, swapped\.get\(bodyId\)\);/, 'ids from earlier versions too');
   assert.match(sync, /if \(\[\.\.\.deviceTargets, \.\.\.deviceRefs\]\.some\(id => waiting\.has\(id\)\)\) \{\s*\n\s*result\.retained\+\+;/, 'held back until its session exists');
   assert.match(sync, /const unsendable = deviceTargets\.filter\(id => isTempId\(id\) \|\| refusedLegacy\.has\(id\)\);/, 'dropped only if the server refused the session');
-  assert.match(sync, /if \(unsendable\.length \|\| orphanDay\) \{/);
+  assert.match(sync, /if \(unsendable\.length\) \{/);
   assert.match(sync, /new CustomEvent\('lt:workout-ids'/);
   assert.match(store, /window\.addEventListener\('lt:workout-ids'/, 'the Diary follows the new id');
 });

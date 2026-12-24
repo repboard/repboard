@@ -4,8 +4,7 @@
  * The report: "Sorry, I couldn't respond: Invalid JSON payload received.
  * Unknown name "response" at 'contents[4].parts[2].function_response':
  * Proto field is not repeating, cannot start list." Several of Trace's read
- * tools answer with a list (get_exercises, get_programs, get_workouts,
- * get_prs), and Gemini takes only a JSON object there. This runs the real
+ * tools answer with a list (get_exercises, get_workouts, get_prs), and Gemini takes only a JSON object there. This runs the real
  * tools (src/lib/aiTools.js, on a stubbed /api) in the real loop
  * (src/lib/aiChat.js) against a stand-in for Gemini that refuses what Gemini
  * refuses (scripts/gemini-tool-response.test.js has the rule).
@@ -17,10 +16,10 @@ import test from 'node:test';
 const { runTool, forgetToolReads, TOOLS } = await import('../src/lib/aiTools.js');
 const { callAI } = await import('../src/lib/aiChat.js');
 
-// What the app's /api answers: one program, three exercises, one workout, one record.
+// What the app's /api answers: one run, three exercises, one workout, one record.
 const today = new Date().toLocaleDateString('sv-SE');
 const API = {
-  '/api/programs': [{ id: 3, name: 'Push Pull Legs', goal: 'hypertrophy', template_count: 3, duration_weeks: 6, is_active: 0 }],
+  '/api/cardio': [{ id: 3, date: today, activity: 'Run', duration_min: 30 }],
   '/api/exercises': [
     { id: 1, name: 'Bench Press', primary_muscles: ['chest'], equipment: ['barbell'], source: 'builtin' },
     { id: 2, name: 'Squat', primary_muscles: ['quadriceps'], equipment: ['barbell'], source: 'builtin' },
@@ -88,10 +87,10 @@ const responses = () => sent.at(-1).contents.flatMap((c) => c.parts.filter((p) =
 
 test('the reported request: a list as the third answer of a round reaches Gemini in an object', async () => {
   // contents: [0] the question, [1] one call, [2] its answer, [3] three calls, [4] their answers.
-  plan = [[['get_active_program', {}]], [['get_stats_overview', {}], ['get_body_stats', {}], ['get_exercises', { muscle: 'chest' }]]];
+  plan = [[['get_cardio', {}]], [['get_stats_overview', {}], ['get_body_stats', {}], ['get_exercises', { muscle: 'chest' }]]];
   assert.equal(await ask(), 'Here is your plan.');
-  const [active, overview, body, exercises] = responses();
-  assert.deepEqual(active.response, { active: false });
+  const [cardio, overview, body, exercises] = responses();
+  assert.deepEqual(cardio.response.sessions?.map((c) => c.activity), ['Run'], 'an object goes as it is');
   assert.ok(overview.response.streak_current === 0 && Array.isArray(overview.response.weekly_volume), 'an object goes as it is');
   assert.deepEqual(body.response, { series: [] });
   assert.equal(exercises.name, 'get_exercises');
@@ -99,10 +98,9 @@ test('the reported request: a list as the third answer of a round reaches Gemini
 });
 
 test('every read tool that answers with a list: Gemini gets it in an object', async () => {
-  plan = [[['get_programs', {}], ['get_workouts', {}], ['get_prs', {}], ['get_exercises', {}]]];
+  plan = [[['get_workouts', {}], ['get_prs', {}], ['get_exercises', {}]]];
   assert.equal(await ask(), 'Here is your plan.');
   const got = Object.fromEntries(responses().map((r) => [r.name, r.response]));
-  assert.deepEqual(got.get_programs.result.map((p) => p.name), ['Push Pull Legs']);
   assert.deepEqual(got.get_workouts.result.map((w) => w.id), [9]);
   assert.deepEqual(got.get_prs.result.map((r) => r.exercise_name), ['Bench Press']);
   assert.equal(got.get_exercises.result.length, 3);

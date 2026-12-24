@@ -14,7 +14,6 @@
   import { _ } from 'svelte-i18n';
   import { currentUser, userMgmtActive } from '../stores/auth.js';
   import { accentColor, applyAccentColor, pageBanners, bannerStyle, aiEnabled, appearance as appearanceStore, disableAnimations } from '../stores/settings.js';
-  import { activeProgram, loadActiveProgram } from '../stores/workout.js';
   import { showSuccess, showError } from '../stores/toast.js';
   import SettingsSupport from '../components/settings/SettingsSupport.svelte';
   import SettingsAbout from '../components/settings/SettingsAbout.svelte';
@@ -342,8 +341,6 @@
           settings:        $_('settings_main.merge.stage.settings'),
           workouts:        $_('settings_main.merge.stage.workouts'),
           bodyStats:       $_('settings_main.merge.stage.body_stats'),
-          programs:        $_('settings_main.merge.stage.programs'),
-          templates:       $_('settings_main.merge.stage.templates'),
           customExercises: $_('settings_main.merge.stage.custom_exercises'),
           excusedDays:     $_('settings_main.merge.stage.excused_days'),
         };
@@ -469,7 +466,6 @@
   const START_PAGES = [
     { value: '/',           label: 'Diary'      },
     { value: '/exercises',  label: 'Exercises'  },
-    { value: '/programs',   label: 'Programs'   },
     { value: '/statistics', label: 'Statistics' },
     { value: '/settings',   label: 'Settings'   },
   ];
@@ -574,7 +570,7 @@
     users:          ['users','user management','accounts','login','admin','defaults','defaults for everyone','default language','date format','time format','new accounts','regional defaults','everyone','member','register','invite','session','my profile','account','biometric','fingerprint','face','two-step sign-in','require two-step','require for everyone','reset two-step','2fa','mfa','two-factor','authenticator'],
     authentication: ['authentication','auth','sso','single sign-on','single sign on','oidc','openid','authentik','keycloak','authelia','pocket id','auth0','google','password login','admin group','provider','client id','client secret','discovery','discovery url','redirect uri','callback','env lock'],
     apiTokens:      ['api','api tokens','token','tokens','personal access token','pat','mcp','model context protocol','bearer','integration','integrations','external','third-party','third party','claude desktop','agent','scope','scopes','revoke','token expiry','expires','expiry'],
-    webhooks:       ['webhook','webhooks','outgoing webhook','automation','automations','home assistant','n8n','integration','integrations','event','events','signature','hmac','secret','payload','pr','personal record','workout completed','program advanced','test webhook'],
+    webhooks:       ['webhook','webhooks','outgoing webhook','automation','automations','home assistant','n8n','integration','integrations','event','events','signature','hmac','secret','payload','pr','personal record','workout completed','test webhook'],
     serverConnection: ['server','connection','sync','cloud','local','remote','connect','disconnect','url','http','https','plain http','not encrypted','unencrypted','encryption','last sync','log out','logout','sign out','sign in','sso','single sign-on','oidc','proxy'],
     updates:        ['updates','update','upgrade','version','new version','changelog','release','releases','apk','install','download','check for updates','auto-check','channel','stable','dev','dev-latest','beta','github','server update','docker','compose','docker-compose','check frequency','check interval','how often','hourly','daily','manual','manual only','cadence','banner','notification'],
     helpImprove:    ['diagnostics','logs','log','verbose','debug','bug','troubleshoot','report','clipboard'],
@@ -863,14 +859,9 @@
   // state-gated so it disappears once the underlying thing is set up.
   // Established users see a clean welcome; new users get one-tap
   // nudges toward the high-value setup steps. Order chosen for LT:
-  // Server (blocks sync) → Program (drives every workout suggestion)
-  // → Trace (the AI coach). Users can also × any card they don't
+  // Server (blocks sync) → Trace (the AI helper). Users can also × any card they don't
   // intend to configure — dismissals persist in localStorage as a
   // comma-separated key list.
-  //
-  // A card's `route` overrides the default "open the matching settings
-  // section" behavior. Used for Pick-a-Program, which lives at the
-  // Programs library route, not in a Settings sub-page.
   let _onboardingDismissed = new Set();
   try {
     if (typeof localStorage !== 'undefined') {
@@ -884,23 +875,10 @@
       localStorage.setItem('lt:onboardingDismissed', [..._onboardingDismissed].join(','));
     } catch { /* ignore */ }
   }
-  // `$activeProgram` starts null and gets populated async from the API,
-  // so the Pick-a-Program card would render for the ~200ms round-trip
-  // even on accounts that have a program active — a visible flash on
-  // first-load of Settings. Gate the card on `_activeProgramLoaded` so
-  // it only appears once we've confirmed the load state.
-  let _activeProgramLoaded = false;
-  onMount(async () => {
-    try { await loadActiveProgram(); } catch {}
-    _activeProgramLoaded = true;
-  });
   $: _onboardingCards = (() => {
     const cards = [];
     if (isNative && !getServerUrl()) {
       cards.push({ key: 'serverConnection', icon: 'cloud_sync', labelKey: 'settings_main.onboarding.server', descKey: 'settings_main.onboarding.server_desc' });
-    }
-    if (_activeProgramLoaded && !$activeProgram) {
-      cards.push({ key: 'program',   icon: 'fitness_center', labelKey: 'settings_main.onboarding.program', descKey: 'settings_main.onboarding.program_desc', route: '/programs' });
     }
     if (!$aiEnabled) {
       cards.push({ key: 'trace',     icon: 'smart_toy', labelKey: 'settings_main.onboarding.trace', descKey: 'settings_main.onboarding.trace_desc' });
@@ -1743,8 +1721,6 @@
           <div class="merge-counts-grid">
             {#if localCounts.workouts        > 0}<div><strong>{localCounts.workouts}</strong> {$_('settings_main.merge.unit_workouts', { values: { count: localCounts.workouts } })}</div>{/if}
             {#if localCounts.bodyStats       > 0}<div><strong>{localCounts.bodyStats}</strong> {$_('settings_main.merge.unit_body_stats', { values: { count: localCounts.bodyStats } })}</div>{/if}
-            {#if localCounts.programs        > 0}<div><strong>{localCounts.programs}</strong> {$_('settings_main.merge.unit_programs', { values: { count: localCounts.programs } })}</div>{/if}
-            {#if localCounts.templates       > 0}<div><strong>{localCounts.templates}</strong> {$_('settings_main.merge.unit_templates', { values: { count: localCounts.templates } })}</div>{/if}
             {#if localCounts.customExercises > 0}<div><strong>{localCounts.customExercises}</strong> {$_('settings_main.merge.unit_custom_exercises', { values: { count: localCounts.customExercises } })}</div>{/if}
             {#if localCounts.cardio          > 0}<div>{$_('sync.count_cardio', { values: { count: localCounts.cardio } })}</div>{/if}
             {#if localCounts.excusedDays     > 0}<div>{$_('sync.count_excused_days', { values: { count: localCounts.excusedDays } })}</div>{/if}
@@ -1805,8 +1781,6 @@
         <div class="merge-counts-grid">
           {#if migrationSummary.success.workouts        > 0}<div><strong>{migrationSummary.success.workouts}</strong> {$_('settings_main.merge.unit_workouts', { values: { count: migrationSummary.success.workouts } })}</div>{/if}
           {#if migrationSummary.success.bodyStats       > 0}<div><strong>{migrationSummary.success.bodyStats}</strong> {$_('settings_main.merge.unit_body_stats', { values: { count: migrationSummary.success.bodyStats } })}</div>{/if}
-          {#if migrationSummary.success.programs        > 0}<div><strong>{migrationSummary.success.programs}</strong> {$_('settings_main.merge.unit_programs', { values: { count: migrationSummary.success.programs } })}</div>{/if}
-          {#if migrationSummary.success.templates       > 0}<div><strong>{migrationSummary.success.templates}</strong> {$_('settings_main.merge.unit_templates', { values: { count: migrationSummary.success.templates } })}</div>{/if}
           {#if migrationSummary.success.customExercises > 0}<div><strong>{migrationSummary.success.customExercises}</strong> {$_('settings_main.merge.unit_custom_exercises', { values: { count: migrationSummary.success.customExercises } })}</div>{/if}
           {#if migrationSummary.success.excusedDays     > 0}<div>{$_('sync.count_excused_days', { values: { count: migrationSummary.success.excusedDays } })}</div>{/if}
           {#if migrationSummary.success.settings        > 0}<div><strong>{migrationSummary.success.settings}</strong> {$_('settings_main.merge.unit_settings', { values: { count: migrationSummary.success.settings } })}</div>{/if}

@@ -116,22 +116,6 @@ test('the Diary row keeps reps the weaker side as the sides are typed, and mergi
   assert.doesNotMatch(row, /commitNumber\('reps_[lr]'/);
 });
 
-test('a planned set with a left/right target plans reps as the weaker side, and history fills from it', async () => {
-  for (const lib of [await import('../src/lib/planned-workout.js'), await import('../server/lib/planned-workout.js')]) {
-    const tpl = { exercise_id: 9, exercise_name: 'Dumbbell Lunge', set_specs: [{ reps: 10, reps_l: 10, reps_r: 8, weight: 40 }] };
-    const [ex] = lib.buildPlannedExercises([tpl], { lastSets: () => null });
-    assert.deepEqual([ex.sets[0].reps, ex.sets[0].reps_l, ex.sets[0].reps_r], [8, 10, 8]);
-    // A spec without reps fills them from last time's set, at its weaker side.
-    const tpl2 = { exercise_id: 9, exercise_name: 'Dumbbell Lunge', set_specs: [{ weight: 40 }] };
-    const [ex2] = lib.buildPlannedExercises([tpl2], { lastSets: () => [stale] });
-    assert.equal(ex2.sets[0].reps, 6);
-    // A uniform target fills from last time's sets the same way.
-    const tpl3 = { exercise_id: 9, exercise_name: 'Dumbbell Lunge', target_sets: 2, target_reps: 12 };
-    const [ex3] = lib.buildPlannedExercises([tpl3], { lastSets: () => [stale] });
-    assert.deepEqual(ex3.sets.map(s => s.reps), [6, 6]);
-  }
-});
-
 test('Trace and the Android app\'s own records read the weaker side', () => {
   const lib = new URL('../src/lib/aiTools.js', import.meta.url).href;
   const script = `

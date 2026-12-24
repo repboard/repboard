@@ -52,8 +52,8 @@ test('each route calls the shared xCore function rather than a fresh db.prepare'
   assert.doesNotMatch(route, /db\.prepare/, 'public-api.js should not query the DB directly, only via xCore imports');
   for (const coreFn of [
     'getWorkoutCore', 'listRecentWorkoutsCore', 'getRecordsCore',
-    'getExerciseProgressCore', 'searchExercisesCore', 'listProgramsCore',
-    'getActiveProgramCore', 'getBodyStatCore', 'logSetCore', 'logBodyStatCore',
+    'getExerciseProgressCore', 'searchExercisesCore',
+    'getBodyStatCore', 'logSetCore', 'logBodyStatCore',
     'getCardioCore', 'logCardioCore', 'getExcusedDaysCore',
   ]) {
     assert.match(route, new RegExp(coreFn), `public-api.js should import and call ${coreFn}`);

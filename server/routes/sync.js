@@ -14,9 +14,8 @@
  *                                       Returns client_id → server_id
  *                                       mappings for newly created rows.
  *
- * Scope (LiftTrace tables): exercises (custom + user), programs,
- * workout_templates, program_assignments, workout_log, body_stats_log,
- * user_settings, ai_chat_history, excused_days (pull only: the phone sends
+ * Scope (LiftTrace tables): exercises (custom + user), workout_log,
+ * body_stats_log, user_settings, ai_chat_history, excused_days (pull only: the phone sends
  * its changes to them through /api/excused-days, as queued writes).
  *
  * Schema requirement: every syncable table has updated_at + deleted_at
@@ -40,17 +39,15 @@ import db from '../db.js';
 import { wrap } from '../logger.js';
 import { requireAuth, userMgmtActive } from '../middleware/auth.js';
 import { logger } from '../logger.js';
-import { attachAssignedPrograms } from '../lib/assigned-programs.js';
 import { mergeExercises, ensureExerciseUuids, mergeStatsObject } from '../lib/workout-merge.js';
 import { applyToBody, createdTimes, decide, deleteLoses, deletedTimes, editBringsBack, editedAt, stampMerged, toMs } from '../lib/newer-wins.js';
 import { revivedDay, isStatsObject, onlyMeasurements } from '../lib/body-stats-day.js';
-import { dayEditMeets, bringProgramBack, touchDeleted, countedTimes, timesAtDelete, resetWins } from '../lib/deleted-rows.js';
+import { countedTimes, timesAtDelete, resetWins } from '../lib/deleted-rows.js';
 import { readTimes } from '../lib/field-sync.js';
 import { SYNC_FIELDS, syncOf } from '../lib/sync-fields.js';
 import { canChangeExercise } from '../lib/exercise-owner.js';
 import { localizeDataUrl } from '../lib/image-localizer.js';
-import { canChangeProgram, cleanWorkoutRefs, programFor, toId, visibleProgramsSql, visibleTemplatesSql } from '../lib/program-access.js';
-import { soloStart } from '../lib/solo-program.js';
+import { cleanExerciseIds } from '../lib/exercise-access.js';
 import { rememberZone } from '../lib/user-zone.js';
 import { clientSettingRaw, settingToStoreRaw } from '../lib/secret-settings.js';
 
@@ -74,11 +71,6 @@ function _loadSetUuidsByExForDate(u, date, workoutId) {
   const out = {};
   for (const r of rows) (out[r.ex_uuid] = out[r.ex_uuid] || []).push(r.uuid);
   return out;
-}
-function _loadTemplateTombstones(templateId, kind) {
-  const key = `template:${templateId}`;
-  const stmt = db.prepare(`SELECT ex_uuid, uuid FROM workout_tombstones WHERE user_id IS NULL AND date = ? AND kind = ?`);
-  return stmt.all(key, kind);
 }
 function _loadTombstonesSince(u, sinceSql) {
   const where = _tsWhere(u);
@@ -243,47 +235,6 @@ router.get('/pull', wrap((req, res) => {
         `SELECT * FROM exercises WHERE updated_at >= ? ORDER BY updated_at`
       ).all(sinceSql).map(parseRow);
 
-  // programs has created_by, not user_id. The programs this account may
-  // see (program-access.js): its own, ones assigned to it, and the
-  // starters. A deleted account's programs have no maker either, but stay
-  // private. Their workout days follow the same rule; every account's
-  // days used to go to every device.
-  const visible = visibleProgramsSql(u);
-  const programs = db.prepare(
-    `SELECT p.* FROM programs p
-      WHERE p.updated_at >= ? AND ${visible.sql}
-      ORDER BY p.updated_at`
-  ).all(sinceSql, ...visible.args).map(parseRow);
-
-  const visibleDays = visibleTemplatesSql(u);
-  const workout_templates = db.prepare(
-    `SELECT t.* FROM workout_templates t JOIN programs p ON p.id = t.program_id
-      WHERE t.updated_at >= ? AND ${visibleDays.sql}
-      ORDER BY t.updated_at`
-  ).all(sinceSql, ...visibleDays.args).map(parseRow);
-
-  const program_assignments = u != null
-    ? db.prepare(
-        `SELECT * FROM program_assignments
-         WHERE updated_at >= ? AND assigned_to = ?
-         ORDER BY updated_at`
-      ).all(sinceSql, u).map(parseRow)
-    : db.prepare(
-        `SELECT * FROM program_assignments WHERE updated_at >= ? ORDER BY updated_at`
-      ).all(sinceSql).map(parseRow);
-
-  // An assignment is written without touching the program it points at, so
-  // a differential pull would hand the athlete's device an assignment for a
-  // plan it has never seen. The plan travels with the assignment instead.
-  if (u != null) {
-    attachAssignedPrograms(db, {
-      assignments: program_assignments,
-      programs,
-      templates: workout_templates,
-      parseRow,
-    });
-  }
-
   const workout_log = db.prepare(
     `SELECT * FROM workout_log WHERE updated_at >= ? ${userFilter} ORDER BY updated_at`
   ).all(sinceSql, ...userParams).map(parseRow);
@@ -346,9 +297,6 @@ router.get('/pull', wrap((req, res) => {
       WHERE tbl = ? AND deleted_at >= ? ${u != null ? 'AND (user_id IS NULL OR user_id = ?)' : ''}`
   );
   const gone = (tbl) => (fullPull ? [] : deletedSince.all(tbl, sinceSql, ...userParams));
-  programs.push(...gone('programs'));
-  workout_templates.push(...gone('workout_templates'));
-  program_assignments.push(...gone('program_assignments'));
   exercises.push(...gone('exercises'));
   workout_log.push(...gone('workout_log'));
   body_stats_log.push(...gone('body_stats_log'));
@@ -362,42 +310,10 @@ router.get('/pull', wrap((req, res) => {
     ).all(u, sinceSql));
   }
 
-  // Every program and workout day this account may keep, in full: a phone
-  // drops any it holds that are not listed. That covers ones deleted, a
-  // program unassigned from an athlete, and the days of every account that
-  // older servers sent to every phone.
-  const keep = {
-    programs: db.prepare(`SELECT p.id FROM programs p WHERE ${visible.sql}`)
-      .all(...visible.args).map(r => r.id),
-    workout_templates: db.prepare(
-      `SELECT t.id FROM workout_templates t JOIN programs p ON p.id = t.program_id WHERE ${visibleDays.sql}`
-    ).all(...visibleDays.args).map(r => r.id),
-  };
-
-  // Without user accounts the program being followed lives in app_config,
-  // not in program_assignments, so it went nowhere and a phone never learned
-  // of a change made on the web. Sent in full every pull: it's one row.
-  // `started_at`: when it became the one followed, its calendar clock
-  // (lib/solo-program.js, issue #121); a phone from before ignores it.
-  let solo_active;
-  if (u == null) {
-    const cfg = (k) => db.prepare('SELECT value FROM app_config WHERE key = ?').get(k)?.value ?? null;
-    const pid = toId(cfg('active_program'));
-    let cursor = {};
-    try { cursor = JSON.parse(cfg('active_program_cursor') || '{}') || {}; } catch { /* none */ }
-    // One deleted elsewhere is followed no more (routes/programs.js).
-    solo_active = pid && db.prepare('SELECT 1 FROM programs WHERE id = ? AND deleted_at IS NULL').get(pid)
-      ? { program_id: pid, week_cursor: cursor.week ?? null, week_cursor_session_base: cursor.base ?? null, week_cursor_pinned_at: cursor.pinnedAt ?? null, started_at: soloStart() }
-      : null;
-  }
-
-  logger.debug?.(`[sync] pull since=${sinceSql} user=${u ?? '-'}: exercises=${exercises.length} programs=${programs.length} templates=${workout_templates.length} assignments=${program_assignments.length} workouts=${workout_log.length} body=${body_stats_log.length} settings=${settings.length} chat=${ai_chat_history.length} tombstones=${workout_tombstones.length}`);
+  logger.debug?.(`[sync] pull since=${sinceSql} user=${u ?? '-'}: exercises=${exercises.length} workouts=${workout_log.length} body=${body_stats_log.length} settings=${settings.length} chat=${ai_chat_history.length} tombstones=${workout_tombstones.length}`);
 
   sendMaybeGzipped(req, res, {
     exercises,
-    programs,
-    workout_templates,
-    program_assignments,
     workout_log,
     body_stats_log,
     body_stat_media,
@@ -406,8 +322,6 @@ router.get('/pull', wrap((req, res) => {
     workout_tombstones,
     user_settings: settings,
     ai_chat_history,
-    keep,
-    ...(u == null ? { solo_active } : {}),
     server_time: serverTime,
   });
 }));
@@ -448,7 +362,7 @@ router.post('/push', wrap((req, res) => {
   const u = uid(req);
   const body = req.body || {};
   const result = {
-    exercises: [], programs: [], workout_templates: [], program_assignments: [],
+    exercises: [],
     workout_log: [], body_stats_log: [], body_stat_media: [], set_media: [], user_settings: [], ai_chat_history: [],
   };
 
@@ -463,7 +377,7 @@ router.post('/push', wrap((req, res) => {
     return norm(clientTs) >= norm(serverTs || '');
   };
 
-  // A workout's or program day's exercises and sets merge one by one, with
+  // A workout's exercises and sets merge one by one, with
   // nothing to say which side's set is newer: a push merges them only when
   // it was made after they last changed here (their stamp, to the
   // millisecond; for a row from before the stamps, as new as its
@@ -556,155 +470,6 @@ router.post('/push', wrap((req, res) => {
       }
     }
 
-    // ── programs ──────────────────────────────────────────────────────
-    for (const p of (body.programs || [])) {
-      const existing = p.server_id
-        ? db.prepare('SELECT * FROM programs WHERE id = ?').get(p.server_id)
-        : null;
-      if (p.server_id && existing) {
-        // Only the program's maker changes it (program-access.js); anyone
-        // else is answered as if they lost the timestamp race.
-        if (canChangeProgram(existing, u)) {
-          const edit = pushedEdit(p);
-          if (p.deleted_at) {
-            // Kept when it or one of its days changed after the delete was
-            // made (DELETE /api/programs/:id does the same). Already deleted:
-            // done, and the first delete keeps its time.
-            const days = db.prepare('SELECT * FROM workout_templates WHERE program_id = ? AND deleted_at IS NULL').all(p.server_id);
-            if (existing.deleted_at) { /* nothing to do */ }
-            else if ([existing, ...days].some(r => deleteLoses(edit, r, pushTimes(r)))) db.prepare(`UPDATE programs SET updated_at = datetime('now') WHERE id = ?`).run(p.server_id);
-            // With the delete's own time, so an edit made before it can't bring it back.
-            else db.prepare(`UPDATE programs SET deleted_at = datetime('now'), updated_at = datetime('now'), field_times = ? WHERE id = ?`)
-              .run(deletedTimes(edit, existing, pushTimes(existing)), p.server_id);
-          } else if (existing.deleted_at && !editBringsBack(edit, existing)) {
-            // Deleted elsewhere after this copy was made: the program stays
-            // deleted (PUT /api/programs/:id answers it as gone). Touched, so
-            // the device gets the deleted program with its next pull.
-            touchLeftDeleted('programs', existing);
-          } else {
-            // The newer edit of each field stays; the length and how a plan
-            // moves on go together (PUT /api/programs/:id). One made after the
-            // delete brings the program back, and only the program: its days
-            // keep their own state (lib/deleted-rows.js).
-            const v = { ...p };
-            let times = applyToBody(edit, existing, v, { ...syncOf('programs'), times: editTimes(existing), current: f => existing[f] });
-            keepUnsent(v, SYNC_FIELDS.programs, f => existing[f]);
-            // Brought back: when, so a delete made before this can't win over it.
-            if (existing.deleted_at) times = stampMerged(edit, times, ['deleted_at']);
-            db.prepare(
-              `UPDATE programs SET name=?, description=?, goal=?, visibility=?, duration_weeks=?, advance_mode=?, on_complete=?, field_times=?, deleted_at=NULL, updated_at=datetime('now') WHERE id=?`
-            ).run(v.name, v.description || null, v.goal || 'general', v.visibility || 'private', v.duration_weeks ?? 1, v.advance_mode || 'sessions', v.on_complete || 'hold', times, p.server_id);
-          }
-        }
-        result.programs.push({ client_id: p.client_id, server_id: p.server_id });
-      } else if (!p.deleted_at) {
-        const r = db.prepare(
-          `INSERT INTO programs (name, description, goal, visibility, duration_weeks, advance_mode, on_complete, created_by, field_times, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
-        ).run(p.name, p.description || null, p.goal || 'general', p.visibility || 'private', p.duration_weeks ?? 1, p.advance_mode || 'sessions', p.on_complete || 'hold', u, createdTimes(pushedEdit(p)));
-        result.programs.push({ client_id: p.client_id, server_id: r.lastInsertRowid });
-      }
-    }
-
-    // ── workout_templates ─────────────────────────────────────────────
-    for (const t of (body.workout_templates || [])) {
-      const existing = t.server_id
-        ? db.prepare('SELECT * FROM workout_templates WHERE id = ?').get(t.server_id)
-        : null;
-
-      // Option C: parse deleted_uuids per-template.
-      const dr = t.deleted_uuids;
-      const delExUuids = Array.isArray(dr?.exercises) ? dr.exercises : (Array.isArray(dr) ? dr : []);
-      const delSetsByEx = (dr && typeof dr.sets === 'object' && !Array.isArray(dr.sets)) ? dr.sets : {};
-
-      const canChangeDay = id => toId(id) != null && programFor(toId(id), u).canChange;
-      if (t.server_id && existing) {
-        if (canChangeDay(existing.program_id)) {
-          const edit = pushedEdit(t);
-          // A deleted day is met against its own delete and its program's
-          // (lib/deleted-rows.js): an edit made before either leaves both
-          // deleted (PUT /api/templates/:id answers it as gone), touched so
-          // the device gets them as deleted; one made after both brings the
-          // day back, and its program with it, so no day is brought back
-          // under a deleted program. A day that is alive takes every edit,
-          // and one made after its program's delete brings the program back.
-          const program = db.prepare('SELECT * FROM programs WHERE id = ?').get(existing.program_id);
-          const meets = t.deleted_at ? null : dayEditMeets(edit, existing, program);
-          if (t.deleted_at) {
-            // Kept when it changed after the delete was made (DELETE
-            // /api/templates/:id does the same). Already deleted: done, and
-            // the first delete keeps its time.
-            if (existing.deleted_at) { /* nothing to do */ }
-            else if (deleteLoses(edit, existing, pushTimes(existing))) db.prepare(`UPDATE workout_templates SET updated_at = datetime('now') WHERE id = ?`).run(t.server_id);
-            // With the delete's own time, so an edit made before it can't bring it back.
-            else db.prepare(`UPDATE workout_templates SET deleted_at = datetime('now'), updated_at = datetime('now'), field_times = ? WHERE id = ?`)
-              .run(deletedTimes(edit, existing, pushTimes(existing)), t.server_id);
-          } else if (!meets.ok) {
-            touchDeleted(existing, program);
-          } else {
-            // Per-uuid merge instead of wholesale replace. Note (issue
-            // #85): serverExs is intentionally NOT pre-backfilled -- see
-            // workout-merge.js's mergeEntries() for the uuid-less-server
-            // bootstrap this would otherwise defeat.
-            const serverExs = JSON.parse(existing.exercises || '[]');
-            const priorExTs = _loadTemplateTombstones(t.server_id, 'template_exercise').map(r => r.uuid);
-            const priorSetTsByEx = {};
-            for (const r of _loadTemplateTombstones(t.server_id, 'template_set')) {
-              (priorSetTsByEx[r.ex_uuid] = priorSetTsByEx[r.ex_uuid] || []).push(r.uuid);
-            }
-            const takeEx = takesExercises(t, existing);
-            const {
-              merged, newTombstoneExerciseUuids, newTombstoneSetUuidsByExercise,
-            } = takeEx ? mergeExercises(
-              serverExs, ensureExerciseUuids(t.exercises || []),
-              delExUuids, priorExTs,
-              delSetsByEx, priorSetTsByEx
-            ) : { merged: serverExs, newTombstoneExerciseUuids: [], newTombstoneSetUuidsByExercise: {} };
-            // The newer edit of the name and label stays (PUT
-            // /api/templates/:id); the exercises merge one by one, above.
-            const v = { ...t };
-            let times = applyToBody(edit, existing, v, { ...syncOf('workout_templates'), times: editTimes(existing), current: f => existing[f] });
-            keepUnsent(v, SYNC_FIELDS.workout_templates, f => existing[f]);
-            if (takeEx && (Array.isArray(t.exercises) || t.deleted_uuids)) times = stampMerged(edit, times, ['exercises']);
-            // Brought back: when, so a delete made before this can't win over it.
-            if (meets.day) times = stampMerged(edit, times, ['deleted_at']);
-            if (meets.program) bringProgramBack(edit, program);
-            db.prepare(
-              `UPDATE workout_templates SET name=?, day_label=?, order_index=?, exercises=?, field_times=?, deleted_at=NULL, updated_at=datetime('now') WHERE id=?`
-            ).run(v.name, v.day_label || null, t.order_index ?? 0, JSON.stringify(merged), times, t.server_id);
-            const tsKey = `template:${t.server_id}`;
-            const insertTs = db.prepare(
-              `INSERT OR IGNORE INTO workout_tombstones (user_id, date, kind, ex_uuid, uuid, deleted_at)
-               VALUES (NULL, ?, ?, ?, ?, datetime('now'))`
-            );
-            for (const uuid of newTombstoneExerciseUuids) insertTs.run(tsKey, 'template_exercise', '', uuid);
-            for (const [exUuid, uuids] of Object.entries(newTombstoneSetUuidsByExercise)) {
-              for (const uuid of uuids) insertTs.run(tsKey, 'template_set', exUuid, uuid);
-            }
-          }
-        }
-        result.workout_templates.push({ client_id: t.client_id, server_id: t.server_id });
-      } else if (!t.deleted_at && t.program_id && canChangeDay(t.program_id)) {
-        // A new day in a program deleted elsewhere: made before the delete it
-        // is dropped (the program stays deleted, touched for the device);
-        // made after it, the program comes back with it, so the day is not
-        // left under a deleted program (lib/deleted-rows.js).
-        const program = db.prepare('SELECT * FROM programs WHERE id = ?').get(toId(t.program_id));
-        const meets = dayEditMeets(pushedEdit(t), null, program);
-        if (!meets.ok) touchDeleted(null, program);
-        else {
-          if (meets.program) bringProgramBack(pushedEdit(t), program);
-          // Fresh insert: uuids ensured up-front so subsequent merges have identity.
-          const exs = ensureExerciseUuids(t.exercises || []);
-          const r = db.prepare(
-            `INSERT INTO workout_templates (program_id, name, day_label, order_index, exercises, field_times, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`
-          ).run(toId(t.program_id), t.name, t.day_label || null, t.order_index ?? 0, JSON.stringify(exs), createdTimes(pushedEdit(t)));
-          result.workout_templates.push({ client_id: t.client_id, server_id: r.lastInsertRowid });
-        }
-      }
-    }
-
     // ── workout_log (issue #76: no longer UNIQUE(user_id,date) — a date
     // can have multiple sessions, addressed by id like every other
     // entity in this file) ─
@@ -745,10 +510,8 @@ router.post('/push', wrap((req, res) => {
         ).get(...(u != null ? [u, w.date] : [w.date]));
       }
 
-      // The newer edit of each of the session's own fields stays, its
-      // program, program workout and week together, as PUT
-      // /api/workout/:date decides it (lib/newer-wins.js); decided on what
-      // the row sent, before the refs below are checked, as there.
+      // The newer edit of each of the session's own fields stays, as PUT
+      // /api/workout/:date decides it (lib/newer-wins.js).
       const edit = pushedEdit(w);
       // A workout deleted elsewhere (a third-party client's push, a restored
       // backup): a copy made before the delete (or in its own second) leaves
@@ -771,8 +534,8 @@ router.post('/push', wrap((req, res) => {
         if (existing.deleted_at) times = stampMerged(edit, times, ['deleted_at']);
       }
 
-      // Only a program, day and exercises this account may see.
-      Object.assign(w, cleanWorkoutRefs(u, { ...w, exercises: w.exercises || [] }, existing));
+      // Only exercises this account may see (exercise-access.js).
+      w.exercises = cleanExerciseIds(u, w.exercises, existing) || [];
 
       const dr = w.deleted_uuids;
       const delExUuids = Array.isArray(dr?.exercises) ? dr.exercises : (Array.isArray(dr) ? dr : []);
@@ -808,8 +571,8 @@ router.post('/push', wrap((req, res) => {
               delSetsByEx, priorSetTsByEx
             ) : { merged: serverExs, newTombstoneExerciseUuids: [], newTombstoneSetUuidsByExercise: {} };
             db.prepare(
-              `UPDATE workout_log SET name=?, exercises=?, notes=?, duration_min=?, completed=?, template_id=?, program_id=?, program_week=?, wod=?, field_times=?, deleted_at=NULL, updated_at=datetime('now') WHERE id=?`
-            ).run(w.name || null, JSON.stringify(merged), w.notes || null, w.duration_min ?? null, w.completed ? 1 : 0, w.template_id || null, w.program_id || null, w.program_week ?? null, w.wod ?? null, times, existing.id);
+              `UPDATE workout_log SET name=?, exercises=?, notes=?, duration_min=?, completed=?, wod=?, field_times=?, deleted_at=NULL, updated_at=datetime('now') WHERE id=?`
+            ).run(w.name || null, JSON.stringify(merged), w.notes || null, w.duration_min ?? null, w.completed ? 1 : 0, w.wod ?? null, times, existing.id);
             for (const uuid of newTombstoneExerciseUuids) insertTs.run(u, w.date, existing.id, 'exercise', '', uuid);
             for (const [exUuid, uuids] of Object.entries(newTombstoneSetUuidsByExercise)) {
               for (const uuid of uuids) insertTs.run(u, w.date, existing.id, 'set', exUuid, uuid);
@@ -826,9 +589,9 @@ router.post('/push', wrap((req, res) => {
         // possible value.
         const exs = ensureExerciseUuids(w.exercises || []);
         const r = db.prepare(
-          `INSERT INTO workout_log (user_id, date, name, exercises, notes, duration_min, completed, template_id, program_id, program_week, wod, session_seq, field_times, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
-        ).run(u, w.date, w.name || null, JSON.stringify(exs), w.notes || null, w.duration_min ?? null, w.completed ? 1 : 0, w.template_id || null, w.program_id || null, w.program_week ?? null, w.wod ?? null, w.session_seq ?? 0, createdTimes(edit));
+          `INSERT INTO workout_log (user_id, date, name, exercises, notes, duration_min, completed, wod, session_seq, field_times, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))`
+        ).run(u, w.date, w.name || null, JSON.stringify(exs), w.notes || null, w.duration_min ?? null, w.completed ? 1 : 0, w.wod ?? null, w.session_seq ?? 0, createdTimes(edit));
         result.workout_log.push({ client_id: w.client_id, server_id: r.lastInsertRowid });
       }
     }

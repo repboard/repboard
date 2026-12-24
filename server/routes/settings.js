@@ -4,6 +4,7 @@ import { wrap } from '../logger.js';
 import { requireAuth, userMgmtActive, uid } from '../middleware/auth.js';
 import { decide } from '../lib/newer-wins.js';
 import { resetWins } from '../lib/deleted-rows.js';
+import { rememberZone } from '../lib/user-zone.js';
 import { pushNotify } from '../lib/push-notify.js';
 import { deleteMediaForUser } from '../lib/body-stat-media.js';
 import { deleteMediaForUser as deleteSetMediaForUser } from '../lib/set-media.js';
@@ -36,6 +37,9 @@ router.use(requireAuth);
 
 router.get('/', wrap((req, res) => {
   if (!userMgmtActive() || !req.user) return res.json({});
+  // The app reads its settings on every start and says its zone with them
+  // (?tz=): kept for the streaks and reminders (lib/user-zone.js).
+  rememberZone(req.user.id, req.query.tz);
   const rows = db.prepare('SELECT key, value FROM user_settings WHERE user_id = ?').all(req.user.id);
   const out = {};
   for (const { key, value } of rows) {
@@ -90,13 +94,6 @@ router.delete('/clear-data', wrap((req, res) => {
   deleteMediaForUser(userId);
   deleteSetMediaForUser(userId);
   db.prepare('DELETE FROM ai_chat_history WHERE user_id = ?').run(userId);
-  // Delete user-created programs and their templates
-  const userPrograms = db.prepare('SELECT id FROM programs WHERE created_by = ?').all(userId);
-  for (const p of userPrograms) {
-    db.prepare('DELETE FROM workout_templates WHERE program_id = ?').run(p.id);
-  }
-  db.prepare('DELETE FROM programs WHERE created_by = ?').run(userId);
-  db.prepare('DELETE FROM program_assignments WHERE assigned_to = ?').run(userId);
   res.json({ ok: true });
 }));
 

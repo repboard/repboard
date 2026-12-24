@@ -13,10 +13,10 @@ const { mergeExercises } = await import('../server/lib/workout-merge.js');
 const { withFreshIds, ensureExerciseUuids, diffTombstones } = await import('../src/lib/workout-uuid.js');
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
-// A saved template: its exercises keep the same ids for as long as it exists.
-const template = [
-  { uuid: 'tpl-bench', exercise_id: 1, exercise_name: 'Bench Press', sets: [{ weight: 100, reps: 5 }] },
-  { uuid: 'tpl-row', exercise_id: 2, exercise_name: 'Row', sets: [{ weight: 80, reps: 8 }] },
+// A saved workout: its exercises keep the same ids for as long as it exists.
+const saved = [
+  { uuid: 'old-bench', exercise_id: 1, exercise_name: 'Bench Press', sets: [{ weight: 100, reps: 5 }] },
+  { uuid: 'old-row', exercise_id: 2, exercise_name: 'Row', sets: [{ weight: 80, reps: 8 }] },
 ];
 
 /** One save, the way the store and PUT /api/workout/:date do it. */
@@ -27,8 +27,8 @@ function save(day, clientExercises) {
   return { exercises: r.merged, tombstones: [...day.tombstones, ...r.newTombstoneExerciseUuids] };
 }
 
-const loadOld = () => template.map(ex => ({ ...ex, sets: ex.sets.map(s => ({ ...s })) })); // before the fix
-const loadNew = () => withFreshIds(template);                                              // after
+const loadOld = () => saved.map(ex => ({ ...ex, sets: ex.sets.map(s => ({ ...s })) })); // before the fix
+const loadNew = () => withFreshIds(saved);                                              // after
 
 test('the report, before the fix: the reloaded workout is dropped', () => {
   let day = { exercises: [], tombstones: [] };
@@ -55,16 +55,16 @@ test('the report, after the fix: the workout comes back', () => {
 test('a day cleared before the fix recovers without any data change', () => {
   let day = { exercises: [], tombstones: [] };
   day = save(day, loadOld());
-  day = save(day, []);                                  // tombstones for the template ids stay on the server
+  day = save(day, []);                                  // tombstones for the saved ids stay on the server
   day = save(day, loadNew());
   assert.equal(day.exercises.length, 2);
 });
 
-test('removing one exercise and reloading the template brings it back too', () => {
+test('removing one exercise and reloading the workout brings it back too', () => {
   let day = { exercises: [], tombstones: [] };
   day = save(day, loadNew());
   day = save(day, day.exercises.filter(e => e.exercise_name !== 'Row'));
-  day = save(day, loadNew());                           // replace with the template again
+  day = save(day, loadNew());                           // replace with the saved one again
   assert.deepEqual(day.exercises.map(e => e.exercise_name), ['Bench Press', 'Row']);
 });
 
@@ -83,7 +83,6 @@ test('fresh ids are new for every exercise and set, and nothing else changes', (
 
 test('every Diary path that copies exercises in uses fresh ids', () => {
   const diary = read('../src/routes/Diary.svelte');
-  assert.match(diary, /exercises: withFreshIds\(withWarmups\)/, 'templates');
   assert.match(diary, /exercises: withFreshIds\(yesterdayExercises\)/, 'copy from yesterday');
   assert.match(diary, /exercises: withFreshIds\(filled\)/, 'recent workouts');
 });

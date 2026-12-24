@@ -28,7 +28,7 @@ test('every language has the words', () => {
 test('the Diary asks before overwriting, and a WOD never replaces the lifts', () => {
   const d = read('../src/routes/Diary.svelte');
   assert.match(d, /<LoadWorkout bind:open=\{showLoadWorkout\}/);
-  const body = d.slice(d.indexOf('async function _askWhereToLoad'), d.indexOf('// ── Load Workout from Program'));
+  const body = d.slice(d.indexOf('async function _askWhereToLoad'), d.indexOf('// ── Recent workouts for quick-load'));
   assert.match(body, /\(lifts && \(\$todayLog\?\.exercises\?\.length \|\| 0\) > 0\) \|\| \(wod && !!\$todayLog\?\.wod\)/);
   assert.equal(body.match(/if \(!mode\) return;/g).length, 2, 'cancelling changes nothing');
   assert.match(body, /exercises: \$todayLog\?\.exercises \|\| \[\],\n\s*wod,/);

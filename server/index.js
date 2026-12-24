@@ -19,8 +19,6 @@ import proxyRoutes       from './routes/proxy.js';
 import authRoutes        from './routes/auth.js';
 import twoStepRoutes from './routes/two-step.js';
 import exercisesRoutes   from './routes/exercises.js';
-import programsRoutes    from './routes/programs.js';
-import templatesRoutes   from './routes/templates.js';
 import workoutRoutes     from './routes/workout.js';
 import statsRoutes       from './routes/stats.js';
 import bodyStatsRoutes   from './routes/body-stats.js';
@@ -53,7 +51,6 @@ import { seedAiFromEnv }   from './ai.js';
 import { initUpdateCheckSetting } from './lib/update-check.js';
 import { seedOidcFromEnv } from './lib/oidc-env.js';
 import { autoSeed }        from './exercise-sources/index.js';
-import { seedPrograms }    from './seed-templates.js';
 import { startScheduler }  from './lib/scheduler.js';
 import { createMetrics, metricsMiddleware, startMetricsServer, metricsEnabled, metricsPort } from './lib/metrics.js';
 
@@ -66,9 +63,6 @@ seedSmtpFromEnv();
 seedAiFromEnv();
 seedOidcFromEnv();
 
-
-// Seed built-in programs (Monumental Valley, Shredville) on first startup
-seedPrograms();
 
 // Auto-seed exercises from wger (non-blocking)
 autoSeed().catch(e => logger.warn('[seed] Auto-seed failed:', e.message));
@@ -235,8 +229,6 @@ router.use('/api/auth/two-step', twoStepRoutes);
 router.use('/api/auth',         authRoutes);
 router.use('/api/proxy',        proxyRoutes);
 router.use('/api/exercises',    exercisesRoutes);
-router.use('/api/programs',     programsRoutes);
-router.use('/api/templates',    templatesRoutes);
 router.use('/api/workout',      workoutRoutes);
 router.use('/api/stats',        statsRoutes);
 router.use('/api/body-stats',   bodyStatsRoutes);
@@ -354,16 +346,5 @@ app.listen(PORT, async () => {
     }
   } catch (e) {
     logger.warn(`[claim] orphan repair skipped: ${e.message}`);
-  }
-
-  // Without accounts, a program followed from before its start was kept
-  // gets one, so a calendar program moves (lib/solo-program.js, issue
-  // #121). Idempotent; a read of it does the same.
-  try {
-    const { migrateSoloStart } = await import('./lib/solo-program.js');
-    const start = migrateSoloStart();
-    if (start) logger.info(`[programs] the program followed without accounts counts its weeks from ${start}`);
-  } catch (e) {
-    logger.warn(`[programs] program start migration skipped: ${e.message}`);
   }
 });

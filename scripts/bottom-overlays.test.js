@@ -29,12 +29,9 @@ test('every side column sized to the window leaves room for them', () => {
       assert.match(m[0], /- var\(--bottom-overlays, 0px\)/, `${f}: ${m[0].replace(/\s+/g, ' ')}`);
     }
   }
-  // 6 since the Radio page went (RepBoard) and ProgramDetail's preview pane
-  // stopped sizing itself to the window:
-  // its two-pane region fills the page instead, and the page leaves room for
-  // the overlays with padding-bottom. The tripwire still catches a column
-  // that quietly drops the allowance.
-  assert.ok(rails >= 6, `found ${rails} side columns`);
+  // The tripwire: a column that quietly drops the allowance, or a count that
+  // falls because the pattern stopped matching.
+  assert.ok(rails >= 5, `found ${rails} side columns`);
 });
 
 test('each overlay sets its height back to 0px when it goes away', () => {

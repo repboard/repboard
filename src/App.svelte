@@ -199,9 +199,6 @@
   import Diary           from './routes/Diary.svelte';
   import Exercises       from './routes/Exercises.svelte';
   import ExerciseDetail  from './routes/ExerciseDetail.svelte';
-  import Programs        from './routes/Programs.svelte';
-  import ProgramDetail   from './routes/ProgramDetail.svelte';
-  import WorkoutEditor   from './routes/WorkoutEditor.svelte';
   import Statistics      from './routes/Statistics.svelte';
   import Progress        from './routes/Progress.svelte';
   import Settings        from './routes/Settings.svelte';
@@ -218,9 +215,6 @@
     '/':                      Diary,
     '/exercises':             Exercises,
     '/exercise/:id':          ExerciseDetail,
-    '/programs':              Programs,
-    '/programs/:id':          ProgramDetail,
-    '/programs/:programId/template/:templateId': WorkoutEditor,
     '/statistics':            Statistics,
     // Reached from Statistics and the Body Stats sheet rather than the
     // nav bar: occasional-use content, but a real page with its own URL.
@@ -239,9 +233,9 @@
   // Password, Reset Password, Accept Invite): they skip the sign-in screen,
   // and like it they show no app menus (nutritrace#368).
   const AUTH_BYPASS = ['/forgot-password', '/reset-password', '/accept-invite'];
-  const NAV_HIDDEN = ['/wizard', '/profile', '/programs/', '/exercise/'];
+  const NAV_HIDDEN = ['/wizard', '/profile', '/exercise/'];
   $: showNav = (!NAV_HIDDEN.some(p => $location.startsWith(p)) ||
-               $location === '/programs' || $location === '/exercises') && !AUTH_BYPASS.includes($location);
+               $location === '/exercises') && !AUTH_BYPASS.includes($location);
 
   // No nav on the wizard (setup flow) or the signed-out pages
   $: _showNav = $location !== '/wizard' && !AUTH_BYPASS.includes($location);

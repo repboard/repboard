@@ -627,7 +627,7 @@
           </div>
           <button class="btn btn-primary edp-full-btn" on:click={() => push(`/exercise/${_detailSelected.id}`)}>
             <span class="material-symbols-rounded">open_in_new</span>
-            {$_('programs.full_details')}
+            {$_('exercises_page.full_details')}
           </button>
         {/if}
       {:else}
@@ -1087,7 +1087,7 @@
     }
   }
 
-  /* Match the Programs pane: a primary action gets a real touch target. */
+  /* A primary action gets a real touch target. */
   .edp-full-btn { min-height: 48px; }
 
   /* 28px was under the touch-target minimum on a device. */

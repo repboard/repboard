@@ -102,12 +102,9 @@ test('signing out in a dead zone asks before discarding what is waiting', () => 
   assert.ok(!/discards it\. Connect and try again to keep them/.test(en.sync.sign_out_waiting), 'the plural reads correctly');
 });
 
-test('cardio and starting a program are queued, editing a program is not', () => {
+test('cardio is queued', () => {
   const edits = readFileSync(new URL('../src/lib/offline-edits.js', import.meta.url), 'utf8');
   assert.match(edits, /kind: 'cardio-create'/);
-  assert.match(edits, /kind: 'program-activate'/);
-  assert.ok(edits.includes('week-cursor'), 'the week cursor is queued');
-  assert.ok(edits.includes("kind: 'program-week'"));
 });
 
 test('a change the server refuses is set aside and named, not left blocking the queue', () => {

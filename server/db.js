@@ -139,41 +139,6 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS idx_exercises_source   ON exercises(source);
 `);
 
-// ── Programs & Templates ──────────────────────────────────────────────────
-db.exec(`
-  CREATE TABLE IF NOT EXISTS programs (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    name        TEXT NOT NULL,
-    description TEXT,
-    goal        TEXT DEFAULT 'general',
-    created_by  INTEGER REFERENCES users(id) ON DELETE SET NULL,
-    visibility  TEXT DEFAULT 'private',
-    created_at  TEXT DEFAULT (datetime('now'))
-  );
-
-  CREATE TABLE IF NOT EXISTS workout_templates (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    program_id  INTEGER NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
-    name        TEXT NOT NULL,
-    day_label   TEXT,
-    order_index INTEGER DEFAULT 0,
-    exercises   TEXT DEFAULT '[]',
-    created_at  TEXT DEFAULT (datetime('now'))
-  );
-  CREATE INDEX IF NOT EXISTS idx_templates_program ON workout_templates(program_id);
-
-  CREATE TABLE IF NOT EXISTS program_assignments (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    program_id  INTEGER NOT NULL REFERENCES programs(id) ON DELETE CASCADE,
-    assigned_to INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    assigned_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
-    start_date  TEXT,
-    active      INTEGER DEFAULT 1,
-    assigned_at TEXT DEFAULT (datetime('now')),
-    UNIQUE(program_id, assigned_to)
-  );
-`);
-
 // ── Workout Log (diary) ──────────────────────────────────────────────────
 // No UNIQUE(user_id, date): multiple sessions per day are addressed by the
 // surrogate `id` (issue #76), same precedent as cardio_log below.
@@ -184,8 +149,6 @@ db.exec(`
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id     INTEGER,
     date        TEXT NOT NULL,
-    template_id INTEGER REFERENCES workout_templates(id) ON DELETE SET NULL,
-    program_id  INTEGER REFERENCES programs(id) ON DELETE SET NULL,
     name        TEXT,
     exercises   TEXT DEFAULT '[]',
     notes       TEXT,
@@ -202,13 +165,9 @@ db.exec(`
   --   'exercise'          - a workout_log exercise
   --   'set'               - a set within an exercise on a workout day
   --                         (ex_uuid = parent exercise uuid)
-  --   'template_exercise' - an exercise within a workout_template
-  --                         (date = "template:<template_id>")
-  --   'template_set'      - a set within a template exercise
-  --                         (ex_uuid = parent exercise uuid)
   -- ex_uuid uses '' (not NULL) for kinds without a parent, and workout_id
-  -- uses 0 (not NULL) for tombstone kinds not scoped to a specific
-  -- workout_log row (template_exercise/template_set) — SQLite treats NULL
+  -- uses 0 (not NULL) for a tombstone not scoped to a specific
+  -- workout_log row — SQLite treats NULL
   -- as distinct from itself inside a composite PK/UNIQUE constraint, which
   -- would silently break the INSERT-OR-IGNORE dedupe these writes rely on.
   -- workout_id scopes a tombstone to one session vs another on the same
@@ -504,33 +463,10 @@ function addColumnIfMissing(table, column, ddl) {
 db.prepare("UPDATE users SET role = 'member' WHERE role = 'trainer'").run();
 db.prepare("UPDATE invite_tokens SET role = 'member' WHERE role = 'trainer'").run();
 
-// Multi-week progression plans (issue #13). All additive — a program with
-// duration_weeks = 1 (the default) reproduces the old flat-prescription
-// behaviour, so existing programs and templates are untouched. The per-week
-// matrix itself lives inside the templates' `exercises` JSON (optional
-// `weeks[]` / `tempo` / `rest_sec` keys), which needs no schema change.
-addColumnIfMissing('programs', 'duration_weeks', 'duration_weeks INTEGER DEFAULT 1');
-// How the athlete's current plan week advances: 'sessions' (default —
-// advance once the week's prescribed number of program sessions is logged)
-// or 'calendar' (floor(days/7)+1 from start).
-addColumnIfMissing('programs', 'advance_mode', "advance_mode TEXT DEFAULT 'sessions'");
-// Behaviour past the final week: 'hold' (default — stay on the last week) or
-// 'repeat' (loop back to week 1 for repeating blocks).
-addColumnIfMissing('programs', 'on_complete', "on_complete TEXT DEFAULT 'hold'");
-// Manual week override so an athlete can repeat/regress a week. NULL = auto.
-// week_cursor_session_base captures sessions_in_program at the moment the
-// cursor was pinned, so auto-advance resumes *relative to* the pin rather
-// than freezing on it. week_cursor_pinned_at is the calendar-mode analogue:
-// the timestamp the cursor was pinned, so calendar-mode programs advance by
-// days-since-pin instead of freezing on the pinned week.
-addColumnIfMissing('program_assignments', 'week_cursor', 'week_cursor INTEGER');
-addColumnIfMissing('program_assignments', 'week_cursor_session_base', 'week_cursor_session_base INTEGER');
-addColumnIfMissing('program_assignments', 'week_cursor_pinned_at', 'week_cursor_pinned_at TEXT');
-// The plan week a logged session was performed in, stamped when the workout
-// is loaded from a multi-week program. NULL for non-programmed workouts.
-// Persisted (not derived) so a past session keeps its week after the athlete
-// advances — a logged Week 2 always reads Week 2.
-addColumnIfMissing('workout_log', 'program_week', 'program_week INTEGER');
+// RepBoard has no programs either. A database that LiftTrace made may hold
+// programs, workout_templates and program_assignments, and workout_log's
+// template_id, program_id and program_week: left as they are, unread, so
+// nothing is lost by opening it here.
 // The session's WOD: format, Rx or scaled, score (JSON, src/lib/wod.js).
 // One field, merged whole: a score means nothing without its format.
 addColumnIfMissing('workout_log', 'wod', 'wod TEXT');
@@ -572,7 +508,7 @@ addColumnIfMissing('workout_tombstones', 'workout_id', 'workout_id INTEGER NOT N
 // workout_log row per (user_id, date) — same precondition the orphan
 // user_id backfill above relies on. Must run BEFORE the UNIQUE-drop
 // rebuild below: once a date can have >1 row, "the" row for a date is
-// ambiguous. Template-kind tombstones (kind IN ('template_exercise',
+// ambiguous. LiftTrace's template-kind tombstones (kind IN ('template_exercise',
 // 'template_set')) use a synthetic date ("template:<id>") that matches no
 // workout_log row, so the subquery naturally falls back to the 0 sentinel
 // via COALESCE — no separate branch needed.
@@ -611,7 +547,7 @@ try {
     db.pragma('foreign_keys = OFF');
     try {
       const colInfo = db.prepare(`PRAGMA table_info(workout_log)`).all();
-      const baseCols = ['id', 'user_id', 'date', 'template_id', 'program_id', 'name',
+      const baseCols = ['id', 'user_id', 'date', 'name',
                         'exercises', 'notes', 'duration_min', 'completed', 'created_at'];
       const extraCols = colInfo.filter(c => !baseCols.includes(c.name));
       const extraDDL = extraCols.map(c => {
@@ -619,7 +555,7 @@ try {
         // Parens make this valid for ANY default expression, not just
         // bare literals — see the identical fix + full explanation on
         // the users-table rebuild above. This table's actual extra
-        // columns today (program_week, updated_at, deleted_at,
+        // columns today (updated_at, deleted_at,
         // session_seq) never hit the unwrapped-function-call case in
         // production, but a future column easily could.
         const dflt = c.dflt_value != null ? ` DEFAULT (${c.dflt_value})` : '';
@@ -634,8 +570,6 @@ try {
             id           INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id      INTEGER,
             date         TEXT NOT NULL,
-            template_id  INTEGER REFERENCES workout_templates(id) ON DELETE SET NULL,
-            program_id   INTEGER REFERENCES programs(id) ON DELETE SET NULL,
             name         TEXT,
             exercises    TEXT DEFAULT '[]',
             notes        TEXT,
@@ -713,9 +647,6 @@ try {
 // handlers don't have to remember.
 const SYNCABLE = [
   { table: 'exercises',         hasCreated: 'created_at',  byUser: false }, // is_global filter, not user-scoped
-  { table: 'programs',          hasCreated: 'created_at',  byUser: false },
-  { table: 'workout_templates', hasCreated: 'created_at',  byUser: false },
-  { table: 'program_assignments', hasCreated: 'assigned_at', byUser: 'assigned_to' },
   { table: 'workout_log',       hasCreated: 'created_at',  byUser: 'user_id' },
   { table: 'body_stats_log',    hasCreated: null,          byUser: 'user_id' },
   { table: 'body_stat_media',   hasCreated: 'created_at',  byUser: 'user_id' },
@@ -776,7 +707,7 @@ db.exec(`
 
 // When each field of a row last changed (lib/newer-wins.js), so an edit made
 // offline never overwrites a later one made elsewhere.
-for (const t of ['programs', 'workout_templates', 'exercises', 'workout_log', 'body_stats_log', 'user_settings']) {
+for (const t of ['exercises', 'workout_log', 'body_stats_log', 'user_settings']) {
   addColumnIfMissing(t, 'field_times', 'field_times TEXT');
 }
 
@@ -920,13 +851,12 @@ export function dedupeExercisesOnce({ force = false } = {}) {
     }
 
     const wlTouched = rewriteBlobs('workout_log', remap);
-    const wtTouched = rewriteBlobs('workout_templates', remap);
 
     if (remap.size > 0) {
       const del = db.prepare(`DELETE FROM exercises WHERE id = ?`);
       for (const dupId of remap.keys()) del.run(dupId);
       // eslint-disable-next-line no-console
-      console.log(`[db] dedupe: merged ${remap.size} duplicate exercise row(s) across ${mergedGroups} group(s); rewrote workout_log=${wlTouched}, workout_templates=${wtTouched}`);
+      console.log(`[db] dedupe: merged ${remap.size} duplicate exercise row(s) across ${mergedGroups} group(s); rewrote workout_log=${wlTouched}`);
     }
 
     db.prepare(`INSERT INTO app_config (key, value) VALUES (?, ?)
@@ -960,8 +890,8 @@ try {
 }
 
 // ── Per-entry uuid backfill (Option C — merge safety) ────────────────────
-// Every workout_log exercise and every set within it gets a stable uuid;
-// same for workout_templates exercises + sets. New writes will carry
+// Every workout_log exercise and every set within it gets a stable uuid.
+// New writes will carry
 // client-generated uuids; this one-shot pass fills in uuids on records
 // logged before uuids existed, so the merge helper has something to
 // match against.
@@ -972,7 +902,7 @@ try {
 try {
   const done = db.prepare(`SELECT value FROM app_config WHERE key = 'workout_uuid_backfill_v1'`).get();
   if (!done) {
-    let addedExercises = 0, addedSets = 0, changedWorkouts = 0, changedTemplates = 0;
+    let addedExercises = 0, addedSets = 0, changedWorkouts = 0;
     db.transaction(() => {
       // workout_log.exercises
       const wRows = db.prepare(`SELECT id, exercises FROM workout_log`).all();
@@ -992,29 +922,11 @@ try {
         }
         if (changed) { wUpd.run(JSON.stringify(exs), row.id); changedWorkouts++; }
       }
-      // workout_templates.exercises
-      const tRows = db.prepare(`SELECT id, exercises FROM workout_templates`).all();
-      const tUpd = db.prepare(`UPDATE workout_templates SET exercises = ? WHERE id = ?`);
-      for (const row of tRows) {
-        let exs;
-        try { exs = JSON.parse(row.exercises || '[]'); } catch { continue; }
-        if (!Array.isArray(exs)) continue;
-        let changed = false;
-        for (const ex of exs) {
-          if (ex && typeof ex === 'object' && !ex.uuid) { ex.uuid = randomUUID(); addedExercises++; changed = true; }
-          if (ex && Array.isArray(ex.sets)) {
-            for (const s of ex.sets) {
-              if (s && typeof s === 'object' && !s.uuid) { s.uuid = randomUUID(); addedSets++; changed = true; }
-            }
-          }
-        }
-        if (changed) { tUpd.run(JSON.stringify(exs), row.id); changedTemplates++; }
-      }
       db.prepare(`INSERT OR REPLACE INTO app_config (key, value) VALUES ('workout_uuid_backfill_v1', ?)`)
         .run(new Date().toISOString());
     })();
-    if (changedWorkouts || changedTemplates) {
-      console.log(`[db] workout uuid backfill: workouts=${changedWorkouts}, templates=${changedTemplates}, exercises+=${addedExercises}, sets+=${addedSets}`);
+    if (changedWorkouts) {
+      console.log(`[db] workout uuid backfill: workouts=${changedWorkouts}, exercises+=${addedExercises}, sets+=${addedSets}`);
     }
   }
 } catch (e) {
@@ -1023,11 +935,10 @@ try {
 
 // Deletions the sync pull has to carry (#139). Rows deleted outright on the
 // server never reached a phone's differential pull, so it kept showing
-// them: programs with their days and assignments, and also custom
-// exercises, workouts and body stats wiped by Clear Data or a replacing
+// them: custom exercises, workouts and body stats wiped by Clear Data or a replacing
 // import, and a cleared Trace chat. A trigger records each deletion,
 // cascades included, with the user it belonged to (NULL for shared rows:
-// programs and library exercises), and the pull sends it as a
+// library exercises), and the pull sends it as a
 // { id, deleted_at } row, which the app already applies. Putting a row back
 // under the same id (a backup restore) clears its record. Created on every
 // start, after the migrations above that rebuild tables and their triggers.
@@ -1046,9 +957,6 @@ if (!db.prepare('PRAGMA table_info(sync_deletions)').all().some(c => c.name === 
 }
 // table -> whose row it was (an SQL expression on OLD)
 const SYNC_DELETION_OWNER = {
-  programs:            'NULL',
-  workout_templates:   'NULL',
-  program_assignments: 'NULL',
   exercises:           'CASE WHEN OLD.is_global = 1 THEN NULL ELSE OLD.created_by END',
   workout_log:         'OLD.user_id',
   body_stats_log:      'OLD.user_id',
@@ -1056,9 +964,8 @@ const SYNC_DELETION_OWNER = {
   excused_days:        'OLD.user_id',
 };
 for (const [t, owner] of Object.entries(SYNC_DELETION_OWNER)) {
-  // The first three predate the owner column; recreate those so the
-  // definition matches (an older trigger left the owner empty, which is
-  // also what they record). A row of an account that is itself being
+  // Recreated so the definition matches (an older trigger left the owner
+  // empty). A row of an account that is itself being
   // deleted isn't recorded: there's no phone of it left to tell.
   db.exec(`
     DROP TRIGGER IF EXISTS ${t}_sync_deleted;
@@ -1094,7 +1001,7 @@ db.exec(`DELETE FROM sync_deletions WHERE deleted_at < datetime('now', '-365 day
 // longer in the table was deleted. A phone still showing it drops it on its
 // next pull, without an app update.
 try {
-  // v1 covered the program tables; v2 the rest. The owner of a row deleted
+  // v1 covered LiftTrace's program tables. The owner of a row deleted
   // before now isn't known, so these go to every device: a device holds
   // ids only from this server, so all it can drop is the deleted row.
   const backfill = (marker, tables) => {
@@ -1112,7 +1019,6 @@ try {
       db.prepare('INSERT OR REPLACE INTO app_config (key, value) VALUES (?, ?)').run(marker, new Date().toISOString());
     })();
   };
-  backfill('sync_deletions_backfill_v1', ['programs', 'workout_templates', 'program_assignments']);
   backfill('sync_deletions_backfill_v2', ['exercises', 'workout_log', 'body_stats_log', 'ai_chat_history']);
 } catch (e) {
   console.warn('[db] sync deletions backfill failed:', e?.message || e);

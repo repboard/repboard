@@ -70,8 +70,10 @@ function server() {
   return s;
 }
 
-// LiftTrace 1.5's own coaching tables.
+// LiftTrace 1.5's own coaching tables. A prescription names a program's
+// workout (scripts/lifttrace-programs.test.js has those).
 const LIFTTRACE_COACHING = `
+  CREATE TABLE workout_templates (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL);
   ALTER TABLE users ADD COLUMN trainer_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
   ALTER TABLE invite_tokens ADD COLUMN coach_id INTEGER REFERENCES users(id) ON DELETE SET NULL;
   CREATE TABLE coach_clients (

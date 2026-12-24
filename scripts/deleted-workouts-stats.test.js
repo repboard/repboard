@@ -27,19 +27,6 @@ test('get_workout returns hold times for timed sets', () => {
   assert.match(src, /set_type: ex\.set_type \?\? null/);
 });
 
-// Multi-line queries: the filter must sit within the same statement.
-for (const file of [
-  '../server/routes/programs.js', '../server/lib/mcp/tools/get-active-program.js',
-  '../src/lib/api-native.js',
-]) {
-  test(`${file.split('/').pop()} program counts skip deleted workouts`, () => {
-    const src = read(file);
-    const idx = [...src.matchAll(/FROM workout_log wl/g)].map(m => m.index);
-    assert.ok(idx.length > 0);
-    for (const i of idx) assert.match(src.slice(i, i + 400), /wl\.deleted_at IS NULL/, file);
-  });
-}
-
 test('an MCP write never brings a deleted workout back', () => {
   const src = read('../server/lib/mcp/_workout-write.js');
   assert.doesNotMatch(src, /deleted_at=NULL/);

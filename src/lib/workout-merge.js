@@ -7,8 +7,8 @@ const randomUUID = () => globalThis.crypto?.randomUUID?.()
     return (c === 'x' ? r : ((r & 0x3) | 0x8)).toString(16);
   });
 
-// Per-entry merge for workout exercises + sets, program templates, and
-// body-stat keys. Mirrors NutriTrace's server/lib/diary-merge.js
+// Per-entry merge for workout exercises + sets, and body-stat
+// keys. Mirrors NutriTrace's server/lib/diary-merge.js
 // (landed 2026-08-11 as commit 33dd812 on nutritrace dev) — same class
 // of bug, same fix: prior implementation of PUT /api/workout/:date and
 // POST /api/sync/push blob-replaced the exercises array wholesale, so

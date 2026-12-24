@@ -1,8 +1,7 @@
 /**
  * An exercise's history: every live workout it's in, newest first, with that
  * workout's sets of it. GET /api/workout/history/:exerciseId answers with
- * this, and start_program_workout reads it for last session's weights, the
- * way the Diary's Load Workout reads that route (issue #140).
+ * this, and so does the Diary's Load Workout for last session's weights.
  */
 import db from '../db.js';
 import { linkRowNames } from './exercise-names.js';

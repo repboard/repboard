@@ -109,12 +109,21 @@ export function bulkSet(settingsObj) {
   }
 }
 
+/** This device's time zone, so the server counts streaks and times reminders
+ *  by the account's own day (server/lib/user-zone.js). */
+function _zoneQuery() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return tz ? `?tz=${encodeURIComponent(tz)}` : '';
+  } catch { return ''; }
+}
+
 export async function loadServerSettings() {
   // Everyone's defaults too (from nutritrace#326): not awaited, nothing waits on them.
   loadInstanceDefaults();
   if (!_isLoggedIn()) return;
   try {
-    const res = await fetch('/api/settings', { credentials: 'include' });
+    const res = await fetch(`/api/settings${_zoneQuery()}`, { credentials: 'include' });
     if (!res.ok) return;
     const serverSettings = await res.json();
     // On Android, a change made offline is still queued for the server,

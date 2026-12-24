@@ -7,8 +7,8 @@
  * form, fetch() with mode 'no-cors', a file upload). In Chromium against the
  * real servers, a page on any site made a server with no accounts create a
  * backup and store an upload, and on LiftTrace a page on the same site (a
- * subdomain, the same host on another port) did that and stopped the
- * signed-in person's program, with their cookie. Now the browser's own
+ * subdomain, the same host on another port) did that with the signed-in
+ * person's cookie. Now the browser's own
  * headers decide: Sec-Fetch-Site same-origin or none, or an Origin that is
  * the app's own address, its WebView or PUBLIC_URL, or no browser headers
  * at all (the watch, MCP, scripts, other servers).
@@ -221,10 +221,9 @@ async function signIn(srv) {
   const csrf = me.json?.csrf ? { 'x-csrf-token': me.json.csrf } : {};
   return { cookie, csrf, own: { cookie, ...csrf, 'sec-fetch-site': 'same-origin', origin: `https://${HOST}` } };
 }
-let victim = null;
 
 test('signed in: a page on another address can\'t use the sign-in cookie to write', { skip: !ready }, async () => {
-  victim = await signIn(accounts);
+  const victim = await signIn(accounts);
   const { cookie, csrf } = victim;
   const b0 = backups(accounts), u0 = uploads(accounts);
   for (const [h, what] of ATTACKS) {
@@ -306,20 +305,4 @@ test('server/index.js refuses cross-site changes before any route, with the WebV
   assert.ok(routes.length > 10);
   for (const m of routes) assert.ok(at < m.index, `the check comes before ${src.slice(m.index, m.index + 50)}`);
   assert.doesNotMatch(src, /^app\.(post|put|patch|delete|all)\(/m, 'no route outside the router');
-});
-
-test('LiftTrace, signed in: a same-site page can\'t stop the person\'s program', { skip: !ready }, async () => {
-  const v = victim || await signIn(accounts);
-  const prog = await ask(accounts, { path: '/api/programs', headers: { ...v.own, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Victim plan' }) });
-  assert.equal(prog.status, 200, prog.text);
-  assert.equal((await ask(accounts, { path: `/api/programs/${prog.json.id}/activate`, headers: v.own })).status, 200);
-  const active = async () => (await ask(accounts, { method: 'GET', path: '/api/programs', headers: { cookie: v.cookie } })).json.filter((p) => p.is_active).map((p) => p.id);
-  assert.deepEqual(await active(), [prog.json.id]);
-  for (const [h, what] of ATTACKS) {
-    const r = await ask(accounts, { path: '/api/programs/deactivate', headers: { ...FORM, cookie: v.cookie, ...h }, body: 'x=1' });
-    assert.equal(r.status, 403, what);
-    assert.deepEqual(await active(), [prog.json.id], `${what}: the program is still active`);
-  }
-  assert.equal((await ask(accounts, { path: '/api/programs/deactivate', headers: v.own })).status, 200, 'the person\'s own page');
-  assert.deepEqual(await active(), []);
 });

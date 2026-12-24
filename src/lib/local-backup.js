@@ -39,9 +39,6 @@ const TABLES = [
   'app_config',
   'ai_chat_history',
   'exercises',
-  'programs',
-  'workout_templates',
-  'program_assignments',
   'workout_log',
   'body_stats_log',
   // Excused days (issue #121). A backup from before them has none, and a
@@ -166,8 +163,13 @@ export async function importBackup(jsonOrText) {
   }
   for (const t of TABLES) {
     const rows = data.tables[t] || [];
+    // Only the columns this app has: a LiftTrace backup's workouts also name
+    // their program, and one unknown column would lose the whole row.
+    let known = null;
+    try { known = new Set((await dbQuery(`PRAGMA table_info(${t})`, [])).map(c => c.name)); } catch {}
     for (const row of rows) {
-      const cols = Object.keys(row);
+      const cols = Object.keys(row).filter(c => !known?.size || known.has(c));
+      if (!cols.length) continue;
       const placeholders = cols.map(() => '?').join(', ');
       const vals = cols.map(c => row[c] == null ? null : (typeof row[c] === 'object' ? JSON.stringify(row[c]) : row[c]));
       try {

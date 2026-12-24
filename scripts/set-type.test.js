@@ -132,10 +132,6 @@ test('the live mask shows m:ss as digits are typed, and agrees with the parser',
 
 test('every duration field uses the timer-style mask', () => {
   assert.match(read('../src/components/diary/SetRow.svelte'), /durationStr = maskDurationInput\(durationStr\)/);
-  assert.match(read('../src/components/programs/TemplateSpecRow.svelte'), /maskDurationInput\(e\.target\.value\)/);
-  const editor = read('../src/routes/WorkoutEditor.svelte');
-  assert.equal((editor.match(/maskDurationInput\(e\.target\.value\)/g) || []).length, 2,
-    'both the superset and standalone uniform duration fields');
 });
 
 test('fmtSetDuration and fmtSetLabel render holds as time, lifts unchanged', () => {
@@ -288,18 +284,6 @@ test('the pr.set webhook reports hold records', () => {
     'a plank-only save must be able to raise pr.set');
 });
 
-test('templates prescribe a real duration field through the weeks matrix', () => {
-  const editor = read('../src/routes/WorkoutEditor.svelte');
-  assert.match(editor, /duration: 'target_duration'/);
-  assert.match(editor, /'weight', 'duration', 'distance', 'calories', 'tempo'/);
-  // The prescription counts as data, so an existing "Plank 60 reps" template
-  // is not flipped to Time by the name default.
-  assert.match(editor, /const prescribed = ex\.set_specs\?\.length/);
-  // The Diary's Load Workout plans through planned-workout.js (issue #140).
-  assert.match(read('../src/lib/planned-workout.js'), /duration: w\.duration \?\? base\.duration/);
-  assert.match(read('../src/routes/Diary.svelte'), /buildPlannedExercises\(exs, \{/);
-});
-
 test('Trace can log and read timed sets', () => {
   const tools = read('../src/lib/aiTools.js');
   assert.match(tools, /duration_sec:\s+\{ type: 'integer'/);
@@ -334,11 +318,10 @@ test('Garmin FIT import keeps the per-set duration instead of dropping it', () =
 });
 
 test('auto warm-ups never ramp a timed exercise', () => {
-  // Planned in planned-workout.js for the Diary, Trace and the server (issue #140).
-  const plan = read('../src/lib/planned-workout.js');
-  const block = plan.slice(plan.indexOf('if (!autoWarmups) return exercises;'));
-  assert.match(block.slice(0, 600), /\['time', 'distance', 'calories'\]\.includes\(ex\.set_type\)/);
-  assert.match(read('../src/routes/Diary.svelte'), /autoWarmups: \$autoGenerateWarmups,/);
+  const diary = read('../src/routes/Diary.svelte');
+  const quick = diary.slice(diary.indexOf('async function quickLoad'), diary.indexOf('// ── Exercise management'));
+  assert.match(quick, /if \(\$autoGenerateWarmups && !warmups\.length && !\[\.\.\.\(ex\.sets \|\| \[\]\), \.\.\.sets\]\.some\(s => setKind\(ex, s\) !== 'reps'\)\)/);
+  assert.match(quick, /warmups\.push\(\.\.\.generateWarmupSets\(sets\[0\]\?\.weight, \$weightUnit\)\);/);
 });
 
 test('muscle balance volume skips holds on server and Android', () => {
@@ -362,9 +345,4 @@ test('Trace get_prs reports hold records instead of filtering them out', () => {
   assert.match(fn.slice(0, 2400), /\(r\.maxDuration \|\| 0\) > 0/);
   assert.match(fn.slice(0, 2400), /longest_hold_sec: r\.maxDuration/);
   assert.match(tools.slice(tools.indexOf('async function _getPrs')).slice(0, 600), /\.filter\(r => _prKind\(r\)\)/);
-});
-
-test('program detail shows a timed exercise\'s target time', () => {
-  const pd = read('../src/routes/ProgramDetail.svelte');
-  assert.match(pd, /ex\.set_type === 'time'\}\{fmtSetDuration\(parseDuration\(ex\.target_duration\)\)/);
 });

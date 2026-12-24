@@ -236,7 +236,7 @@ test('the reply to a queued save looks like the route\'s own', () => {
   assert.equal(queuedWorkoutReply(null, { exercises: [] }, -99).workout.id, -99);
 });
 
-// ── Cardio and picking a program, away from wifi ────────────────────
+// ── Cardio, away from wifi ──────────────────────────────────────────
 
 test('cardio is queued, and its id paths are not confused with its date paths', () => {
   assert.equal(writeOp('POST', '/api/cardio', { date: '2026-09-20' }).kind, 'cardio-create');
@@ -278,20 +278,6 @@ test('a run logged and then removed offline never goes up', () => {
   ];
   assert.deepEqual(collapseOps(ops), []);
   assert.deepEqual(sentSeqs(ops, []).sort(), [1, 2]);
-});
-
-test('starting a program offline is one decision, not a pile of them', () => {
-  assert.equal(writeOp('POST', '/api/programs/4/activate', {}).key, 'program:active');
-  assert.equal(writeOp('POST', '/api/programs/deactivate', {}).key, 'program:active');
-  assert.equal(writeOp('POST', '/api/programs/4/week-cursor', { week: 2 }).key, 'program:4:week');
-  // Editing a program still needs the server.
-  assert.equal(writeOp('PUT', '/api/programs/4', {}), null);
-  assert.equal(writeOp('POST', '/api/programs', {}), null);
-  // Switching programs twice sends only where you ended up.
-  const ops = [op(1, 'POST', '/api/programs/4/activate', {}), op(2, 'POST', '/api/programs/7/activate', {})];
-  const sent = collapseOps(ops);
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].path, '/api/programs/7/activate');
 });
 
 test('a refused change is described in words its author would use', () => {
@@ -357,7 +343,6 @@ test('a queued answer is shaped like the route it stands in for', () => {
   const run = queuedReply({ kind: 'cardio-create' }, { activity: 'Run' }, -3);
   assert.equal(run.id, -3);
   assert.equal(run.activity, 'Run');
-  assert.equal(queuedReply({ kind: 'program-activate' }, null, null).ok, true);
 });
 
 test('a progress photo taken offline is on the timeline while it waits', () => {

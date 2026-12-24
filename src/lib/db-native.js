@@ -169,66 +169,16 @@ async function _createSchema(db) {
     CREATE INDEX IF NOT EXISTS idx_exercises_category ON exercises(category);
     CREATE INDEX IF NOT EXISTS idx_exercises_source   ON exercises(source);
 
-    -- ── Programs & Templates ───────────────────────────────────────────
-    CREATE TABLE IF NOT EXISTS programs (
-      id          INTEGER PRIMARY KEY AUTOINCREMENT,
-      name        TEXT NOT NULL,
-      description TEXT,
-      goal        TEXT DEFAULT 'general',
-      created_by  INTEGER,
-      visibility  TEXT DEFAULT 'private',
-      duration_weeks INTEGER DEFAULT 1,
-      advance_mode   TEXT DEFAULT 'sessions',
-      on_complete    TEXT DEFAULT 'hold',
-      created_at  TEXT DEFAULT (datetime('now')),
-      updated_at  TEXT DEFAULT (datetime('now')),
-      deleted_at  TEXT,
-      sync_state  TEXT DEFAULT 'clean'
-    );
-
-    CREATE TABLE IF NOT EXISTS workout_templates (
-      id          INTEGER PRIMARY KEY AUTOINCREMENT,
-      program_id  INTEGER NOT NULL,
-      name        TEXT NOT NULL,
-      day_label   TEXT,
-      order_index INTEGER DEFAULT 0,
-      exercises   TEXT DEFAULT '[]',
-      created_at  TEXT DEFAULT (datetime('now')),
-      updated_at  TEXT DEFAULT (datetime('now')),
-      deleted_at  TEXT,
-      sync_state  TEXT DEFAULT 'clean'
-    );
-    CREATE INDEX IF NOT EXISTS idx_templates_program ON workout_templates(program_id);
-
-    CREATE TABLE IF NOT EXISTS program_assignments (
-      id          INTEGER PRIMARY KEY AUTOINCREMENT,
-      program_id  INTEGER NOT NULL,
-      assigned_to INTEGER NOT NULL,
-      assigned_by INTEGER,
-      start_date  TEXT,
-      active      INTEGER DEFAULT 1,
-      week_cursor              INTEGER,
-      week_cursor_session_base INTEGER,
-      week_cursor_pinned_at    TEXT,
-      assigned_at TEXT DEFAULT (datetime('now')),
-      updated_at  TEXT DEFAULT (datetime('now')),
-      deleted_at  TEXT,
-      UNIQUE(program_id, assigned_to)
-    );
-
     -- ── Diary / workout log ────────────────────────────────────────────
     CREATE TABLE IF NOT EXISTS workout_log (
       id           INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id      INTEGER,
       date         TEXT NOT NULL,
-      template_id  INTEGER,
-      program_id   INTEGER,
       name         TEXT,
       exercises    TEXT DEFAULT '[]',
       notes        TEXT,
       duration_min REAL,
       completed    INTEGER DEFAULT 0,
-      program_week INTEGER,
       created_at   TEXT DEFAULT (datetime('now')),
       updated_at   TEXT DEFAULT (datetime('now')),
       deleted_at   TEXT,
@@ -352,27 +302,13 @@ async function _createSchema(db) {
   // Each ALTER is wrapped in try/catch: "duplicate column" on a fresh
   // install is harmless (the column was just created by CREATE TABLE).
   //
-  // Why this matters: sync.js _applyAssignments writes `updated_at` +
-  // `deleted_at`; _applyChat writes `updated_at`. Without these columns,
-  // those INSERTs throw `no such column`, the throw bubbles up through
-  // pullSnapshot, and the rest of the apply chain (workouts, body stats,
-  // settings, chat) never runs AND sync_meta never gets the watermark
-  // written — so every subsequent pull re-fetches the whole world but
-  // hits the same throw again. Symptom: programs / exercises / templates
-  // populated, workout_log + body_stats_log empty, sync_meta empty.
+  // Why this matters: sync.js _applyChat writes `updated_at`. Without the
+  // column that INSERT throws `no such column`, the throw bubbles up through
+  // pullSnapshot, the rest of the apply chain never runs AND sync_meta never
+  // gets the watermark written, so every later pull re-fetches the whole
+  // world and hits the same throw again.
   const _alters = [
-    `ALTER TABLE program_assignments ADD COLUMN updated_at TEXT DEFAULT (datetime('now'))`,
-    `ALTER TABLE program_assignments ADD COLUMN deleted_at TEXT`,
     `ALTER TABLE ai_chat_history     ADD COLUMN updated_at TEXT DEFAULT (datetime('now'))`,
-    // Multi-week progression (issue #13). Additive columns that existing
-    // local databases won't have from their original CREATE TABLE.
-    `ALTER TABLE programs            ADD COLUMN duration_weeks INTEGER DEFAULT 1`,
-    `ALTER TABLE programs            ADD COLUMN advance_mode TEXT DEFAULT 'sessions'`,
-    `ALTER TABLE programs            ADD COLUMN on_complete TEXT DEFAULT 'hold'`,
-    `ALTER TABLE program_assignments ADD COLUMN week_cursor INTEGER`,
-    `ALTER TABLE program_assignments ADD COLUMN week_cursor_session_base INTEGER`,
-    `ALTER TABLE program_assignments ADD COLUMN week_cursor_pinned_at TEXT`,
-    `ALTER TABLE workout_log         ADD COLUMN program_week INTEGER`,
     // Library-level load_type default (issue #24).
     `ALTER TABLE exercises           ADD COLUMN load_type TEXT DEFAULT NULL`,
     // Library-level set type (issue #89).
@@ -453,12 +389,12 @@ async function _migrateMultiSession(db) {
       await _backupDbFile('pre-workout-log-rebuild');
       // Dynamic column preservation (mirrors the server-side recipe
       // exactly, verified there against real production data): anything
-      // beyond the schema's original columns — program_week, updated_at,
+      // beyond the schema's original columns — updated_at,
       // deleted_at, sync_state, session_seq — gets carried through
       // without hardcoding, so this rebuild can't silently drop a column
       // added by an earlier or later migration.
       const colInfo = await db.query(`PRAGMA table_info(workout_log)`, []);
-      const baseCols = ['id', 'user_id', 'date', 'template_id', 'program_id', 'name',
+      const baseCols = ['id', 'user_id', 'date', 'name',
                         'exercises', 'notes', 'duration_min', 'completed', 'created_at'];
       const extraCols = (colInfo?.values || []).filter(c => !baseCols.includes(c.name));
       const extraDDL = extraCols.map(c => {
@@ -478,16 +414,11 @@ async function _migrateMultiSession(db) {
       const allCols = baseCols.concat(extraCols.map(c => c.name));
       const colList = allCols.join(', ');
 
-      // No REFERENCES clauses here, matching the native table's original
-      // definition above — unlike the server schema, this mirror never
-      // declared FK constraints on template_id/program_id.
       await db.execute(`
         CREATE TABLE workout_log_new (
           id           INTEGER PRIMARY KEY AUTOINCREMENT,
           user_id      INTEGER,
           date         TEXT NOT NULL,
-          template_id  INTEGER,
-          program_id   INTEGER,
           name         TEXT,
           exercises    TEXT DEFAULT '[]',
           notes        TEXT,
@@ -654,7 +585,7 @@ export async function dbCountUnsynced() {
     } catch { /* counted anyway */ }
   }
   let total = queue.length;
-  for (const t of ['programs', 'workout_templates', 'exercises', 'workout_log', 'body_stats_log']) {
+  for (const t of ['exercises', 'workout_log', 'body_stats_log']) {
     const dated = t === 'workout_log' || t === 'body_stats_log';
     for (const r of await dbQuery(`SELECT id${dated ? ', date' : ''} FROM ${t} WHERE sync_state = 'pending' AND deleted_at IS NULL`, [])) {
       if (!ids.has(Number(r.id)) && !(dated && dates.has(r.date))) total++;
@@ -675,7 +606,7 @@ export async function dbCountUnsynced() {
 /** Drop every row the phone holds for the account, the queue and the pull
  *  cursor, so the next sync fills it from the account now signed in.
  *  One-time markers in sync_meta (migrations) stay. */
-const CLEARED_TABLES = ['exercises', 'programs', 'workout_templates', 'program_assignments', 'workout_log',
+const CLEARED_TABLES = ['exercises', 'workout_log',
   'workout_tombstones', 'body_stats_log', 'cardio_log', 'excused_days', 'ai_chat_history',
   'user_settings', 'sync_queue', 'row_origin', 'id_remap'];
 export async function dbClearUserData() {

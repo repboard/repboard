@@ -12,8 +12,8 @@
  * The mutator callback receives the day's CURRENT exercises array
  * (uuid-stamped) and returns the desired next array — most MCP tools
  * find-or-append one exercise/set, not replace the whole thing. Every
- * other workout_log column (name, notes, duration_min, template_id,
- * program_id, program_week, completed) passes through unchanged; no
+ * other workout_log column (name, notes, duration_min,
+ * completed) passes through unchanged; no
  * current MCP tool needs to touch them, and narrowing the write surface
  * to exercises-only is the safer default.
  */

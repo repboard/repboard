@@ -1,7 +1,7 @@
 /**
- * Exercises saved by name only (the starter programs', #171) read as the
- * library exercise of that name, wherever a workout is read: history,
- * statistics, records, the weekly summary and starting a program's day.
+ * Exercises saved by name only read as the library exercise of that
+ * name, wherever a workout is read: history, statistics, records and the
+ * weekly summary. LiftTrace's starter programs logged them that way.
  * The rule is planned-workout.js's nameIndex, over the library as the
  * account sees it.
  */

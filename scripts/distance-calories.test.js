@@ -117,14 +117,12 @@ test('a built-in turned distance never changes an exercise already logged with r
   assert.equal(S(undefined, 'distance', null, 'Rowing'), 'distance', 'an explicit library type still applies');
 });
 
-test('the Diary and the program editor decide by history, even with Auto-Fill off', () => {
+test('the Diary decides by history, even with Auto-Fill off', () => {
   const diary = read('../src/routes/Diary.svelte');
   assert.match(diary, /const lastEntry = await lastEntryForType\(ex\.id\);/);
   assert.match(diary, /ex\.set_type, remembered, ex\.name, lastEntry\?\.set_type\);/);
   assert.match(diary, /\{ before: `\$\{\$currentDate\}~` \}/, 'an earlier workout today counts');
   assert.match(diary, /\} catch \{ return undefined; \}/, 'an unread history is not an empty one');
-  const editor = read('../src/routes/WorkoutEditor.svelte');
-  assert.match(editor, /ex\.set_type, remembered, ex\.name, last\?\.set_type\);/);
   assert.match(read('../src/components/diary/ExerciseCard.svelte'), /lastSession\?\.sets \|\| null,\s*lastSession\?\.set_type \|\| null,/);
 });
 
@@ -208,23 +206,6 @@ test('PR badge and celebration: longest distance, most calories, heaviest load',
   const b = prSets.newBests();
   prSets.absorbSet(b, { set_type: 'distance' }, { completed: true, distance_m: 500, weight: 50 });
   assert.deepEqual([b.weight, b.reps, b.distance, b.distanceLoad], [0, 0, 500, 50]);
-});
-
-// ── Programs ────────────────────────────────────────────────────────────
-
-test('a program prescribes distance in its unit and calories, filled into the sets', () => {
-  const [row, bike, sled] = planned.buildPlannedExercises([
-    { exercise_id: 1, set_type: 'distance', distance_unit: 'km', target_sets: 2, target_distance: '2' },
-    { exercise_id: 2, set_type: 'calories', set_specs: [{ calories: '15' }, { calories: '20', weight: '' }] },
-    { exercise_id: 3, set_type: 'distance', target_sets: 1, target_distance: '40', target_weight: '90' },
-  ], { weightUnit: 'lbs', autoWarmups: true });
-  assert.deepEqual(row.sets.map(s => s.distance_m), [2000, 2000]);
-  assert.deepEqual(bike.sets.map(s => s.calories), [15, 20]);
-  assert.equal(sled.sets[0].distance_m, 36.576, 'no unit on the entry: yards for a pounds account');
-  assert.equal(sled.sets.filter(s => s.warmup).length, 0, 'no warm-up ramp for a sled push');
-  const { sets } = planned.logIntoSets(row.sets, { distance_m: 2100, completed: true }, {});
-  assert.deepEqual([sets[0].distance_m, sets[0].completed], [2100, true]);
-  assert.equal(read('../server/lib/planned-workout.js'), read('../src/lib/planned-workout.js'), 'server and app plan alike');
 });
 
 // ── Export and import ───────────────────────────────────────────────────
@@ -457,19 +438,6 @@ test('REST log_set takes distance_m and calories, keeps kinds apart, and records
   const progress = await mcp('get_exercise_progress', { exercise_name: 'Erg Row', start: D1, end: D2 });
   const body = JSON.parse(progress.content[0].text);
   assert.deepEqual(body.progress.map(p => p.max_distance_m), [500, 750]);
-});
-
-test('a program day prescribes distance and the API fills it', opts, async () => {
-  const prog = await app('POST', '/api/programs', { name: 'Engine' });
-  const day = await app('POST', '/api/templates', { program_id: prog.id, name: 'Intervals', exercises: [
-    { exercise_id: ex.ski, exercise_name: 'Ski Intervals', set_type: 'distance', distance_unit: 'km', target_sets: 3, target_distance: '0.5' },
-  ] });
-  await app('POST', `/api/programs/${prog.id}/activate`);
-  const D = '2026-11-04';
-  const w = (await rest('POST', `/workouts/${D}/start`, { template_id: day.id })).data;
-  assert.deepEqual(w.exercises[0].sets.map(s => s.distance_m), [500, 500, 500]);
-  const filled = (await rest('POST', `/workouts/${D}/sets`, { exercise_id: ex.ski, distance_m: 520 })).data;
-  assert.deepEqual([filled.filled_planned_set, filled.logged_set.distance_m, filled.sets_on_exercise], [true, 520, 3]);
 });
 
 test('an older app saving the day back keeps every distance set as it was', opts, async () => {

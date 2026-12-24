@@ -63,8 +63,8 @@ test('assertSafeUrl is re-checked inside the retry loop, not just once before it
   assert.ok(assertIdx >= 0 && sendIdx >= 0 && assertIdx < sendIdx, 'assertSafeUrl should run immediately before sendWebhookRequest on each attempt');
 });
 
-test('the four known events are all registered with descriptions', () => {
-  for (const event of ['workout.completed', 'body_stat.logged', 'pr.set', 'program.advanced']) {
+test('the three known events are all registered with descriptions', () => {
+  for (const event of ['workout.completed', 'body_stat.logged', 'pr.set']) {
     assert.match(libJs, new RegExp(`'${event.replace('.', '\\.')}'`));
   }
 });
@@ -91,27 +91,23 @@ test('a test-delivery endpoint exists so a webhook can be verified without waiti
   assert.match(libJs, /export async function sendTestWebhook/);
 });
 
-test('workout.js dispatches workout.completed and program.advanced, and pr.set through log-webhooks.js', () => {
+test('workout.js dispatches workout.completed, and pr.set through log-webhooks.js', () => {
   assert.match(workoutJs, /import \{ dispatchWebhookEvent \} from '\.\.\/lib\/webhooks\.js'/);
   assert.match(workoutJs, /dispatchWebhookEvent\(userId, 'workout\.completed'/);
-  assert.match(workoutJs, /dispatchWebhookEvent\(userId, 'program\.advanced'/);
   assert.match(workoutJs, /import \{ isHistoryUpload, recordsBeforeSave, sendNewRecords \} from '\.\.\/lib\/log-webhooks\.js'/);
   assert.match(workoutJs, /sendNewRecords\(userId, date, _recordsBefore\)/);
   assert.match(logWebhooksJs, /dispatchWebhookEvent\(userId, 'pr\.set'/);
 });
 
 test('workout.js dispatch calls are wrapped so a webhook failure cannot block the save', () => {
-  // Each of the 3 dispatchWebhookEvent( call sites in workout.js should
-  // be paired with the same "never let a webhook failure block the
-  // save" catch comment, whether the call is inline on one line
-  // (workout.completed, pr.set) or spread across several (program.
-  // advanced, which needs a nested if before the call). A crude but
-  // effective regression guard against someone hoisting a call out of
-  // its try/catch later.
+  // Each dispatchWebhookEvent( call site in workout.js should be paired
+  // with the same "never let a webhook failure block the save" catch
+  // comment. A crude but effective regression guard against someone
+  // hoisting a call out of its try/catch later.
   const dispatchCount = (workoutJs.match(/dispatchWebhookEvent\(/g) || []).length;
   const guardCatchCount = (workoutJs.match(/catch \(e\) \{ \/\* never let a webhook failure block the save \*\/ \}/g) || []).length;
-  assert.equal(dispatchCount, 2, 'expected exactly 2 dispatchWebhookEvent call sites in workout.js (pr.set is in log-webhooks.js)');
-  assert.equal(guardCatchCount, 2, 'expected each dispatchWebhookEvent call site to have a matching never-block-the-save catch');
+  assert.equal(dispatchCount, 1, 'expected exactly 1 dispatchWebhookEvent call site in workout.js (pr.set is in log-webhooks.js)');
+  assert.equal(guardCatchCount, 1, 'expected each dispatchWebhookEvent call site to have a matching never-block-the-save catch');
 });
 
 test('log-webhooks.js never lets a webhook failure out to the save', () => {

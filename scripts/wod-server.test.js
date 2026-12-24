@@ -106,5 +106,5 @@ test('the backup restores it, and the image and the Diary carry it', () => {
   const store = read('../src/stores/workout.js');
   assert.match(store, /const _DETAILS = \[[^\]]*'wod'/);
   assert.match(store, /wod: client\.wod \?\? current\.wod/);
-  assert.match(read('../src/lib/offline-api.js'), /'template_id', 'wod'\]/);
+  assert.match(read('../src/lib/offline-api.js'), /'wod'\]/);
 });

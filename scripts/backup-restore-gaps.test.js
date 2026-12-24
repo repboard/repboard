@@ -151,13 +151,9 @@ test('every row a device pulls that the restore took away is sent as gone', { sk
   await S.ok('lifter', 'PUT', '/api/workout/2026-04-10', { name: 'After Day', exercises: [ex('ga', ['gs'])] });
   const made = S.sql((d) => {
     const ins = (sql, ...a) => d.prepare(sql).run(...a).lastInsertRowid;
-    const prog = ins('INSERT INTO programs (name, created_by) VALUES (?, ?)', 'After Program', u);
     return {
       workout_log: d.prepare(`SELECT id FROM workout_log WHERE date = '2026-04-10'`).get().id,
       exercises: ins('INSERT INTO exercises (name, is_global, created_by) VALUES (?, 0, ?)', 'After Curl', u),
-      programs: prog,
-      workout_templates: ins('INSERT INTO workout_templates (program_id, name, exercises) VALUES (?, ?, ?)', prog, 'After Day', '[]'),
-      program_assignments: ins('INSERT INTO program_assignments (program_id, assigned_to, assigned_by) VALUES (?, ?, ?)', prog, u, u),
       body_stats_log: ins('INSERT INTO body_stats_log (user_id, date, stats) VALUES (?, ?, ?)', u, '2026-04-10', '{"weight":81}'),
       ai_chat_history: ins('INSERT INTO ai_chat_history (user_id, role, content) VALUES (?, ?, ?)', u, 'user', 'after'),
       excused_days: ins(`INSERT INTO excused_days (user_id, date, reason) VALUES (?, '2026-04-11', 'sick')`, u),
@@ -224,7 +220,7 @@ test('a backup from before these columns restores', { skip }, async () => {
 const NOT_BACKED_UP = new Set(['oauth_state', 'sync_deletions', 'create_keys', 'user_email_changes', 'oidc_link_grants']);
 const NOT_RESTORED = new Set([...NOT_BACKED_UP, 'password_reset_tokens']);
 const LEFT_TO_TRIGGER = {
-  updated_at: ['ai_chat_history', 'body_stats_log', 'excused_days', 'exercises', 'program_assignments', 'programs', 'user_settings', 'workout_log', 'workout_templates', 'body_stat_media', 'set_media'],
+  updated_at: ['ai_chat_history', 'body_stats_log', 'excused_days', 'exercises', 'user_settings', 'workout_log', 'body_stat_media', 'set_media'],
   session_version: ['users'],
 };
 test('every table is backed up and every column restored', { skip }, async () => {

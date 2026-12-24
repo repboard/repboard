@@ -296,10 +296,8 @@ function _serverNow(at = Date.now()) {
   return new Date(at + off).toISOString();
 }
 const _EDIT_FIELDS = [
-  [/^\/api\/programs\/\d+$/, ['name', 'description', 'goal', 'visibility', 'duration_weeks', 'advance_mode', 'on_complete']],
-  [/^\/api\/templates\/\d+$/, ['name', 'day_label']],
   [/^\/api\/exercises\/\d+$/, ['name', 'category', 'primary_muscles', 'secondary_muscles', 'equipment', 'instructions', 'tips', 'img_url', 'gif_url', 'video_url', 'load_type', 'set_type']],
-  [/^\/api\/workout\/\d{4}-\d{2}-\d{2}$/, ['name', 'notes', 'duration_min', 'completed', 'program_week', 'program_id', 'template_id', 'wod']],
+  [/^\/api\/workout\/\d{4}-\d{2}-\d{2}$/, ['name', 'notes', 'duration_min', 'completed', 'wod']],
 ];
 const _norm = (v) => {
   if (v === undefined || v === '') v = null;
@@ -768,10 +766,8 @@ async function _forgetTouched(sent) {
     if (op.kind?.startsWith('workout')) { prefixes.add('/api/workout'); prefixes.add('/api/stats'); }
     if (op.kind?.startsWith('cardio')) prefixes.add('/api/cardio');
     if (op.kind?.startsWith('exercise')) prefixes.add('/api/exercises');
-    if (op.kind?.startsWith('program')) prefixes.add('/api/programs');
     if (op.kind === 'body-stats') prefixes.add('/api/body-stats');
-    // An excused day pauses a calendar program (#121): its week changes too.
-    if (op.kind?.startsWith('excused')) { prefixes.add('/api/excused-days'); prefixes.add('/api/programs'); }
+    if (op.kind?.startsWith('excused')) prefixes.add('/api/excused-days');
     if (op.kind?.startsWith('photo')) prefixes.add('/api/body-stats');
     if (op.kind === 'setting') prefixes.add('/api/settings');
     if (op.kind === 'profile') prefixes.add('/api/auth/me');

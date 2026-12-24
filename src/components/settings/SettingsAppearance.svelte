@@ -33,7 +33,6 @@
   $: START_PAGES = [
     { value: '/',           label: $_('settings_appearance.start_diary')      },
     { value: '/exercises',  label: $_('settings_appearance.start_exercises')  },
-    { value: '/programs',   label: $_('settings_appearance.start_programs')   },
     { value: '/statistics', label: $_('settings_appearance.start_statistics') },
     { value: '/settings',   label: $_('settings_appearance.start_settings')   },
   ];
