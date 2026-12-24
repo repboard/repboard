@@ -901,6 +901,7 @@
   },
   "exercise_detail": {
     "deleted":               "Exercise deleted",
+    "rep_maxes":            "Rep Maxes",
     "top_set_over_time":     "Top Set Over Time",
     "longest_hold_over_time": "Longest Hold Over Time",
     "longest_distance_over_time": "Longest Distance Over Time",

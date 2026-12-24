@@ -769,6 +769,7 @@
   },
   "exercise_detail": {
     "deleted": "动作已删除",
+    "rep_maxes": "次数最大重量",
     "top_set_over_time": "最佳组随时间变化",
     "longest_hold_over_time": "最长保持随时间变化",
     "similar_exercises": "相似动作",

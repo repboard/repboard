@@ -10,6 +10,8 @@
  * Used by stats.js, trainer.js, scheduler.js so the server reports the
  * same volume the client renders.
  */
+import { foldRepMax } from '../../src/lib/rep-max.js';
+
 export function setVolume(set, loadType = 'bilateral') {
   if (!set) return 0;
   const w = Number(set.weight) || 0;
@@ -147,7 +149,7 @@ export function setReps(set) {
  */
 export function newRecord(name) {
   return {
-    name, maxWeight: 0, date: '', e1rm: 0,
+    name, maxWeight: 0, date: '', e1rm: 0, repMax: {},
     maxDuration: 0, maxDurationWeight: 0, maxHoldWeight: 0, durationDate: '',
     maxDistance: 0, maxDistanceWeight: 0, maxDistanceLoad: 0, distanceDate: '',
     maxCalories: 0, maxCaloriesWeight: 0, maxCaloriesLoad: 0, caloriesDate: '',
@@ -177,6 +179,7 @@ export function accumulateRecord(record, exercise, set, date) {
   if (!(set.weight > 0)) return;
   // Split reps count at the weaker side (setReps).
   const reps = setReps(set);
+  foldRepMax(record.repMax, set.weight, reps, date);
   const e1rm = reps === 1 ? set.weight : Math.round(set.weight * (1 + reps / 30));
   if (set.weight > record.maxWeight) {
     record.maxWeight = set.weight;

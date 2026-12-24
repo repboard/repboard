@@ -89,7 +89,9 @@ export function registerGetRecords(server, { userId }) {
       title: 'Get Personal Records',
       description:
         'Personal records per exercise: max weight ever lifted, the rep ' +
-        'count at that weight, the date, and estimated 1-rep max. For timed ' +
+        'count at that weight, the date, and estimated 1-rep max. Rep ' +
+        'exercises also carry repMax: the heaviest actual lift for at least ' +
+        '1, 3, 5 and 10 reps, each with its reps and date. For timed ' +
         'exercises (planks, holds, carries) maxDuration is the longest hold in ' +
         'seconds, maxDurationWeight the load it was held at and maxHoldWeight the ' +
         'heaviest load held at any length. For distance exercises (rower, ' +
