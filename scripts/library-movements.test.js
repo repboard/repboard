@@ -24,7 +24,7 @@ test('each movement is whole and has an id of its own', () => {
   for (const m of MOVEMENTS) {
     assert.match(m.external_id, /^rb_[a-z0-9_]+$/);
     assert.ok(['chest', 'back', 'shoulders', 'arms', 'legs', 'core', 'cardio', 'full_body'].includes(m.category), m.name);
-    assert.ok([null, 'time', 'distance'].includes(m.set_type), m.name);
+    assert.ok([null, 'time', 'distance', 'calories'].includes(m.set_type), m.name);
     assert.ok(m.primary_muscles.length && m.equipment.length && m.instructions, m.name);
   }
 });

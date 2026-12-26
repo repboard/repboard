@@ -1,7 +1,7 @@
 /**
  * MCP tool: search_exercises
  *
- * Search the exercise catalog by name. Simplified subset of
+ * Search the exercise catalog by name or gym name. Simplified subset of
  * GET /api/exercises: same deleted_at / is_global / created_by
  * filtering, but skips the disabled-catalog-source exclusion the
  * picker UI applies — a niche display preference, not a correctness
@@ -10,7 +10,8 @@
 import { z } from 'zod';
 import db from '../../../db.js';
 import { toolResult } from '../_util.js';
-import { foldText } from '../../search-text.js';
+import { findExercises } from '../../../../src/lib/exercise-aliases.js';
+import { lastLogged } from '../../exercise-names.js';
 
 const MAX_LIMIT = 25;
 
@@ -22,16 +23,18 @@ export function searchExercisesCore(userId, { query, limit } = {}) {
   const n = Math.min(Math.max(1, limit || 10), MAX_LIMIT);
   const rows = db.prepare(
     `SELECT id, name, category, equipment, load_type, set_type FROM exercises
-      WHERE deleted_at IS NULL AND fold(name) LIKE ? AND (is_global = 1 OR created_by = ?)
-      ORDER BY name ASC LIMIT ?`
-  ).all(`%${foldText(query)}%`, userId, n);
-  const exercises = rows.map(r => ({
+      WHERE deleted_at IS NULL AND (is_global = 1 OR created_by = ?)
+      ORDER BY name ASC`
+  ).all(userId);
+  const last = lastLogged(userId);
+  const exercises = findExercises(rows, query, last).slice(0, n).map(r => ({
     exercise_id: r.id,
     name: r.name,
     category: r.category || null,
     equipment: r.equipment ? JSON.parse(r.equipment) : [],
     load_type: r.load_type || null,
     set_type: r.set_type || null,
+    last_logged: last.get(r.id) || null,
   }));
   return { exercises, count: exercises.length };
 }
@@ -42,9 +45,10 @@ export function registerSearchExercises(server, { userId }) {
     {
       title: 'Search Exercises',
       description:
-        'Search the exercise catalog by name (case-insensitive substring ' +
-        'match). Returns exercise_id, name, category, equipment, and ' +
-        'load_type and set_type for each match (set_type "time" means log ' +
+        'Search the exercise catalog by name or by what the gym calls it ' +
+        '("back squat", "T2B", "KB swings"), closest match first. Returns exercise_id, name, category, equipment, and ' +
+        'load_type, last_logged (the date the user last did it, or null) and ' +
+        'set_type for each match (set_type "time" means log ' +
         'duration_sec rather than reps, "distance" distance_m in meters, ' +
         '"calories" calories). exercise_id is what log_set expects.',
       inputSchema: {

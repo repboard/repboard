@@ -60,3 +60,17 @@ export function linkRowNames(rows, userId) {
   }
   return rows;
 }
+
+/** When the account last did each exercise: library id -> date. */
+export function lastLogged(userId) {
+  const rows = db.prepare('SELECT date, exercises FROM workout_log WHERE user_id = ? AND deleted_at IS NULL ORDER BY date ASC').all(userId);
+  for (const r of rows) { try { r.exercises = JSON.parse(r.exercises || '[]'); } catch { r.exercises = []; } }
+  linkRowNames(rows, userId);
+  const last = new Map();
+  for (const r of rows) {
+    for (const ex of Array.isArray(r.exercises) ? r.exercises : []) {
+      if (ex?.exercise_id != null && (ex.sets || []).some((s) => s?.completed)) last.set(Number(ex.exercise_id), r.date);
+    }
+  }
+  return last;
+}
