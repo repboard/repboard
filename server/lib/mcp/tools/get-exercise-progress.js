@@ -4,7 +4,7 @@
  * Per-session progress for one exercise over a date range: max weight,
  * total volume, set count, and average RPE (when logged). Same
  * computation as GET /api/stats/progress/:exerciseId. Resolves the
- * exercise by NAME (case-insensitive substring match against the
+ * exercise by NAME (or what the gym calls it, against the
  * catalog) since an agent thinks in names, not internal ids; ambiguous
  * matches are returned as a disambiguation list instead of guessing.
  */
@@ -12,8 +12,8 @@ import { z } from 'zod';
 import db from '../../../db.js';
 import { setVolume, isTimedSet, isRepSet, setKind } from '../../volume.js';
 import { DATE_RE, resolveDateRange, toolResult, toolError, validateDateRange } from '../_util.js';
-import { foldText } from '../../search-text.js';
-import { linkRowNames } from '../../exercise-names.js';
+import { findExercises, theExercise } from '../../../../src/lib/exercise-aliases.js';
+import { lastLogged, linkRowNames } from '../../exercise-names.js';
 
 /**
  * Core lookup, shared by the MCP tool below and the public REST API
@@ -27,20 +27,21 @@ export function getExerciseProgressCore(userId, { exercise_name, start, end } = 
   const rangeError = validateDateRange(rangeStart, rangeEnd);
   if (rangeError) throw new Error(rangeError);
 
-  const matches = db.prepare(
-    `SELECT id, name, load_type FROM exercises WHERE deleted_at IS NULL AND fold(name) LIKE ? AND (is_global = 1 OR created_by = ?) ORDER BY name ASC LIMIT 10`
-  ).all(`%${foldText(exercise_name)}%`, userId);
+  const last = lastLogged(userId);
+  const matches = findExercises(db.prepare(
+    `SELECT id, name, load_type FROM exercises WHERE deleted_at IS NULL AND (is_global = 1 OR created_by = ?) ORDER BY name ASC`
+  ).all(userId), exercise_name, last);
   if (matches.length === 0) {
     throw new Error(`No exercise matching '${exercise_name}' found in the catalog.`);
   }
-  if (matches.length > 1) {
+  const exercise = theExercise(matches, exercise_name, last);
+  if (!exercise) {
     return {
       ambiguous: true,
       message: `Multiple exercises match '${exercise_name}'; call again with an exact name.`,
-      candidates: matches.map(m => m.name),
+      candidates: matches.slice(0, 10).map(m => m.name),
     };
   }
-  const exercise = matches[0];
 
   const conditions = ['deleted_at IS NULL'];
   const params = [userId];
@@ -100,7 +101,7 @@ export function registerGetExerciseProgress(server, { userId }) {
         'total volume, working-set count, and average RPE when logged, plus ' +
         'max_duration_sec, max_distance_m and max_calories for timed, distance ' +
         'and calorie exercises. Pass ' +
-        'the exercise by name (case-insensitive substring match). Range ' +
+        'the exercise by name or gym name ("back squat"). Range ' +
         "defaults to the last 90 days ending today in the server's timezone when " +
         'both bounds are omitted; a supplied bound leaves the other side open.',
       inputSchema: {

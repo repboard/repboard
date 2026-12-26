@@ -5,13 +5,13 @@
  * GET /api/stats/records — max weight lifted, the rep count at that
  * weight, the date it happened, and estimated 1-rep max (Epley-derived,
  * same formula the Statistics page uses). Optionally filtered to one
- * exercise by name (case-insensitive substring match).
+ * exercise by name or gym name.
  */
 import { z } from 'zod';
 import db from '../../../db.js';
 import { DATE_RE, toolError, toolResult, validateDateRange } from '../_util.js';
 import { isRepSet, setKind, newRecord, accumulateRecord } from '../../volume.js';
-import { includesFolded } from '../../search-text.js';
+import { findExercises } from '../../../../src/lib/exercise-aliases.js';
 import { linkRowNames } from '../../exercise-names.js';
 
 const AMOUNT_FIELD = { time: 'duration_sec', distance: 'distance_m', calories: 'calories' };
@@ -76,8 +76,7 @@ export function getRecordsCore(userId, { exercise_name, start, end } = {}) {
 
   let list = Object.entries(records).map(([id, r]) => ({ exercise_id: id, ...r }));
   if (exercise_name) {
-    // Accents and case ignored, as every other search (from cooktrace#109).
-    list = list.filter(r => includesFolded(r.name || '', exercise_name));
+    list = findExercises(list, exercise_name);
   }
   return { records: list, count: list.length };
 }
@@ -101,7 +100,7 @@ export function registerGetRecords(server, { userId }) {
         'maxDistanceWeight its load and maxDistanceLoad the heaviest load at any ' +
         'distance; for calorie exercises (air bikes) maxCalories is the most ' +
         'calories in one set. Optionally ' +
-        'filter to one exercise by name (case-insensitive substring match). ' +
+        'filter by exercise name or gym name ("back squat"), closest match first. ' +
         'Optional inclusive start/end YYYY-MM-DD bounds limit the source history: ' +
         "with a range these are the best lifts WITHIN those dates, not the user's " +
         'all-time personal records, so say so when reporting them.',

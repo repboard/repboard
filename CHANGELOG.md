@@ -23,6 +23,8 @@
 - **Fixed: imports from Hevy and Strong filed common lifts under the wrong exercise**: "Deadlift (Barbell)" became Deadlift with Bands and "Squat (Barbell)" became Squat Jerk. They now match the barbell lift. Workouts imported before keep the name they were given.
 - **Built-in WODs show your weight**: with Male or Female set in your profile, Fran says 43 kg or 30 kg, not 43/30. Otherwise both show. An assistant connected over MCP can read which applies (`get_profile`).
 - **The plate calculator and warm-up sets use a 15 kg bar** (35 lb) when your profile says Female. They always assumed 20 kg.
+- **Fixed: assistants and the REST API could not find a lift by its gym name**: "back squat", "T2B" and "KB swings" now work for exercises, records and progress, closest match first, and of two alike the one you last did. Progress for an exact name no longer asks which one you meant.
+- **Three more movements**: push jerk, box step-up and fan bike. A push jerk logged by name only now has its records and history.
 - **The Users settings are now Account**: with one account it shows yours, and inviting other people waits behind a row.
 - **Removed: the NutriTrace connection and the donation links.** RepBoard no longer sends calories to a NutriTrace server, and Support no longer links to LiftTrace's Ko-fi and GitHub Sponsors pages. About still credits LiftTrace.
 - **Fixed: a workout deleted on another device stayed on the phone** if it had been edited there offline before the delete.
