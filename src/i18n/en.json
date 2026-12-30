@@ -784,6 +784,20 @@
       "delete_msg":   "This removes the exercise from your library. Any workouts that logged it keep their history — only the link breaks."
     }
   },
+  "merge_exercise": {
+    "title":           "Merge into another exercise",
+    "hint":            "Logged the same lift under two names? Choose the one to keep. Everything logged as {name} moves to it, with its records.",
+    "search":          "Search exercises",
+    "likely":          "Likely matches",
+    "no_likely":       "No similar names. Search for the one to keep.",
+    "no_match":        "No exercises matched.",
+    "logged":          "{n, plural, one {# workout} other {# workouts}}",
+    "merge":           "Merge",
+    "confirm_title":   "Merge into {name}?",
+    "confirm_msg":     "{n, plural, one {# workout} other {# workouts}} logged as {from} will show {into} instead. This can't be undone.",
+    "confirm_msg_own": "{n, plural, one {# workout} other {# workouts}} logged as {from} will show {into} instead, and {from} is deleted, with its notes and pictures. This can't be undone.",
+    "done":            "{n, plural, one {# workout} other {# workouts}} moved to {into}"
+  },
   "wod": {
     "title": "WOD",
     "add_aria": "Add WOD",

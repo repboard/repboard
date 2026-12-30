@@ -203,6 +203,7 @@ export function logSetCore(userId, { exercise_id: exerciseIdSent, reps, weight, 
     loggedExercise = target;
     return next;
   }, {
+    finish: true,
     pick: (live) => {
       chosen = pickSession(live, { exerciseId: exercise_id, done, warmup: !!warmup, workoutId, day });
       return chosen;

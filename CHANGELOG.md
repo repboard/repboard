@@ -26,6 +26,9 @@
 - **Fixed: assistants and the REST API could not find a lift by its gym name**: "back squat", "T2B" and "KB swings" now work for exercises, records and progress, closest match first, and of two alike the one you last did. Progress for an exact name no longer asks which one you meant.
 - **Three more movements**: push jerk, box step-up and fan bike. A push jerk logged by name only now has its records and history.
 - **Assistants can correct a logged lift over MCP**: `edit_set` changes a set's numbers, and `move_exercise` files a day's lift under another exercise. Neither can delete anything.
+- **Merge two exercises into one**: when the same lift is logged under two names, open one, choose **Merge into another exercise**, and its workouts move to the other, with one history and one set of records.
+- **Fixed: a workout logged by an assistant or the REST API stayed unfinished**, so the Diary kept offering to save it. It is finished now once nothing in it is still to do.
+- **Fixed: "most used" and "last done" missed exercises in unfinished workouts.**
 - **The Users settings are now Account**: with one account it shows yours, and inviting other people waits behind a row.
 - **Removed: the NutriTrace connection and the donation links.** RepBoard no longer sends calories to a NutriTrace server, and Support no longer links to LiftTrace's Ko-fi and GitHub Sponsors pages. About still credits LiftTrace.
 - **Fixed: a workout deleted on another device stayed on the phone** if it had been edited there offline before the delete.

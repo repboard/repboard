@@ -2,7 +2,7 @@
   import { resolveAssetUrl } from '../lib/platform.js';
   import { failedMedia, mediaFailed, workingMedia } from '../lib/media-fallback.js';
   import { onMount } from 'svelte';
-  import { push } from 'svelte-spa-router';
+  import { push, replace } from 'svelte-spa-router';
   import { _ } from 'svelte-i18n';
   import { LtApi } from '../lib/api.js';
   import { onSyncChanges, newestRead } from '../lib/sync-refresh.js';
@@ -14,6 +14,7 @@
   import RepMaxes from '../components/exercises/RepMaxes.svelte';
   import { repMaxesOf, oneRmOf } from '../lib/rep-max.js';
   import ExerciseEditor from '../components/exercises/ExerciseEditor.svelte';
+  import MergeExercise from '../components/exercises/MergeExercise.svelte';
   import Spinner from '../components/ui/Spinner.svelte';
   import { findSimilarExercises } from '../lib/exerciseSimilarity.js';
   import { exportExercise } from '../lib/exerciseShare.js';
@@ -28,6 +29,7 @@
   }
 
   let showEditor = false;
+  let showMerge = false;
 
   $: isCustom = exercise && !exercise.is_global;
 
@@ -93,7 +95,8 @@
     if (isNewest()) loading = false;
   }
 
-  onMount(() => { load(); });
+  // Again when the page moves to another exercise (merged into it, or a similar one).
+  $: if (params.id) load();
   // A sync that changed this exercise, or the workouts its history is made
   // of, shows here at once. Not under the editor: opening it fills it from
   // the exercise, so a new copy would wipe what you've typed; the page reads
@@ -221,6 +224,7 @@
   </header>
 
   <ExerciseEditor bind:open={showEditor} {exercise} on:saved={onEditorSaved} />
+  <MergeExercise bind:open={showMerge} {exercise} workouts={history.length} on:merged={(e) => replace(`/exercise/${e.detail.id}`)} />
 
   {#if loading}
     <Spinner block label="Loading exercise…" />
@@ -260,6 +264,13 @@
             <span>{progressSvg.pts.at(-1).date} · {detailTimed ? _fmtPoint(progressSvg.pts.at(-1).weight) : `${progressSvg.pts.at(-1).weight} ${$weightUnit}`}</span>
           </div>
         </div>
+      {/if}
+
+      {#if history.length > 0}
+        <button class="merge-btn" on:click={() => showMerge = true}>
+          <span class="material-symbols-rounded" aria-hidden="true">merge</span>
+          {$_('merge_exercise.title')}
+        </button>
       {/if}
 
       {#if similar.length > 0}
@@ -328,6 +339,16 @@
   .log-today-btn:hover { background: color-mix(in srgb, var(--accent) 25%, transparent); }
   .log-today-btn:active { transform: scale(0.98); }
   .log-today-btn .material-symbols-rounded { font-size: 20px; }
+
+  .merge-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; min-height: 44px; margin-top: 16px; padding: 10px 16px;
+    background: var(--surface-1); color: var(--text-2);
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+    font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .merge-btn:hover { background: var(--surface-2); color: var(--text-1); }
+  .merge-btn .material-symbols-rounded { font-size: 20px; }
 
   /* Inline progress chart — top set over time, sourced from the existing
      history list. Same SVG pattern as Stats > Exercise Progress but smaller

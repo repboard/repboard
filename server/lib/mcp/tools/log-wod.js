@@ -15,6 +15,7 @@ import { WOD_FORMATS, SCALINGS, cleanWod, parseClock, fmtScore } from '../../../
 import { BENCHMARKS, ownWeights } from '../../../../src/lib/wod-benchmarks.js';
 import { userGender } from './get-profile.js';
 import { stampTimes } from '../../field-sync.js';
+import { allLogged } from '../_workout-write.js';
 import { toId } from '../../exercise-access.js';
 
 const _sent = (v) => v !== undefined && v !== null;
@@ -200,8 +201,8 @@ export function logWodCore(userId, { name, format, description, time_cap, scalin
         'SELECT COALESCE(MAX(session_seq), -1) + 1 AS n FROM workout_log WHERE user_id = ? AND date = ?'
       ).get(userId, day).n;
       const id = db.prepare(
-        'INSERT INTO workout_log (user_id, date, exercises, wod, session_seq, field_times) VALUES (?, ?, ?, ?, ?, ?)'
-      ).run(userId, day, '[]', JSON.stringify(fresh), seq,
+        'INSERT INTO workout_log (user_id, date, exercises, wod, completed, session_seq, field_times) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      ).run(userId, day, '[]', JSON.stringify(fresh), fresh.score ? 1 : 0, seq,
         JSON.stringify({ _base: new Date().toISOString() })).lastInsertRowid;
       return { ok: true, date: day, workout_id: id, wod: fresh, score_text: fmtScore(fresh.format, fresh.score) };
     }
@@ -236,10 +237,14 @@ export function logWodCore(userId, { name, format, description, time_cap, scalin
       }
     }
 
-    // Only the WOD changes; the day's lifts, name and other field times stay.
-    const times = stampTimes(target.field_times, ['wod'], Date.now());
-    db.prepare('UPDATE workout_log SET wod = ?, field_times = ? WHERE id = ?')
-      .run(JSON.stringify(candidate), JSON.stringify(times), target.id);
+    // Only the WOD changes; the day's lifts, name and other field times
+    // stay. Scored with nothing else left to do, the workout is finished.
+    let lifts = [];
+    try { lifts = JSON.parse(target.exercises || '[]') || []; } catch { /* unreadable: left as it is */ }
+    const finished = !target.completed && allLogged(lifts, JSON.stringify(candidate));
+    const times = stampTimes(target.field_times, finished ? ['wod', 'completed'] : ['wod'], Date.now());
+    db.prepare('UPDATE workout_log SET wod = ?, completed = ?, field_times = ? WHERE id = ?')
+      .run(JSON.stringify(candidate), finished || target.completed ? 1 : 0, JSON.stringify(times), target.id);
     return { ok: true, date: day, workout_id: target.id, wod: candidate, score_text: fmtScore(candidate.format, candidate.score) };
   })();
 }

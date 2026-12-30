@@ -10,6 +10,7 @@ import { foldText } from '../lib/search-text.js';
 import { answerGone, createdBefore, rememberCreated, rowForKey } from '../lib/create-keys.js';
 import { applyToBody, deleteLoses, refuseDelete, createdTimes } from '../lib/newer-wins.js';
 import { syncOf } from '../lib/sync-fields.js';
+import { mergeExercise } from '../lib/merge-exercise.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -58,13 +59,14 @@ router.get('/', wrap((req, res) => {
 router.get('/usage', wrap((req, res) => {
   const userId = uid(req);
   if (userId == null) return res.json({});
-  // Scan all completed workouts once, walk the exercises JSON, accumulate
+  // Scan all workouts once (a set counts whether or not its workout is
+  // saved as finished, as in records), walk the exercises JSON, accumulate
   // count + last-date per exercise id. Bounded by the user's workout log
   // size (typically a few hundred at most), fast enough to run on every
   // exercise list load without a cache.
   const rows = db.prepare(
     `SELECT date, exercises FROM workout_log
-      WHERE user_id = ? AND completed = 1 AND deleted_at IS NULL
+      WHERE user_id = ? AND deleted_at IS NULL
       ORDER BY date DESC`
   ).all(userId);
   const out = {};
@@ -254,6 +256,16 @@ router.put('/:id', wrap((req, res) => {
   updated.secondary_muscles = JSON.parse(updated.secondary_muscles || '[]');
   updated.equipment         = JSON.parse(updated.equipment || '[]');
   res.json(updated);
+}));
+
+// POST /api/exercises/:id/merge  { into }: this account's workouts with
+// exercise :id have `into` instead (lib/merge-exercise.js).
+router.post('/:id/merge', wrap((req, res) => {
+  try { res.json(mergeExercise(userMgmtActive() ? uid(req) : null, req.params.id, req.body?.into)); }
+  catch (e) {
+    if (!e.status) throw e;
+    res.status(e.status).json({ error: e.message });
+  }
 }));
 
 // DELETE /api/exercises/custom/all — bulk-delete every custom exercise the
