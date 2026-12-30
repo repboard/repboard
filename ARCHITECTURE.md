@@ -114,6 +114,14 @@ what is logged, in the workout named by `workout_id` or the only one that day
 with the exercise. What they change carries `updatedAt`, so the merge keeps it
 over an older copy in the same way.
 
+`log_set` and `log_wod` set `completed` once nothing in the workout waits
+(`allLogged` in `server/lib/mcp/_workout-write.js`): no planned exercise, no
+set with numbers left undone, no WOD without a score. They send no
+`workout.completed` event.
+
+`POST /api/exercises/:id/merge` (`server/lib/merge-exercise.js`) moves this
+account's log from one exercise to another. The entries carry `updatedAt` too.
+
 ### LiftTrace's programs and coaching
 
 RepBoard has neither. A LiftTrace server database keeps its tables and

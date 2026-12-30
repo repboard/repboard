@@ -20,6 +20,32 @@
 import db from '../../db.js';
 import { mergeExercises, ensureExerciseUuids } from '../workout-merge.js';
 import { stampTimes } from '../field-sync.js';
+import { setKind, setReps } from '../volume.js';
+import { cleanWod } from '../../../src/lib/wod.js';
+
+const _AMOUNT = { time: 'duration_sec', distance: 'distance_m', calories: 'calories' };
+const _hasAmount = (ex, s) => Number(_AMOUNT[setKind(ex, s)] ? s[_AMOUNT[setKind(ex, s)]] : setReps(s)) > 0;
+
+/**
+ * Whether nothing in a workout waits to be done or saved: no planned
+ * exercise, no set still to do, no WOD without its score, and something
+ * logged. What the Diary's Save workout would leave as it is (hasUnsaved in
+ * src/lib/log-entry.js), so a workout logged through a tool is finished
+ * without anyone opening the app to save it.
+ */
+export function allLogged(exercises, wodRaw) {
+  const wod = cleanWod(wodRaw);
+  if (wod && !wod.score) return false;
+  let any = !!wod;
+  for (const ex of exercises || []) {
+    if (ex?.planned) return false;
+    for (const s of ex?.sets || []) {
+      if (s?.completed) any = true;
+      else if (s && _hasAmount(ex, s)) return false;
+    }
+  }
+  return any;
+}
 
 // workoutId scopes a tombstone to one session vs another on the same
 // date (issue #76) — matches the column's own NOT NULL DEFAULT 0 in
@@ -56,9 +82,11 @@ function _loadSetTombstoneUuidsByExercise(u, date, workoutId) {
  *   to, from the date's live sessions in session order (log_set's rule,
  *   issue #140; it may throw to refuse the write); without it, or when it
  *   returns nothing, the first one, else a new one
+ * @param {boolean}     [opts.finish] mark the workout finished when this
+ *   leaves nothing to do in it (allLogged)
  * @returns {object} the final workout_log row, exercises already parsed
  */
-export function mutateWorkoutDay(userId, date, mutator, { pick } = {}) {
+export function mutateWorkoutDay(userId, date, mutator, { pick, finish = false } = {}) {
   const tx = db.transaction(() => {
     // Default-session lookup (issue #76): a date can now have more than
     // one row. MCP tools don't expose session selection yet (unchanged
@@ -96,21 +124,23 @@ export function mutateWorkoutDay(userId, date, mutator, { pick } = {}) {
        VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`
     );
 
+    const finished = finish && !existing?.completed && allLogged(mergedExercises, existing?.wod);
     let targetId;
     if (existing) {
       targetId = existing.id;
       // Its exercises and sets changed now (lib/field-sync.js): a delete
       // made offline before this doesn't remove what was just logged.
       db.prepare(
-        `UPDATE workout_log SET exercises=?, field_times=? WHERE id=?`
-      ).run(exercisesJson, JSON.stringify(stampTimes(existing.field_times, ['exercises'], Date.now())), existing.id);
+        `UPDATE workout_log SET exercises=?, completed=?, field_times=? WHERE id=?`
+      ).run(exercisesJson, finished || existing.completed ? 1 : 0,
+        JSON.stringify(stampTimes(existing.field_times, finished ? ['exercises', 'completed'] : ['exercises'], Date.now())), existing.id);
     } else {
       const seq = (userId != null
         ? db.prepare('SELECT COALESCE(MAX(session_seq), -1) + 1 AS n FROM workout_log WHERE date = ? AND user_id = ?').get(date, userId)
         : db.prepare('SELECT COALESCE(MAX(session_seq), -1) + 1 AS n FROM workout_log WHERE date = ? AND user_id IS NULL').get(date)).n;
       const info = db.prepare(
-        `INSERT INTO workout_log (user_id, date, exercises, session_seq) VALUES (?, ?, ?, ?)`
-      ).run(userId, date, exercisesJson, seq);
+        `INSERT INTO workout_log (user_id, date, exercises, completed, session_seq) VALUES (?, ?, ?, ?, ?)`
+      ).run(userId, date, exercisesJson, finished ? 1 : 0, seq);
       targetId = info.lastInsertRowid;
     }
     for (const uuid of newTombstoneExerciseUuids) insertTombstone.run(userId, date, targetId, 'exercise', '', uuid);

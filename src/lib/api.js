@@ -33,6 +33,7 @@ export const LtApi = {
   createExercise: (data) => fetch('/api/exercises', { ...jsonOpts, method: 'POST', body: JSON.stringify(data) }).then(_json),
   updateExercise: (id, data) => fetch(`/api/exercises/${id}`, { ...jsonOpts, method: 'PUT', body: JSON.stringify(data) }).then(_json),
   deleteExercise: (id) => fetch(`/api/exercises/${id}`, { ...opts, method: 'DELETE' }).then(_json),
+  mergeExercise: (id, into) => fetch(`/api/exercises/${id}/merge`, { ...jsonOpts, method: 'POST', body: JSON.stringify({ into }) }).then(_json),
   deleteAllCustomExercises: () => fetch('/api/exercises/custom/all', { ...opts, method: 'DELETE' }).then(_json),
   listExerciseMediaUrls: () => fetch('/api/exercises/media-urls', opts).then(_json),
   uploadExerciseMedia: (file) => {

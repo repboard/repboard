@@ -1193,7 +1193,7 @@ async function handle(method, path, body, query) {
     if (id === 'usage' && m === 'GET') {
       const rows = await dbQuery(
         `SELECT date, exercises FROM workout_log
-          WHERE user_id = ? AND completed = 1 AND deleted_at IS NULL
+          WHERE user_id = ? AND deleted_at IS NULL
           ORDER BY date DESC`, [ME]
       );
       const out = {};
