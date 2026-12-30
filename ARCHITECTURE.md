@@ -109,6 +109,11 @@ the session in `pickSession` (`server/lib/mcp/tools/log-set.js`): the one
 named by `workout_id`, else the first unfinished one with that set planned,
 else the date's first.
 
+`edit_set` and `move_exercise` (MCP, `server/lib/mcp/tools/edit-set.js`) correct
+what is logged, in the workout named by `workout_id` or the only one that day
+with the exercise. What they change carries `updatedAt`, so the merge keeps it
+over an older copy in the same way.
+
 ### LiftTrace's programs and coaching
 
 RepBoard has neither. A LiftTrace server database keeps its tables and

@@ -3,7 +3,7 @@
  *
  * Mounted at /api/mcp when MCP_ENABLED=1 in the server env. Off by
  * default, so no existing user sees any change. Write tools (log_set,
- * log_body_stat) additionally require MCP_WRITE_ENABLED=1 on the server
+ * edit_set, log_body_stat, …) additionally require MCP_WRITE_ENABLED=1 on the server
  * AND the calling token holding the `mcp:write` scope. The destructive
  * tool (delete_workout) requires MCP_DESTROY_ENABLED=1 AND `mcp:destroy`
  * scope AND the call to include confirm=true. Any missing gate and the

@@ -26,6 +26,7 @@ import { registerGetWods } from './get-wods.js';
 import { registerGetExcusedDays } from './get-excused-days.js';
 import { registerGetProfile } from './get-profile.js';
 import { registerLogSet } from './log-set.js';
+import { registerEditSet, registerMoveExercise } from './edit-set.js';
 import { registerLogBodyStat } from './log-body-stat.js';
 import { registerAddProgressPhoto } from './add-progress-photo.js';
 import { registerLogCardio } from './log-cardio.js';
@@ -50,6 +51,8 @@ export function registerReadTools(server, ctx) {
 
 export function registerWriteTools(server, ctx) {
   registerLogSet(server, ctx);
+  registerEditSet(server, ctx);
+  registerMoveExercise(server, ctx);
   registerLogBodyStat(server, ctx);
   registerAddProgressPhoto(server, ctx);
   registerLogCardio(server, ctx);
