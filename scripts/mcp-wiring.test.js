@@ -111,7 +111,7 @@ test('All read tools are registered in registerReadTools', () => {
 });
 
 test('All write tools are registered in registerWriteTools', () => {
-  const expected = ['registerLogSet', 'registerLogBodyStat', 'registerLogCardio'];
+  const expected = ['registerLogSet', 'registerEditSet', 'registerMoveExercise', 'registerLogBodyStat', 'registerLogCardio'];
   for (const fn of expected) {
     assert.match(mcpTools, new RegExp(`\\b${fn}\\s*\\(`), `expected ${fn}() call in tools/index.js`);
   }
@@ -160,6 +160,7 @@ test('MCP tool DB queries scope on user_id — no cross-user access', () => {
     'get-body-stat.js',
     'get-body-stats.js',
     'log-set.js',
+    'edit-set.js',
     'log-body-stat.js',
     'delete-workout.js',
   ];
