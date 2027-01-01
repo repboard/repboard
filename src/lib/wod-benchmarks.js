@@ -4,9 +4,12 @@
  * then on it is a WOD like any other, tracked by its name. Weights are the
  * usual Rx, men / women; `ownWeights` keeps the user's. `cap_sec` is an AMRAP's length. `group` is where
  * Load Workout lists it. The heroes are as crossfit.com has them, the Hyrox
- * stations as on hyrox.com; the half sim is every run and station halved.
+ * stations as on hyrox.com; a half is every run and station halved. A race is
+ * its own WOD, so its times never mix with a sim's, and has the Roxzone.
  */
 export const BENCHMARK_GROUPS = ['girls', 'heroes', 'hyrox'];
+const HYROX = 'Run 1 km before each station, Open weights\n1. SkiErg 1000 m\n2. Sled push 50 m, 152/102 kg with the sled\n3. Sled pull 50 m, 103/78 kg with the sled\n4. Burpee broad jumps 80 m\n5. Row 1000 m\n6. Farmers carry 200 m, 2 x 24/16 kg\n7. Sandbag lunges 100 m, 20/10 kg\n8. 100 wall balls 6/4 kg';
+const HYROX_HALF = 'Run 500 m before each station, Open weights\n1. SkiErg 500 m\n2. Sled push 25 m, 152/102 kg with the sled\n3. Sled pull 25 m, 103/78 kg with the sled\n4. Burpee broad jumps 40 m\n5. Row 500 m\n6. Farmers carry 100 m, 2 x 24/16 kg\n7. Sandbag lunges 50 m, 20/10 kg\n8. 50 wall balls 6/4 kg';
 export const BENCHMARKS = [
   { name: 'Annie', group: 'girls', format: 'for_time', description: '50-40-30-20-10\nDouble-unders\nSit-ups' },
   { name: 'Cindy', group: 'girls', format: 'amrap', cap_sec: 1200, description: 'AMRAP 20 min\n5 pull-ups\n10 push-ups\n15 air squats' },
@@ -38,8 +41,10 @@ export const BENCHMARKS = [
   { name: 'Ryan', group: 'heroes', format: 'for_time', description: '5 rounds\n7 muscle-ups\n21 burpees' },
   { name: 'Tommy V', group: 'heroes', format: 'for_time', description: '21 thrusters 52/34 kg (115/75 lb)\n12 rope climbs, 4.5 m (15 ft)\n15 thrusters\n9 rope climbs\n9 thrusters\n6 rope climbs' },
   { name: 'Wittman', group: 'heroes', format: 'for_time', description: '7 rounds\n15 kettlebell swings 24/16 kg (53/35 lb)\n15 power cleans 43/30 kg (95/65 lb)\n15 box jumps 60/50 cm (24/20 in)' },
-  { name: 'Hyrox Sim', group: 'hyrox', format: 'for_time', description: 'Run 1 km before each station, Open weights\n1. SkiErg 1000 m\n2. Sled push 50 m, 152/102 kg with the sled\n3. Sled pull 50 m, 103/78 kg with the sled\n4. Burpee broad jumps 80 m\n5. Row 1000 m\n6. Farmers carry 200 m, 2 x 24/16 kg\n7. Sandbag lunges 100 m, 20/10 kg\n8. 100 wall balls 6/4 kg' },
-  { name: 'Hyrox Half Sim', group: 'hyrox', format: 'for_time', description: 'Run 500 m before each station, Open weights\n1. SkiErg 500 m\n2. Sled push 25 m, 152/102 kg with the sled\n3. Sled pull 25 m, 103/78 kg with the sled\n4. Burpee broad jumps 40 m\n5. Row 500 m\n6. Farmers carry 100 m, 2 x 24/16 kg\n7. Sandbag lunges 50 m, 20/10 kg\n8. 50 wall balls 6/4 kg' },
+  { name: 'Hyrox Race', group: 'hyrox', format: 'for_time', description: `${HYROX}\nRoxzone` },
+  { name: 'Hyrox Sim', group: 'hyrox', format: 'for_time', description: HYROX },
+  { name: 'Hyrox Half Race', group: 'hyrox', format: 'for_time', description: `${HYROX_HALF}\nRoxzone` },
+  { name: 'Hyrox Half Sim', group: 'hyrox', format: 'for_time', description: HYROX_HALF },
 ];
 
 /**

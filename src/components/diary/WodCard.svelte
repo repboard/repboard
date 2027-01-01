@@ -5,7 +5,8 @@
   import { showError } from '../../stores/toast.js';
   import { confirmDialog } from '../../stores/confirmDialog.js';
   import { BENCHMARKS, ownWeights } from '../../lib/wod-benchmarks.js';
-  import { WOD_FORMATS, cleanWod, fmtClock, fmtScore, parseClock, scoreKind } from '../../lib/wod.js';
+  import { WOD_FORMATS, cleanWod, fmtClock, fmtScore, scoreKind } from '../../lib/wod.js';
+  import { partTimes, timesTotal, typedClock, wodParts } from '../../lib/wod-parts.js';
 
   export let wod = null;
   export let onSave = async () => {};
@@ -36,6 +37,7 @@
   let f_capped_reps = '';
   let f_rounds = '';
   let f_reps = '';
+  let f_splits = null;  // kept while the text is corrected, dropped for another WOD
 
   // Number inputs bind null when cleared; treat that like ''.
   let capEl, cappedRepsEl, roundsEl, repsEl;
@@ -56,12 +58,70 @@
   $: displayScore = displayWod ? fmtScore(displayWod.format, displayWod.score) : '';
   $: kind = scoreKind(f_format);
 
+  // ── Parts, each with an optional time ────────────────────────────────
+  // Typed straight into the card and saved as each box is left, like a set.
+  // A box holds what was typed until that is saved.
+  let drafts = {};
+  let badBox = null;
+  $: notes = wodParts(displayWod).notes;
+  $: rows = displayWod ? partTimes(displayWod) : [];
+  $: timed = timesTotal(rows);
+  $: scoreSec = displayWod?.score?.time_sec ?? null;
+  $: capped = displayWod?.score?.capped === true;
+
+  async function saveTimes(box) {
+    const typed = String(drafts[box] ?? '').trim();
+    if (typed && typedClock(typed) === null) {
+      badBox = box;
+      showError($_('wod.errors.time_invalid'));
+      return;
+    }
+    badBox = null;
+    // Everything typed and not saved yet goes along, so a quick move down the
+    // list can't save an older copy over the last one.
+    const sent = { ...drafts };
+    const read = (key, kept) => {
+      if (!(key in sent)) return kept;
+      const text = String(sent[key] ?? '').trim();
+      return text ? typedClock(text) ?? kept : null;
+    };
+    const total = read('total', scoreSec);
+    const next = cleanWod({
+      ...displayWod,
+      splits: rows.map((r, i) => ({ name: r.name, time_sec: read(i, r.time_sec) })),
+      score: capped ? displayWod.score : total ? { time_sec: total } : null,
+    });
+    if (JSON.stringify(next) !== JSON.stringify(displayWod)) {
+      try { await onSave(next); }
+      catch (e) { showError(e?.message || $_('common.errors.save_failed')); return; }
+    }
+    // Typed again while saving: that one is still to be saved.
+    for (const key of Object.keys(sent)) if (drafts[key] === sent[key] && typedClockOk(sent[key])) delete drafts[key];
+    drafts = drafts;
+  }
+  const typedClockOk = (text) => !String(text ?? '').trim() || typedClock(text) !== null;
+
+  function useSum() {
+    drafts = { ...drafts, total: fmtClock(timed.sec) };
+    saveTimes('total');
+  }
+
+  // Enter goes down the list; leaving the box saves it.
+  function nextBox(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const boxes = [...e.target.closest('.wod-parts').querySelectorAll('input')];
+    const next = boxes[boxes.indexOf(e.target) + 1];
+    if (next) next.focus(); else e.target.blur();
+  }
+
   // Close an open form on a date change only; a refreshed `wod` prop
   // (background save) must not discard an edit in progress.
   let _dateSeen = false;
   let _lastDate = '';
   $: if ($currentDate) {
     if (_dateSeen && $currentDate !== _lastDate) showForm = false;
+    if (_dateSeen && $currentDate !== _lastDate) { drafts = {}; badBox = null; }
     _dateSeen = true;
     _lastDate = $currentDate;
   }
@@ -71,6 +131,7 @@
   let _lastSession = null;
   $: {
     if (_lastSession != null && $currentSessionId !== _lastSession) showForm = false;
+    if (_lastSession != null && $currentSessionId !== _lastSession) { drafts = {}; badBox = null; }
     _lastSession = $currentSessionId;
   }
 
@@ -87,6 +148,7 @@
     f_capped_reps = '';
     f_rounds = '';
     f_reps = '';
+    f_splits = null;
   }
 
   function openEdit() {
@@ -104,6 +166,7 @@
     f_capped_reps = '';
     f_rounds = '';
     f_reps = '';
+    f_splits = source.splits ?? null;
     const score = source.score;
     if (score && source.format === 'for_time') {
       if (score.capped === true) {
@@ -127,6 +190,7 @@
     if (!name) return;
     const b = BENCHMARKS.find((x) => x.name === name);
     if (!b) return;
+    if (b.name !== f_name) f_splits = null;
     f_format = b.format;
     f_name = b.name;
     f_description = ownWeights(b.description, $currentUser?.gender) ?? '';
@@ -148,7 +212,7 @@
 
     let timeSec = null;
     if (kind === 'time' && !f_capped && !_isEmpty(f_time) && String(f_time).trim() !== '') {
-      timeSec = parseClock(f_time);
+      timeSec = typedClock(f_time);
       if (timeSec === null) { showError($_('wod.errors.time_invalid')); return; }
     }
 
@@ -177,6 +241,7 @@
       cap_sec: _isEmpty(f_cap_min) ? null : Math.round(Number(f_cap_min) * 60),
       scaling: f_scaling,
       score,
+      splits: partTimes({ format: f_format, description: f_description, splits: f_splits }),
     });
     if (!cleaned) { showError($_('wod.errors.invalid')); return; }
 
@@ -326,7 +391,11 @@
         {:else}
           <div class="wod-no-score">{$_('wod.no_score')}</div>
         {/if}
-        {#if displayWod.description}
+        {#if rows.length}
+          {#if notes.length}
+            <p class="wod-description">{notes.join('\n')}</p>
+          {/if}
+        {:else if displayWod.description}
           <p class="wod-description">{displayWod.description}</p>
         {/if}
       </div>
@@ -339,6 +408,40 @@
         </button>
       </div>
     </div>
+    {#if rows.length}
+      <div class="wod-parts">
+        <div class="wod-parts-hint">{$_('wod.parts.hint')}</div>
+        <ol class="wod-part-list">
+          {#each rows as row, i}
+            <li class="wod-part">
+              <span class="wod-part-name" id="wod-part-{i}">{row.name}</span>
+              <input class="input wod-time" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="next"
+                placeholder={$_('wod.score_time_placeholder')}
+                aria-label={$_('wod.parts.time_aria', { values: { part: row.name } })}
+                aria-invalid={badBox === i}
+                value={drafts[i] ?? fmtClock(row.time_sec ?? NaN)}
+                on:input={(e) => { drafts[i] = e.target.value; }}
+                on:change={() => saveTimes(i)} on:keydown={nextBox} />
+            </li>
+          {/each}
+        </ol>
+        {#if !capped}
+          <div class="wod-part wod-total">
+            <span class="wod-part-name">{$_('wod.parts.total')}</span>
+            {#if timed.count === rows.length && timed.sec !== scoreSec}
+              <button type="button" class="btn btn-ghost btn-sm" on:click={useSum}>{$_('wod.parts.use_sum', { values: { time: fmtClock(timed.sec) } })}</button>
+            {/if}
+            <input class="input wod-time" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done"
+              placeholder={$_('wod.score_time_placeholder')}
+              aria-label={$_('wod.parts.total')}
+              aria-invalid={badBox === 'total'}
+              value={drafts.total ?? fmtClock(scoreSec ?? NaN)}
+              on:input={(e) => { drafts.total = e.target.value; }}
+              on:change={() => saveTimes('total')} on:keydown={nextBox} />
+          </div>
+        {/if}
+      </div>
+    {/if}
   {:else}
     <p class="wod-empty">{$_('wod.empty')}</p>
   {/if}
@@ -429,6 +532,16 @@
     margin: 4px 0 0; font-size: 13px; color: var(--text-2); line-height: 1.45;
     white-space: pre-line; overflow-wrap: anywhere;
   }
+  .wod-parts-hint { font-size: 12px; color: var(--text-3); margin-bottom: 4px; }
+  .wod-part-list { list-style: none; margin: 0; padding: 0; }
+  .wod-part {
+    display: flex; align-items: center; gap: 10px; min-height: 48px;
+    border-top: 1px solid var(--border);
+  }
+  .wod-part-name { flex: 1; min-width: 0; font-size: 13px; color: var(--text-1); line-height: 1.35; overflow-wrap: anywhere; }
+  .wod-time { flex: 0 0 84px; width: 84px; height: 40px; min-height: 0; margin: 5px 0; text-align: center; font-variant-numeric: tabular-nums; }
+  .wod-time[aria-invalid="true"] { border-color: var(--danger); }
+  .wod-total .wod-part-name { font-weight: 700; }
   .wod-actions { display: flex; gap: 4px; flex-shrink: 0; }
   .wod-icon-btn {
     width: 26px; height: 26px; padding: 0;

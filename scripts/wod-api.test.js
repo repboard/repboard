@@ -91,6 +91,14 @@ run('a score in the wrong terms, or unreadable, is refused and nothing is saved'
   assert.equal(rows().length, 0);
 });
 
+run('scoring a WOD keeps the times already put on its parts', () => {
+  const splits = [{ name: 'Run 1 km', time_sec: 300 }, { name: 'Row 1000 m', time_sec: 240 }];
+  add({ wod: { format: 'for_time', name: 'Tuesday', description: 'Run 1 km before each station\nRow 1000 m', splits } });
+  const r = log(me, { name: 'Tuesday', time: '9:10', date: D });
+  assert.deepEqual([r.wod.score, r.wod.splits], [{ time_sec: 550 }, splits]);
+  assert.deepEqual(JSON.parse(rows()[0].wod).splits, splits);
+});
+
 run('time_sec, time_cap as clock text, and a capped finish', () => {
   assert.deepEqual(log(me, { format: 'for_time', time_sec: 601, date: D }).wod.score, { time_sec: 601 });
   const c = log(me, { format: 'for_time', capped: true, reps: 75, time_cap: '10:00', date: '2026-12-02' });

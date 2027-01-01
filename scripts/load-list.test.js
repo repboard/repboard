@@ -24,7 +24,7 @@ test('benchmarkList: each group in name order, with the best scores and the last
   const annie = girls.find(b => b.name === 'Annie');
   assert.deepEqual([annie.count, annie.last_date, annie.best], [0, null, { rx: null, scaled: null }]);
   assert.ok(annie.description && annie.format, 'the WOD itself comes with it');
-  assert.deepEqual(benchmarkList(history, 'hyrox').map(b => b.name), ['Hyrox Sim', 'Hyrox Half Sim'], 'Hyrox in the order written');
+  assert.deepEqual(benchmarkList(history, 'hyrox').map(b => b.name), ['Hyrox Race', 'Hyrox Sim', 'Hyrox Half Race', 'Hyrox Half Sim'], 'Hyrox in the order written');
   assert.equal(benchmarkList(null, 'heroes').every(b => b.count === 0), true);
 });
 

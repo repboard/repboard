@@ -71,8 +71,21 @@ const _score = (format, raw) => {
   return null;
 }
 
+// The times of a Hyrox's runs and stations (wod-parts.js), in order: a name, and
+// seconds or null. Null for the whole list when no part has a time.
+const MAX_SPLITS = 100;
+const _splits = (format, raw) => {
+  if (format !== 'for_time' || !Array.isArray(raw)) return null;
+  const list = raw.slice(0, MAX_SPLITS).map((s) => {
+    const time = _whole(s?.time_sec);
+    return { name: _text(s?.name, 200), time_sec: time > 0 ? time : null };
+  });
+  return list.some((s) => s.time_sec) ? list : null;
+};
+
 /**
- * A WOD as kept on a workout: known fields only, always the same keys.
+ * A WOD as kept on a workout: known fields only, always the same keys,
+ * with `splits` beside them only when a part of it was timed.
  * Takes the object or its stored JSON text; null when the input is
  * unreadable or the format isn't known. Everything but the format may
  * be missing, and a bad optional field becomes null rather than
@@ -89,6 +102,7 @@ export function cleanWod(input) {
   if (!format || !WOD_FORMATS.includes(format)) return null;
   const scaling = _key(raw.scaling);
   const cap = _whole(raw.cap_sec);
+  const splits = _splits(format, raw.splits);
   return {
     format,
     name: _text(raw.name, 100),
@@ -96,6 +110,7 @@ export function cleanWod(input) {
     cap_sec: cap === null || cap === undefined || cap <= 0 ? null : cap,
     scaling: scaling && SCALINGS.includes(scaling) ? scaling : null,
     score: _score(format, raw.score),
+    ...(splits ? { splits } : {}),
   };
 }
 

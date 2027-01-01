@@ -838,6 +838,12 @@
     "score_label": "Score",
     "score_time_label": "Score (time)",
     "score_time_placeholder": "mm:ss",
+    "parts": {
+      "hint": "Times are optional. Type 432 for 4:32.",
+      "time_aria": "Time for {part}",
+      "total": "Total time",
+      "use_sum": "Use {time}"
+    },
     "hit_time_cap": "Hit the time cap",
     "reps_completed_label": "Reps completed",
     "rounds_label": "Rounds",
