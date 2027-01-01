@@ -691,6 +691,7 @@
     background: var(--surface-1); border: 1px solid var(--border);
     border-radius: var(--radius-md); padding: 0 12px;
   }
+  .search-bar:has(.search-input:focus) { border-color: var(--accent); }
   .search-icon { font-size: 20px; color: var(--text-3); }
   .search-input { flex: 1; background: none; border: none; outline: none; color: var(--text-1); font-size: 15px; padding: 12px 0; font-family: inherit; }
 

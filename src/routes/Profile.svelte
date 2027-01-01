@@ -384,18 +384,16 @@
     {/if}
     <!-- Avatar -->
     <div class="avatar-section">
-      <!-- svelte-ignore a11y-click-events-have-key-events -->
-      <!-- svelte-ignore a11y-no-static-element-interactions -->
-      <div class="avatar-wrap" on:click={pickAvatar}>
+      <button type="button" class="avatar-wrap" on:click={pickAvatar} aria-label={$_('profile.change_photo')}>
         {#if avatarUrl}
           <img class="avatar-img" src={resolveAssetUrl(avatarUrl)} alt="Avatar" />
         {:else}
           <span class="avatar-initial">{getInitial()}</span>
         {/if}
-        <div class="avatar-overlay">
+        <span class="avatar-overlay">
           <span class="material-symbols-rounded" style="font-size:24px">photo_camera</span>
-        </div>
-      </div>
+        </span>
+      </button>
       <input bind:this={fileInput} type="file" accept="image/*" style="display:none" on:change={handleAvatarFile} />
       <span class="avatar-name">{nickname || fullName || $currentUser?.username}</span>
     </div>
@@ -674,6 +672,7 @@
   .avatar-section { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-bottom: 20px; }
   .avatar-wrap {
     width: 96px; height: 96px; border-radius: 50%;
+    padding: 0; border: none; font-family: inherit;
     background: linear-gradient(135deg, var(--accent), var(--accent-2));
     display: flex; align-items: center; justify-content: center;
     position: relative; cursor: pointer; overflow: hidden;
@@ -687,7 +686,7 @@
     color: #fff; opacity: 0;
     transition: opacity var(--dur-fast);
   }
-  .avatar-wrap:hover .avatar-overlay { opacity: 1; }
+  .avatar-wrap:hover .avatar-overlay, .avatar-wrap:focus-visible .avatar-overlay { opacity: 1; }
   .avatar-name { font-size: 16px; font-weight: 600; color: var(--text-1); }
 
   .section-label {

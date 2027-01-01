@@ -2930,6 +2930,7 @@
     background: var(--surface-1); border: 1px solid var(--border);
     border-radius: var(--radius-lg); padding: 12px;
   }
+  .notes-card:focus-within { border-color: var(--accent); }
   .notes-input {
     width: 100%; background: none; border: none; color: var(--text-1);
     font-size: 14px; resize: none; outline: none; font-family: inherit;

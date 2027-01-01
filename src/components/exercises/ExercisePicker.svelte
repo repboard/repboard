@@ -339,6 +339,7 @@
     background: var(--surface-2); border: 1px solid var(--border);
     border-radius: var(--radius-md); padding: 0 12px;
   }
+  .search-wrap:has(.search-input:focus) { border-color: var(--accent); }
   .search-icon { font-size: 20px; color: var(--text-3); }
   .search-input {
     flex: 1; background: none; border: none; outline: none;

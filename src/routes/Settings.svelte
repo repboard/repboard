@@ -2426,6 +2426,7 @@
     width: 100%; height: 16px; border-radius: 8px; outline: none; cursor: pointer;
     border: 1px solid rgba(128,128,128,0.2);
   }
+  .cp-slider:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .cp-hue {
     background: linear-gradient(to right,
       hsl(0,100%,50%), hsl(30,100%,50%), hsl(60,100%,50%), hsl(90,100%,50%),

@@ -32,6 +32,7 @@
 - **The Users settings are now Account**: with one account it shows yours, and inviting other people waits behind a row.
 - **Removed: the NutriTrace connection and the donation links.** RepBoard no longer sends calories to a NutriTrace server, and Support no longer links to LiftTrace's Ko-fi and GitHub Sponsors pages. About still credits LiftTrace.
 - **Fixed: a workout deleted on another device stayed on the phone** if it had been edited there offline before the delete.
+- **Fixed: keyboard and screen reader gaps.** Set boxes say whether they hold weight or reps, exercise cards open and close from the keyboard, the profile photo and the setup library list can be reached with Tab, and the box you're typing in is outlined.
 
 ---
 

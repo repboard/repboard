@@ -391,7 +391,12 @@
       <button class="btn-icon tap" on:click|stopPropagation={remove} title="Remove exercise">
         <span class="material-symbols-rounded">close</span>
       </button>
-      <span class="material-symbols-rounded expand-icon" class:rotated={!expanded}>expand_more</span>
+      <!-- The whole header toggles on a tap; this is the same toggle for a
+           keyboard or a screen reader. -->
+      <button type="button" class="expand-btn" on:click|stopPropagation={() => _setExpanded(!expanded)}
+        aria-expanded={expanded} aria-label={exercise.exercise_name}>
+        <span class="material-symbols-rounded expand-icon" class:rotated={!expanded} aria-hidden="true">expand_more</span>
+      </button>
     </div>
   </div>
 
@@ -571,6 +576,10 @@
   }
   .btn-icon:hover { color: var(--danger); }
 
+  .expand-btn {
+    background: none; border: none; cursor: pointer; padding: 0;
+    display: flex; align-items: center; border-radius: var(--radius-sm);
+  }
   .expand-icon { color: var(--text-3); transition: transform var(--dur-fast); }
   .expand-icon.rotated { transform: rotate(-90deg); }
 
