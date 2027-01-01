@@ -159,14 +159,21 @@
     try { usage = await LtApi.getExerciseUsage() || {}; }
     catch { usage = {}; }
   }
-  onMount(async () => {
+  // A library that couldn't be read is not an empty one.
+  let loadFailed = false;
+  async function loadLibrary() {
+    loading = true;
+    loadFailed = false;
     try { exercises = await LtApi.getExercises(); }
-    catch(e) { showError(e.message); }
+    catch { loadFailed = true; }
     loadUsage();
     loading = false;
+  }
+  onMount(async () => {
+    await loadLibrary();
     if (isNative && getServerUrl()) {
       _onSyncComplete = async (e) => {
-        try { exercises = await LtApi.getExercises(); } catch {}
+        try { exercises = await LtApi.getExercises(); loadFailed = false; } catch {}
         loadUsage();
         // The detail pane beside the list (wide screens): the exercise open in
         // it and its history are read again when the sync changed them.
@@ -531,6 +538,12 @@
     <div class="ex-list-col">
     {#if loading}
       <div class="loading">Loading exercises...</div>
+    {:else if loadFailed && exercises.length === 0}
+      <div class="empty" role="alert">
+        <span class="material-symbols-rounded">cloud_off</span>
+        <p>{$_('exercises_page.load_failed')}</p>
+        <button class="btn btn-primary" on:click={loadLibrary}>{$_('exercises_page.try_again')}</button>
+      </div>
     {:else if filtered.length === 0}
       <div class="empty">
         <span class="material-symbols-rounded">search_off</span>
@@ -691,6 +704,7 @@
     background: var(--surface-1); border: 1px solid var(--border);
     border-radius: var(--radius-md); padding: 0 12px;
   }
+  .search-bar:has(.search-input:focus) { border-color: var(--accent); }
   .search-icon { font-size: 20px; color: var(--text-3); }
   .search-input { flex: 1; background: none; border: none; outline: none; color: var(--text-1); font-size: 15px; padding: 12px 0; font-family: inherit; }
 

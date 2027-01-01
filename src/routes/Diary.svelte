@@ -1,4 +1,5 @@
 <script>
+  import { trapFocus } from '../lib/focus-trap.js';
   import { closeOnBack } from '../lib/back-stack.js';
   import { onMount, onDestroy, tick } from 'svelte';
   import { withFreshIds } from '../lib/workout-uuid.js';
@@ -42,7 +43,7 @@
   import Sheet from '../components/ui/Sheet.svelte';
   import { portal } from '../lib/portal.js';
   import { wideContent } from '../lib/wide.js';
-  import { fade, fly } from 'svelte/transition';
+  import { fade, fly } from '../lib/motion.js';
   import { cubicOut } from 'svelte/easing';
   import ActionSheet from '../components/ui/ActionSheet.svelte';
   import ExcuseDaySheet from '../components/diary/ExcuseDaySheet.svelte';
@@ -1677,12 +1678,12 @@
          menu itself: handleAddFabClick skips the click that ends a FAB
          drag, and keeps skipping until the FAB is touched again. -->
     {#if $wideContent && exercises.length > 0}
-      <button class="btn-icon accent tap" on:click={() => showAddMenu = true}
+      <button class="btn-icon accent tap" on:click={() => showAddMenu = true} data-tour="add"
               aria-label={$_('diary_extra.add_menu_title')} title={$_('diary_extra.add_menu_title')}>
         <span class="material-symbols-rounded">add</span>
       </button>
     {/if}
-    <button class="btn-icon accent tap" on:click={() => showGymTools = true} aria-label={$_('diary.actions.gym_tools')} title={$_('diary.actions.gym_tools_long')}>
+    <button class="btn-icon accent tap" on:click={() => showGymTools = true} data-tour="gym-tools" aria-label={$_('diary.actions.gym_tools')} title={$_('diary.actions.gym_tools_long')}>
       <span class="material-symbols-rounded">calculate</span>
     </button>
     <button class="btn-icon accent tap" on:click={() => showBodyStats = true} aria-label={$_('diary.actions.body_stats')} title={$_('diary.actions.body_stats_long')}>
@@ -1709,7 +1710,7 @@
          to the rail, this one with the rail: never none and never two. -->
     {#if _railPinnedShown && exercises.length > 0}
       <button class="diary-header-action diary-header-add"
-              on:click={() => showAddMenu = true}
+              on:click={() => showAddMenu = true} data-tour="add"
               title={$_('diary_extra.add_menu_title')} aria-label={$_('diary_extra.add_menu_title')}>
         <span class="material-symbols-rounded">add</span>
       </button>
@@ -1985,7 +1986,7 @@
           {/each}
         </div>
 
-        <div class="empty-actions">
+        <div class="empty-actions" data-tour="add-empty">
           <button class="btn btn-primary" on:click={openLoadWorkout}>
             <span class="material-symbols-rounded">calendar_month</span>
             Load Workout
@@ -2084,7 +2085,7 @@
     {/if}
   </div>
 
-  <div class="cardio-slot"><WodCard wod={$todayLog?.wod ?? null} onSave={saveWod} /></div>
+  <div class="cardio-slot" data-tour="wod"><WodCard wod={$todayLog?.wod ?? null} onSave={saveWod} /></div>
 
   <!-- Cardio sessions for the current date. Opt-in per user (see
        settings.cardioEnabled — off by default for pure lifters).
@@ -2269,7 +2270,7 @@
     <!-- Gym Tools — utilities inline (plate calc, converter).
          Not status data so it stays as-is (no summary view to
          port from NT — NT doesn't have gym tools). -->
-    <GymTools embed />
+    <div data-tour="gym-tools"><GymTools embed /></div>
     <!-- Workout Actions widget — desktop rail gets the actions
          inline as a card instead of the tiny hamburger launcher
          (which read as "half a widget" next to the full cards
@@ -2307,7 +2308,7 @@
   {#if exercises.length > 0}
     <div class="fab-group" class:positioned={!!addFabPos} style={addFabStyle}>
       <button
-        class="fab fab-primary"
+        class="fab fab-primary" data-tour="add"
         on:pointerdown={startAddFabDrag}
         data-no-pull-sync
         on:click={handleAddFabClick}
@@ -2436,13 +2437,13 @@
     <div use:portal class="dp-backdrop" use:closeOnBack={() => showDatePicker = false}
       in:fade={{ duration: 180 }} out:fade={{ duration: 140 }}
       on:click={() => showDatePicker = false}>
-      <div class="dp-sheet"
+      <div class="dp-sheet" use:trapFocus
         in:fly={{ y: 60, duration: 260, easing: cubicOut }}
         out:fly={{ y: 60, duration: 180 }}
         on:click|stopPropagation>
         <div class="dp-handle"></div>
         <div class="dp-nav">
-          <button class="btn-icon dp-nav-btn" on:click={calPrevMonth}>
+          <button class="btn-icon dp-nav-btn" on:click={calPrevMonth} aria-label={$_('common.previous_month')}>
             <span class="material-symbols-rounded">chevron_left</span>
           </button>
           <div class="dp-month-year">
@@ -2453,7 +2454,7 @@
               {calYear}<span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;margin-left:2px">{showYearPicker ? 'expand_less' : 'expand_more'}</span>
             </button>
           </div>
-          <button class="btn-icon dp-nav-btn" on:click={calNextMonth}>
+          <button class="btn-icon dp-nav-btn" on:click={calNextMonth} aria-label={$_('common.next_month')}>
             <span class="material-symbols-rounded">chevron_right</span>
           </button>
         </div>
@@ -2930,6 +2931,7 @@
     background: var(--surface-1); border: 1px solid var(--border);
     border-radius: var(--radius-lg); padding: 12px;
   }
+  .notes-card:focus-within { border-color: var(--accent); }
   .notes-input {
     width: 100%; background: none; border: none; color: var(--text-1);
     font-size: 14px; resize: none; outline: none; font-family: inherit;

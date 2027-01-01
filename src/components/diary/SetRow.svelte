@@ -329,6 +329,7 @@
       on:blur={() => { weightFocused = false; commitNumber('weight', weightStr, parseFloat); }}
       placeholder="0"
       inputmode="decimal"
+      aria-label={$_('exercise_card.weight')}
     />
     <button class="step-btn tap" on:click={() => bumpWeight(step)} aria-label="Increase weight" tabindex="-1">+</button>
     <!-- Per hand: "lbs ea". In the narrowest field the unit goes and "ea"
@@ -351,6 +352,7 @@
         on:blur={() => { repsLFocused = false; commitSideReps('reps_l', repsLStr); }}
         placeholder="0"
         inputmode="numeric"
+        aria-label={`${$_('exercise_card.reps')} L`}
       />
       <span class="lr-label">R</span>
       <input
@@ -363,6 +365,7 @@
         on:blur={() => { repsRFocused = false; commitSideReps('reps_r', repsRStr); }}
         placeholder="0"
         inputmode="numeric"
+        aria-label={`${$_('exercise_card.reps')} R`}
       />
       <button class="split-btn tap active" on:click={toggleSplit} title="Merge L/R" aria-label="Merge L/R">
         <span class="material-symbols-rounded">link_off</span>
@@ -480,6 +483,7 @@
         on:blur={() => { repsFocused = false; commitReps(repsStr); }}
         placeholder="0"
         inputmode="numeric"
+        aria-label={$_('exercise_card.reps')}
       />
       <!-- No "reps" unit label here — the sets-header column above
            every SetRow already reads REPS (ExerciseCard.svelte), so
@@ -735,6 +739,7 @@
     padding: 0 8px;
     min-width: 0;
   }
+  .set-field:has(.set-input:focus) { border-color: var(--accent); }
   .weight-field { padding: 0 4px; gap: 2px; container-type: inline-size; }
   /* The weight itself comes first. The ± buttons and the unit take about
      70px of a field that, with RPE on or beside an L/R split, a timer or a

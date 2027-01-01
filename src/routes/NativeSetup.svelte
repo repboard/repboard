@@ -323,8 +323,8 @@
     {:else if step === 'server-url'}
       <div class="setup-form">
         <div class="form-group">
-          <label class="form-label">{$_('native_setup.server_url')}</label>
-          <input
+          <label for="native-setup-server-url" class="form-label">{$_('native_setup.server_url')}</label>
+          <input id="native-setup-server-url"
             class="input"
             type="url"
             placeholder="https://repboard.example.com"
@@ -395,8 +395,8 @@
         {/if}
         {#if passwordLoginEnabled}
           <div class="form-group">
-            <label class="form-label">{$_('native_setup.username')}</label>
-            <input
+            <label for="native-setup-username" class="form-label">{$_('native_setup.username')}</label>
+            <input id="native-setup-username"
               class="input"
               type="text"
               placeholder={$_('native_setup.username_ph')}
@@ -406,14 +406,14 @@
             />
           </div>
           <div class="form-group">
-            <label class="form-label">{$_('native_setup.password')}</label>
+            <label for="native-setup-password" class="form-label">{$_('native_setup.password')}</label>
             <div style="position:relative">
               {#if showPw}
-                <input class="input" type="text" placeholder={$_('native_setup.password_ph')} bind:value={password} style="padding-right:40px" />
+                <input id="native-setup-password" class="input" type="text" placeholder={$_('native_setup.password_ph')} bind:value={password} style="padding-right:40px" />
               {:else}
-                <input class="input" type="password" placeholder={$_('native_setup.password_ph')} bind:value={password} style="padding-right:40px" />
+                <input id="native-setup-password" class="input" type="password" placeholder={$_('native_setup.password_ph')} bind:value={password} style="padding-right:40px" />
               {/if}
-              <button type="button" class="pw-toggle" on:click={() => showPw = !showPw}>
+              <button type="button" class="pw-toggle" on:click={() => showPw = !showPw} aria-label={$_(showPw ? 'common.hide_password' : 'common.show_password')}>
                 <span class="material-symbols-rounded" style="font-size:20px">{showPw ? 'visibility_off' : 'visibility'}</span>
               </button>
             </div>

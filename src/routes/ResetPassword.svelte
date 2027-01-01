@@ -107,8 +107,8 @@
       {/if}
 
       <div class="form-group">
-        <label class="form-label">{$_('reset_password.new_password')}</label>
-        <input class="input" type="password" autocomplete="new-password"
+        <label for="reset-password-password" class="form-label">{$_('reset_password.new_password')}</label>
+        <input id="reset-password-password" class="input" type="password" autocomplete="new-password"
           passwordrules="minlength: 8; required: upper; required: lower; required: digit; required: special;"
           bind:value={password} placeholder={$_('reset_password.password_placeholder')} autofocus />
         {#if password}
@@ -119,8 +119,8 @@
         {/if}
       </div>
       <div class="form-group">
-        <label class="form-label">{$_('reset_password.confirm_password')}</label>
-        <input class="input" type="password" autocomplete="new-password"
+        <label for="reset-password-confirm" class="form-label">{$_('reset_password.confirm_password')}</label>
+        <input id="reset-password-confirm" class="input" type="password" autocomplete="new-password"
           passwordrules="minlength: 8; required: upper; required: lower; required: digit; required: special;"
           bind:value={confirm}
           on:keydown={e => e.key === 'Enter' && submit()} />

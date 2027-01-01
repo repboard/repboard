@@ -1,5 +1,5 @@
 <script>
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import { weightUnit, dateFormat, timeFormat, language } from '../../stores/settings.js';
   import { _ } from 'svelte-i18n';
   import { AVAILABLE_LOCALES } from '../../i18n/index.js';

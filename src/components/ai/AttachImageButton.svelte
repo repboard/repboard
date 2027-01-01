@@ -11,7 +11,7 @@
   // Whatever the source, the parent gets the same thing: a `files` event
   // with an array of image Files.
   import { createEventDispatcher } from 'svelte';
-  import { fade } from 'svelte/transition';
+  import { fade } from '../../lib/motion.js';
   import { _ } from 'svelte-i18n';
   import { isNative } from '../../lib/platform.js';
 

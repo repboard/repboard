@@ -1,5 +1,5 @@
 <script>
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import { onMount } from 'svelte';
   import { onSyncChanges, newestRead } from '../../lib/sync-refresh.js';
   import { _ } from 'svelte-i18n';

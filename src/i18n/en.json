@@ -99,6 +99,13 @@
     "edit":         "Edit",
     "done":         "Done",
     "close":        "Close",
+    "apply":        "Apply",
+    "remove":       "Remove",
+    "send":         "Send",
+    "show_password": "Show password",
+    "hide_password": "Hide password",
+    "previous_month": "Previous month",
+    "next_month":   "Next month",
     "loading":      "Loading…",
     "sign_out":     "Sign out",
     "log_out":      "Log Out",
@@ -653,6 +660,7 @@
   },
   "exercise_card": {
     "n_sets": "{count, plural, one {# set} other {# sets}}",
+    "best_set": "Best {set}",
     "planned": "Planned",
     "load_type":             "Load Type",
     "remember_for_exercise": "Remember for this exercise",
@@ -722,7 +730,9 @@
     "go_to_settings":        "Go to Settings",
     "custom":                "Custom",
     "density_compact":       "Compact",
-    "density_comfortable":   "Comfortable"
+    "density_comfortable":   "Comfortable",
+    "load_failed":           "Couldn't load your exercises. Check the connection, then try again.",
+    "try_again":             "Try Again"
   },
   "workout_frequency_chart": {
     "title":                 "Workouts per Week",
@@ -2255,5 +2265,33 @@
       "confirmed": "Email confirmed"
     },
     "reset_password_done": "Your password was changed. Two-step sign-in is on for this account, so sign in with your new password and your code."
+  },
+  "tour": {
+    "count":  "{n} of {total}",
+    "skip":   "Skip tour",
+    "back":   "Back",
+    "next":   "Next",
+    "done":   "Start logging",
+    "replay": "Take the welcome tour",
+    "welcome": {
+      "title": "Welcome to RepBoard",
+      "text":  "Train first, then log it here. This short tour shows you where things are."
+    },
+    "log": {
+      "title": "Log your lifts",
+      "text":  "Add an exercise and type the weight and reps for each set. Load Workout repeats one you've named, or starts from a Hyrox sim. Tap Save workout when you're done."
+    },
+    "wod": {
+      "title": "Record a WOD",
+      "text":  "Pick a benchmark such as Fran or Murph, or write your own. Add your score, and whether you did it Rx or scaled."
+    },
+    "tools": {
+      "title": "Work out the weights",
+      "text":  "Gym Tools shows which plates to load, converts kg and lb, and turns a line like 5x3 @ 75% into weights from your own best lifts."
+    },
+    "stats": {
+      "title": "See your progress",
+      "text":  "Statistics keeps your records, your WOD scores and your trends. To see this tour again, go to Settings, then About."
+    }
   }
 }

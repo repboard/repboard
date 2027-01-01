@@ -345,6 +345,32 @@ export function fmtSetLabel(exercise, set, distanceUnit = null) {
   return `${set.weight || 0}×${repsLabel(set)}`;
 }
 
+/**
+ * The set a collapsed card shows: the heaviest counted working set, and of two
+ * at the same weight the longer one. Calories have no weight to go by, so the
+ * most. "" when nothing is logged yet.
+ */
+export function bestSetLabel(exercise, sets, distanceUnit = null) {
+  const num = (v) => Number(v) || 0;
+  const amount = (s) => {
+    const kind = setKind(exercise, s);
+    if (kind === 'time') { const h = holdSides(s); return h ? num(h.l) + num(h.r) : num(s.duration_sec); }
+    if (kind === 'distance') return num(s.distance_m);
+    if (kind === 'calories') return num(s.calories);
+    return num(setReps(s));
+  };
+  let best = null;
+  for (const s of sets || []) {
+    if (!s || s.warmup || !s.completed || !amount(s)) continue;
+    if (!best || num(s.weight) > num(best.weight)
+      || (num(s.weight) === num(best.weight) && amount(s) > amount(best))) best = s;
+  }
+  if (!best) return '';
+  // Bodyweight reps: "×12", not "0×12".
+  const label = fmtSetLabel(exercise, best, distanceUnit);
+  return label.startsWith('0×') ? label.slice(1) : label;
+}
+
 /** A rep set's reps as shown: "10/6" when split left/right, else the reps. */
 export function repsLabel(set) {
   if (!set) return 0;

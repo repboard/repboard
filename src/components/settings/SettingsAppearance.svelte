@@ -1,6 +1,6 @@
 <script>
   import { onDestroy } from 'svelte';
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import { _ } from 'svelte-i18n';
   import Toggle from './Toggle.svelte';
   import SettingRow from './SettingRow.svelte';

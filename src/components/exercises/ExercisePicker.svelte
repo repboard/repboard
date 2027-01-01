@@ -1,4 +1,5 @@
 <script>
+  import { _ } from 'svelte-i18n';
   import { resolveAssetUrl } from '../../lib/platform.js';
   import { failedMedia, mediaFailed, workingMedia } from '../../lib/media-fallback.js';
   import { onMount, onDestroy, createEventDispatcher } from 'svelte';
@@ -103,12 +104,18 @@
   // green flash still fades after 1.5s.
   let addedThisSessionIds = new Set();
 
-  onMount(async () => {
+  // A library that couldn't be read is not an empty one: "No exercises
+  // matched" would offer to create a lift that is already there.
+  let loadFailed = false;
+  async function loadExercises() {
+    loading = true;
+    loadFailed = false;
     try {
       exercises = await LtApi.getExercises();
-    } catch(e) { console.error(e); }
+    } catch(e) { console.error(e); loadFailed = true; }
     loading = false;
-  });
+  }
+  onMount(loadExercises);
 
   // Persist whenever filters change
   $: try {
@@ -223,6 +230,11 @@
     <div class="exercise-list">
       {#if loading}
         <div class="loading">Loading exercises...</div>
+      {:else if loadFailed}
+        <div class="empty-picker" role="alert">
+          <p>{$_('exercises_page.load_failed')}</p>
+          <button class="btn btn-primary" on:click={loadExercises}>{$_('exercises_page.try_again')}</button>
+        </div>
       {:else if filtered.length === 0}
         <div class="empty-picker">
           <p>No exercises matched{search.trim() ? ` "${search.trim()}"` : ''}.</p>
@@ -339,6 +351,7 @@
     background: var(--surface-2); border: 1px solid var(--border);
     border-radius: var(--radius-md); padding: 0 12px;
   }
+  .search-wrap:has(.search-input:focus) { border-color: var(--accent); }
   .search-icon { font-size: 20px; color: var(--text-3); }
   .search-input {
     flex: 1; background: none; border: none; outline: none;

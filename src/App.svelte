@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
-  import { fade } from 'svelte/transition';
-  import Router, { location, replace } from 'svelte-spa-router';
+  import { fade } from './lib/motion.js';
+  import Router, { location, querystring, replace } from 'svelte-spa-router';
   import { HOME_TAB, isHomeTab, trackTabDepth } from './lib/tab-nav.js';
 
   import BottomNav from './components/layout/BottomNav.svelte';
@@ -12,13 +12,23 @@
   import PlainHttpSheetMount from './components/ui/PlainHttpSheetMount.svelte';
   import AccountCheckError from './components/AccountCheckError.svelte';
   import Trace   from './components/ai/Trace.svelte';
+  import Tour    from './components/Tour.svelte';
+  import { tourOpen, tourDecision } from './lib/tour.js';
   import { DB }    from './lib/db.js';
   import { initFold } from './lib/fold.js';
   import { isPullSyncExempt } from './lib/pull-sync.js';
-  import { handleBack } from './lib/back-stack.js';
-  import { navStyle, applyAccentColor, accentColor, applyAppearance, appearance, disableAnimations, sidebarPersistent, language, pageBanners, bannerStyle, bannerAnimation, forceMobileLayout } from './stores/settings.js';
+  import { handleBack, backStackDepth } from './lib/back-stack.js';
+
+  // Escape closes what the back button would: the newest sheet, dialog or
+  // menu, then the slide-out sidebar. It never leaves the page.
+  function onEscape(e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+    if (handleBack()) { e.preventDefault(); return; }
+    if (sidebarOpen && !sidebarPinned) { e.preventDefault(); sidebarOpen = false; }
+  }
+  import { navStyle, applyAccentColor, accentColor, applyAppearance, appearance, disableAnimations, sidebarPersistent, language, pageBanners, bannerStyle, bannerAnimation, forceMobileLayout, bulkSet } from './stores/settings.js';
   import { _, locale } from 'svelte-i18n';
-  import { slide } from 'svelte/transition';
+  import { slide } from './lib/motion.js';
   import { portal } from './lib/portal.js';
   import { describeConnectionIssue } from './lib/connection-message.js';
 
@@ -309,8 +319,16 @@
   $: applyAccentColor($accentColor);
   $: applyAppearance($appearance);
 
+  // The device's own Reduce Motion counts as well as the app's.
+  const _motionQuery = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : null;
+  let _deviceReducesMotion = !!_motionQuery?.matches;
+  onMount(() => {
+    const changed = (e) => { _deviceReducesMotion = e.matches; };
+    _motionQuery?.addEventListener?.('change', changed);
+    return () => _motionQuery?.removeEventListener?.('change', changed);
+  });
   $: if (typeof document !== 'undefined') {
-    document.documentElement.classList.toggle('no-animations', !!$disableAnimations);
+    document.documentElement.classList.toggle('no-animations', !!$disableAnimations || _deviceReducesMotion);
   }
   // Desktop opt-out — when the user turns on Force Mobile Layout in
   // Settings > Appearance, stamp html.force-mobile-layout so the
@@ -790,6 +808,36 @@
   $: _accountId = isNative && getNativeMode() === 'server' && $currentUser?.id != null ? $currentUser.id : null;
   $: if (_accountId != null) _checkAccount();
   $: accountReady = _accountId == null || accountReadyFor($accountGate, _accountId);
+  // The welcome tour, once per account, the first time the Diary opens with
+  // nothing logged (lib/tour.js). Straight after setup, or after accepting an
+  // invite. A shortcut that opens something on the Diary isn't interrupted.
+  let _tourAskedFor = null;
+  $: if (!showNativeSetup && authLoaded && !needsLogin && accountReady && !$setupRequired
+      && $location === '/' && !$querystring) _maybeStartTour($currentUser?.id ?? 'single');
+  async function _maybeStartTour(account) {
+    if (_tourAskedFor === account) return;
+    _tourAskedFor = account;
+    const seenHere = () => !!DB.getSetting('tourSeen', false);
+    if (seenHere()) return;
+    const ask = async (path) => {
+      const res = await fetch(path, { credentials: 'include' });
+      if (!res.ok) throw new Error(String(res.status));
+      return res.json();
+    };
+    try {
+      const [settings, first] = await Promise.all([ask('/api/settings'), ask('/api/stats/earliest-workout-date')]);
+      if (_tourAskedFor !== account) return;
+      const decision = tourDecision({ seen: seenHere() || !!settings?.tourSeen, firstDate: first?.date });
+      if (decision === 'unknown') _tourAskedFor = null;
+      else if (decision === 'mark-seen') bulkSet({ tourSeen: true });
+      else if (decision === 'start' && getStore(location) === '/' && !backStackDepth()) $tourOpen = true;
+    } catch { _tourAskedFor = null; /* offline: the next visit to the Diary asks again */ }
+  }
+  function _closeTour() {
+    $tourOpen = false;
+    bulkSet({ tourSeen: true });
+  }
+
   async function _checkAccount() {
     const user = getStore(currentUser);
     if (!user || user.id == null) return;
@@ -801,6 +849,7 @@
 </script>
 
 <svelte:window
+  on:keydown={onEscape}
   on:touchstart|capture={_startPullSync}
   on:touchmove|nonpassive|capture={_movePullSync}
   on:touchend|capture={_finishPullSync}
@@ -831,7 +880,7 @@
 {#if showHamburger}
   <header class="app-topbar">
     <button
-      class="hamburger tap"
+      class="hamburger tap" data-tour="menu"
       on:click={() => sidebarOpen = !sidebarOpen}
       aria-label="Open menu"
     >
@@ -914,6 +963,7 @@
 <Toast />
 <ConfirmDialogMount />
 <Trace />
+{#if $tourOpen && $location === '/'}<Tour on:close={_closeTour} />{/if}
 
 {/if}
 

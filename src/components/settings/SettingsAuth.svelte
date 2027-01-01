@@ -1,5 +1,5 @@
 <script>
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import { _ } from 'svelte-i18n';
   import Toggle from './Toggle.svelte';
   import { showSuccess, showError } from '../../stores/toast.js';
@@ -471,20 +471,20 @@
               </div>
             {/if}
             <div class="form-group">
-              <label class="form-label">{$_('settings_auth.form.display_name')}</label>
-              <input class="input" bind:value={oidcEditing.display_name} placeholder={oidcPreset.defaults.display_name || $_('settings_auth.form.display_name_default_ph')} />
+              <label for="settings-auth-display-name" class="form-label">{$_('settings_auth.form.display_name')}</label>
+              <input id="settings-auth-display-name" class="input" bind:value={oidcEditing.display_name} placeholder={oidcPreset.defaults.display_name || $_('settings_auth.form.display_name_default_ph')} />
             </div>
             <div class="form-group">
-              <label class="form-label">{$_('settings_auth.form.issuer_url')}</label>
-              <input class="input" bind:value={oidcEditing.issuer_url} placeholder={oidcPreset.issuer_hint} autocomplete="url" />
+              <label for="settings-auth-issuer-url" class="form-label">{$_('settings_auth.form.issuer_url')}</label>
+              <input id="settings-auth-issuer-url" class="input" bind:value={oidcEditing.issuer_url} placeholder={oidcPreset.issuer_hint} autocomplete="url" />
             </div>
             <div class="form-group">
-              <label class="form-label">{$_('settings_auth.form.client_id')}</label>
-              <input class="input" bind:value={oidcEditing.client_id} autocomplete="off" />
+              <label for="settings-auth-client-id" class="form-label">{$_('settings_auth.form.client_id')}</label>
+              <input id="settings-auth-client-id" class="input" bind:value={oidcEditing.client_id} autocomplete="off" />
             </div>
             <div class="form-group">
-              <label class="form-label">{oidcEditing.id ? $_('settings_auth.form.client_secret_edit') : $_('settings_auth.form.client_secret_new')}</label>
-              <input class="input" type="password" bind:value={oidcEditing.client_secret} autocomplete="off" />
+              <label for="settings-auth-client-secret" class="form-label">{oidcEditing.id ? $_('settings_auth.form.client_secret_edit') : $_('settings_auth.form.client_secret_new')}</label>
+              <input id="settings-auth-client-secret" class="input" type="password" bind:value={oidcEditing.client_secret} autocomplete="off" />
             </div>
             <div class="form-group">
               <label class="form-label">{$_('settings_auth.form.redirect_uris')}</label>
@@ -500,12 +500,12 @@
               <div class="text-3 text-sm" style="margin-top:4px">{$_('settings_auth.form.redirect_note')}</div>
             </div>
             <div class="form-group">
-              <label class="form-label">{$_('settings_auth.form.scope')}</label>
-              <input class="input" bind:value={oidcEditing.scope} />
+              <label for="settings-auth-scope" class="form-label">{$_('settings_auth.form.scope')}</label>
+              <input id="settings-auth-scope" class="input" bind:value={oidcEditing.scope} />
             </div>
             <div class="form-group">
-              <label class="form-label">{$_('settings_auth.form.token_auth')}</label>
-              <select class="select" bind:value={oidcEditing.token_endpoint_auth_method}>
+              <label for="settings-auth-token-endpoint-auth-method" class="form-label">{$_('settings_auth.form.token_auth')}</label>
+              <select id="settings-auth-token-endpoint-auth-method" class="select" bind:value={oidcEditing.token_endpoint_auth_method}>
                 <option value="client_secret_post">{$_('settings_auth.form.token_auth_post')}</option>
                 <option value="client_secret_basic">{$_('settings_auth.form.token_auth_basic')}</option>
                 <option value="none">{$_('settings_auth.form.token_auth_none')}</option>
@@ -534,21 +534,21 @@
             </div>
             {#if !oidcPreset.hides?.includes('admin_group_claim')}
               <div class="form-group">
-                <label class="form-label">{$_('settings_auth.form.admin_group_claim')}</label>
-                <input class="input" bind:value={oidcEditing.admin_group_claim} placeholder={$_('settings_auth.form.admin_group_claim_ph')} />
+                <label for="settings-auth-admin-group-claim" class="form-label">{$_('settings_auth.form.admin_group_claim')}</label>
+                <input id="settings-auth-admin-group-claim" class="input" bind:value={oidcEditing.admin_group_claim} placeholder={$_('settings_auth.form.admin_group_claim_ph')} />
                 <div class="text-3 text-sm">{$_('settings_auth.form.admin_group_claim_desc')}</div>
               </div>
             {/if}
             {#if !oidcPreset.hides?.includes('admin_group_value')}
               <div class="form-group">
-                <label class="form-label">{$_('settings_auth.form.admin_group_value')}</label>
-                <input class="input" bind:value={oidcEditing.admin_group_value} placeholder={$_('settings_auth.form.admin_group_value_ph')} />
+                <label for="settings-auth-admin-group-value" class="form-label">{$_('settings_auth.form.admin_group_value')}</label>
+                <input id="settings-auth-admin-group-value" class="input" bind:value={oidcEditing.admin_group_value} placeholder={$_('settings_auth.form.admin_group_value_ph')} />
                 <div class="text-3 text-sm">{$_('settings_auth.form.admin_group_value_desc')}</div>
               </div>
             {/if}
             <div class="form-group">
-              <label class="form-label">{$_('settings_auth.form.logo_url')}</label>
-              <input class="input" bind:value={oidcEditing.logo_url} placeholder={$_('settings_auth.form.logo_url_ph')} />
+              <label for="settings-auth-logo-url" class="form-label">{$_('settings_auth.form.logo_url')}</label>
+              <input id="settings-auth-logo-url" class="input" bind:value={oidcEditing.logo_url} placeholder={$_('settings_auth.form.logo_url_ph')} />
             </div>
             <div style="display:flex;gap:8px;margin-top:8px">
               <button class="btn btn-ghost" style="flex:1" on:click={cancelProviderEdit}>{$_('settings_auth.form.cancel')}</button>

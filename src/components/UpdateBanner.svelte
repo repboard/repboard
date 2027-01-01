@@ -18,7 +18,7 @@
    */
   import { onMount } from 'svelte';
   import { _ } from 'svelte-i18n';
-  import { fade } from 'svelte/transition';
+  import { fade } from '../lib/motion.js';
   import { push } from 'svelte-spa-router';
   import { portal } from '../lib/portal.js';
   import {

@@ -1,7 +1,7 @@
 <script>
   import { createEventDispatcher } from 'svelte';
   import { _ } from 'svelte-i18n';
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import ExerciseCard from './ExerciseCard.svelte';
   import { getCollapseState, setCollapsed } from '../../lib/cardCollapse.js';
 

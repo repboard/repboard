@@ -3,7 +3,7 @@
   import Toggle from '../components/settings/Toggle.svelte';
   import { onMount } from 'svelte';
   import { push } from 'svelte-spa-router';
-  import { fade, slide } from 'svelte/transition';
+  import { fade, slide } from '../lib/motion.js';
   import { _ } from 'svelte-i18n';
   import { DB } from '../lib/db.js';
   import { applyAppearance, applyAccentColor, loadServerSettings, bulkSet } from '../stores/settings.js';
@@ -542,21 +542,20 @@
         <div class="lib-list">
           {#each libSources as src (src.id)}
             {@const tag = LICENSE_TAGS[src.id] || { label: '', note: '' }}
-            <!-- svelte-ignore a11y-click-events-have-key-events -->
-            <!-- svelte-ignore a11y-no-static-element-interactions -->
-            <div class="lib-row" class:selected={libSelected.has(src.id)} on:click={() => toggleLibSource(src.id)}>
-              <div class="lib-check" class:checked={libSelected.has(src.id)}>
+            <button type="button" class="lib-row" class:selected={libSelected.has(src.id)} on:click={() => toggleLibSource(src.id)}
+              role="checkbox" aria-checked={libSelected.has(src.id)}>
+              <span class="lib-check" class:checked={libSelected.has(src.id)} aria-hidden="true">
                 {#if libSelected.has(src.id)}<span class="material-symbols-rounded">check</span>{/if}
-              </div>
-              <div class="lib-body">
-                <div class="lib-head">
+              </span>
+              <span class="lib-body">
+                <span class="lib-head">
                   <span class="lib-name">{src.name}</span>
                   {#if tag.label}<span class="lib-license">{tag.label}</span>{/if}
-                </div>
+                </span>
                 <span class="lib-desc">{src.description}</span>
                 {#if tag.note}<span class="lib-note">{tag.note}</span>{/if}
-              </div>
-            </div>
+              </span>
+            </button>
           {/each}
         </div>
 
@@ -833,6 +832,7 @@
   .lib-row {
     display: flex; align-items: flex-start; gap: 12px;
     padding: 12px; cursor: pointer;
+    width: 100%; font: inherit; color: inherit; text-align: left;
     background: var(--surface-2); border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     transition: all var(--dur-fast);

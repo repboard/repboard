@@ -9,7 +9,7 @@
   import { closeOnBack } from '../lib/back-stack.js';
   import { onMount, tick, afterUpdate, onDestroy } from 'svelte';
   import { fold } from '../lib/fold.js';
-  import { slide, fade } from 'svelte/transition';
+  import { slide, fade } from '../lib/motion.js';
   import { push, querystring } from 'svelte-spa-router';
   import { _ } from 'svelte-i18n';
   import { currentUser, userMgmtActive } from '../stores/auth.js';
@@ -1497,8 +1497,8 @@
             <div class="setting-divider"></div>
             <div style="padding:12px 16px;display:flex;flex-direction:column;gap:10px">
               <div class="form-group" style="margin:0">
-                <label class="form-label">{$_('settings_main.server.server_url')}</label>
-                <input class="form-input" type="url" placeholder="https://repboard.example.com" bind:value={serverUrlInput} on:input={() => signinOptions.typed(serverUrlInput)} on:blur={addressLeft} />
+                <label for="settings-server-url-input" class="form-label">{$_('settings_main.server.server_url')}</label>
+                <input id="settings-server-url-input" class="form-input" type="url" placeholder="https://repboard.example.com" bind:value={serverUrlInput} on:input={() => signinOptions.typed(serverUrlInput)} on:blur={addressLeft} />
               </div>
               <!-- The server's sign-in options (TraceApps/notetrace#36): SSO first,
                    and a failure to read them said with Retry, never a quietly
@@ -1529,18 +1529,18 @@
               {/if}
               {#if signinPasswordEnabled}
               <div class="form-group" style="margin:0">
-                <label class="form-label">{$_('settings_main.server.username')}</label>
-                <input class="form-input" type="text" placeholder={$_('settings_main.server.username_ph')} bind:value={serverUsername} autocapitalize="off" />
+                <label for="settings-server-username" class="form-label">{$_('settings_main.server.username')}</label>
+                <input id="settings-server-username" class="form-input" type="text" placeholder={$_('settings_main.server.username_ph')} bind:value={serverUsername} autocapitalize="off" />
               </div>
               <div class="form-group" style="margin:0">
-                <label class="form-label">{$_('settings_main.server.password')}</label>
+                <label for="settings-server-password" class="form-label">{$_('settings_main.server.password')}</label>
                 <div style="position:relative">
                   {#if serverShowPw}
-                    <input class="form-input" type="text" placeholder={$_('settings_main.server.password_ph')} bind:value={serverPassword} style="padding-right:40px" />
+                    <input id="settings-server-password" class="form-input" type="text" placeholder={$_('settings_main.server.password_ph')} bind:value={serverPassword} style="padding-right:40px" />
                   {:else}
-                    <input class="form-input" type="password" placeholder={$_('settings_main.server.password_ph')} bind:value={serverPassword} style="padding-right:40px" />
+                    <input id="settings-server-password" class="form-input" type="password" placeholder={$_('settings_main.server.password_ph')} bind:value={serverPassword} style="padding-right:40px" />
                   {/if}
-                  <button type="button" style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-3);padding:4px" on:click={() => serverShowPw = !serverShowPw}>
+                  <button type="button" aria-label={$_(serverShowPw ? 'common.hide_password' : 'common.show_password')} style="position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-3);padding:4px" on:click={() => serverShowPw = !serverShowPw}>
                     <span class="material-symbols-rounded" style="font-size:20px">{serverShowPw ? 'visibility_off' : 'visibility'}</span>
                   </button>
                 </div>
@@ -1792,24 +1792,24 @@
       <span class="cp-preview-hex">{customHexInput}</span>
     </div>
     <div class="cp-slider-group">
-      <label class="form-label">{$_('settings_main.color.hue')}</label>
+      <label for="settings-cp-hue" class="form-label">{$_('settings_main.color.hue')}</label>
       <div class="cp-slider-wrap">
-        <input type="range" class="cp-slider cp-hue" min="0" max="360"
+        <input id="settings-cp-hue" type="range" class="cp-slider cp-hue" min="0" max="360"
           bind:value={cpHue} on:input={cpUpdateFromSliders} />
       </div>
     </div>
     <div class="cp-slider-group">
-      <label class="form-label">{$_('settings_main.color.saturation')}</label>
+      <label for="settings-cp-sat" class="form-label">{$_('settings_main.color.saturation')}</label>
       <div class="cp-slider-wrap">
-        <input type="range" class="cp-slider cp-sat" min="0" max="100"
+        <input id="settings-cp-sat" type="range" class="cp-slider cp-sat" min="0" max="100"
           bind:value={cpSat} on:input={cpUpdateFromSliders}
           style="--cp-sat-lo:hsl({cpHue},0%,{cpLgt}%);--cp-sat-hi:hsl({cpHue},100%,{cpLgt}%)" />
       </div>
     </div>
     <div class="cp-slider-group">
-      <label class="form-label">{$_('settings_main.color.lightness')}</label>
+      <label for="settings-cp-lgt" class="form-label">{$_('settings_main.color.lightness')}</label>
       <div class="cp-slider-wrap">
-        <input type="range" class="cp-slider cp-lgt" min="0" max="100"
+        <input id="settings-cp-lgt" type="range" class="cp-slider cp-lgt" min="0" max="100"
           bind:value={cpLgt} on:input={cpUpdateFromSliders}
           style="--cp-lgt-lo:hsl({cpHue},{cpSat}%,0%);--cp-lgt-mid:hsl({cpHue},{cpSat}%,50%);--cp-lgt-hi:hsl({cpHue},{cpSat}%,100%)" />
       </div>
@@ -1832,10 +1832,10 @@
       </div>
     </div>
     <div class="cp-slider-group">
-      <label class="form-label">{$_('settings_main.color.hex_code')}</label>
+      <label for="settings-custom-hex-input" class="form-label">{$_('settings_main.color.hex_code')}</label>
       <div class="cp-hex-row">
         <span class="cp-hex-dot" style="background:{/^#[0-9a-fA-F]{6}$/.test(customHexInput) ? customHexInput : '#ccc'}"></span>
-        <input class="form-input" type="text" placeholder="#rrggbb" maxlength="7"
+        <input id="settings-custom-hex-input" class="form-input" type="text" placeholder="#rrggbb" maxlength="7"
           style="font-family:monospace;letter-spacing:0.05em;flex:1"
           bind:value={customHexInput}
           on:input={cpUpdateFromHex}
@@ -2426,6 +2426,7 @@
     width: 100%; height: 16px; border-radius: 8px; outline: none; cursor: pointer;
     border: 1px solid rgba(128,128,128,0.2);
   }
+  .cp-slider:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .cp-hue {
     background: linear-gradient(to right,
       hsl(0,100%,50%), hsl(30,100%,50%), hsl(60,100%,50%), hsl(90,100%,50%),

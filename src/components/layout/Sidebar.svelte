@@ -1,5 +1,5 @@
 <script>
-  import { fly, fade } from 'svelte/transition';
+  import { fly, fade } from '../../lib/motion.js';
   import { cubicOut } from 'svelte/easing';
   import { location } from 'svelte-spa-router';
   import { goTab } from '../../lib/tab-nav.js';
@@ -102,7 +102,7 @@
     <nav class="sidebar-nav">
       {#each NAV as item}
         <button
-          class="sidebar-item"
+          class="sidebar-item" data-tour={`nav-${item.path}`}
           class:active={activePath === item.path || (item.path !== '/' && activePath.startsWith(item.path))}
           on:click={() => go(item.path)}
         >

@@ -1791,6 +1791,7 @@
     background: var(--surface-2); border: 1px solid var(--border);
     border-radius: var(--radius-md); padding: 0 12px;
   }
+  .ex-picker-search:has(input:focus) { border-color: var(--accent); }
   .ex-picker-search .material-symbols-rounded { color: var(--text-3); font-size: 20px; }
   .ex-picker-search input {
     flex: 1; background: none; border: none; outline: none;

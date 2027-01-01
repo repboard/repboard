@@ -1,4 +1,5 @@
 <script>
+  import { trapFocus } from '../../lib/focus-trap.js';
   import { closeOnBack } from '../../lib/back-stack.js';
   /**
    * TimePicker — in-app time selector. Bottom-sheet on mobile, centered
@@ -94,7 +95,7 @@
 {#if open}
   <div use:portal class="tp-backdrop" role="dialog" aria-modal="true" use:closeOnBack={() => open = false}
     on:click|self={() => open = false} on:keydown={() => {}}>
-    <div class="tp-sheet" on:click|stopPropagation on:keydown={() => {}}>
+    <div class="tp-sheet" use:trapFocus on:click|stopPropagation on:keydown={() => {}}>
       <div class="tp-handle"></div>
 
       <div class="tp-preview">

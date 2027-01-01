@@ -9,10 +9,11 @@
   button is hidden — text input still works.
 -->
 <script>
+  import { trapFocus } from '../../lib/focus-trap.js';
   import { closeOnBack } from '../../lib/back-stack.js';
   import { createEventDispatcher, onMount, onDestroy } from 'svelte';
   import { _ } from 'svelte-i18n';
-  import { fly, fade } from 'svelte/transition';
+  import { fly, fade } from '../../lib/motion.js';
   import { portal } from '../../lib/portal.js';
   import { weightUnit, smartLogVoiceLang } from '../../stores/settings.js';
 
@@ -159,7 +160,7 @@
   <!-- svelte-ignore a11y-no-static-element-interactions -->
   <div use:portal class="sl-backdrop" on:click={closeAndReset} use:closeOnBack={closeAndReset}
     in:fade={{ duration: 180 }} out:fade={{ duration: 140 }}>
-    <div class="sl-sheet" on:click|stopPropagation
+    <div class="sl-sheet" use:trapFocus on:click|stopPropagation
       in:fly={{ y: 40, duration: 240 }} out:fly={{ y: 20, duration: 160 }}>
       <div class="sl-handle"></div>
 
