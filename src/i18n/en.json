@@ -2265,5 +2265,33 @@
       "confirmed": "Email confirmed"
     },
     "reset_password_done": "Your password was changed. Two-step sign-in is on for this account, so sign in with your new password and your code."
+  },
+  "tour": {
+    "count":  "{n} of {total}",
+    "skip":   "Skip tour",
+    "back":   "Back",
+    "next":   "Next",
+    "done":   "Start logging",
+    "replay": "Take the welcome tour",
+    "welcome": {
+      "title": "Welcome to RepBoard",
+      "text":  "Train first, then log it here. This short tour shows you where things are."
+    },
+    "log": {
+      "title": "Log your lifts",
+      "text":  "Add an exercise and type the weight and reps for each set. Load Workout repeats one you've named, or starts from a Hyrox sim. Tap Save workout when you're done."
+    },
+    "wod": {
+      "title": "Record a WOD",
+      "text":  "Pick a benchmark such as Fran or Murph, or write your own. Add your score, and whether you did it Rx or scaled."
+    },
+    "tools": {
+      "title": "Work out the weights",
+      "text":  "Gym Tools shows which plates to load, converts kg and lb, and turns a line like 5x3 @ 75% into weights from your own best lifts."
+    },
+    "stats": {
+      "title": "See your progress",
+      "text":  "Statistics keeps your records, your WOD scores and your trends. To see this tour again, go to Settings, then About."
+    }
   }
 }

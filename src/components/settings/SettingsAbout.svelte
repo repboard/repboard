@@ -7,11 +7,15 @@
   import { slide } from '../../lib/motion.js';
   import { _ } from 'svelte-i18n';
   import { APP_VERSION } from '../../lib/version.js';
+  import { push } from 'svelte-spa-router';
+  import { tourOpen } from '../../lib/tour.js';
   import { resolveAssetUrl, iconUrl, isNative } from '../../lib/platform.js';
 
   export let expanded = false;
   export let visible = true;
   export let onToggle = () => {};
+
+  function takeTour() { tourOpen.set(true); push('/'); }
 </script>
 
 {#if visible}
@@ -37,6 +41,12 @@
         <div class="about-desc">
           {$_('settings_about.description')}
         </div>
+        <div class="setting-divider"></div>
+        <button class="about-row about-tour" on:click={takeTour}>
+          <span class="material-symbols-rounded about-feat-icon" aria-hidden="true">explore</span>
+          <span>{$_('tour.replay')}</span>
+          <span class="material-symbols-rounded about-tour-go" aria-hidden="true">chevron_right</span>
+        </button>
         <div class="setting-divider"></div>
         <div class="about-row">
           <span class="material-symbols-rounded about-feat-icon">database</span>
@@ -97,6 +107,8 @@
   }
   .about-desc { font-size: 13px; color: var(--text-2); line-height: 1.5; padding: 12px 16px; }
   .about-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; font-size: 14px; color: var(--text-1); }
+  .about-tour { width: 100%; border: 0; background: none; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+  .about-tour-go { margin-left: auto; color: var(--text-3); font-size: 20px; }
   .about-feat-icon { font-size: 20px; color: var(--accent); flex-shrink: 0; }
   .about-link { color: var(--accent); text-decoration: underline; }
   .about-link:hover { opacity: 0.8; }

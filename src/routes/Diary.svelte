@@ -1678,12 +1678,12 @@
          menu itself: handleAddFabClick skips the click that ends a FAB
          drag, and keeps skipping until the FAB is touched again. -->
     {#if $wideContent && exercises.length > 0}
-      <button class="btn-icon accent tap" on:click={() => showAddMenu = true}
+      <button class="btn-icon accent tap" on:click={() => showAddMenu = true} data-tour="add"
               aria-label={$_('diary_extra.add_menu_title')} title={$_('diary_extra.add_menu_title')}>
         <span class="material-symbols-rounded">add</span>
       </button>
     {/if}
-    <button class="btn-icon accent tap" on:click={() => showGymTools = true} aria-label={$_('diary.actions.gym_tools')} title={$_('diary.actions.gym_tools_long')}>
+    <button class="btn-icon accent tap" on:click={() => showGymTools = true} data-tour="gym-tools" aria-label={$_('diary.actions.gym_tools')} title={$_('diary.actions.gym_tools_long')}>
       <span class="material-symbols-rounded">calculate</span>
     </button>
     <button class="btn-icon accent tap" on:click={() => showBodyStats = true} aria-label={$_('diary.actions.body_stats')} title={$_('diary.actions.body_stats_long')}>
@@ -1710,7 +1710,7 @@
          to the rail, this one with the rail: never none and never two. -->
     {#if _railPinnedShown && exercises.length > 0}
       <button class="diary-header-action diary-header-add"
-              on:click={() => showAddMenu = true}
+              on:click={() => showAddMenu = true} data-tour="add"
               title={$_('diary_extra.add_menu_title')} aria-label={$_('diary_extra.add_menu_title')}>
         <span class="material-symbols-rounded">add</span>
       </button>
@@ -1986,7 +1986,7 @@
           {/each}
         </div>
 
-        <div class="empty-actions">
+        <div class="empty-actions" data-tour="add-empty">
           <button class="btn btn-primary" on:click={openLoadWorkout}>
             <span class="material-symbols-rounded">calendar_month</span>
             Load Workout
@@ -2085,7 +2085,7 @@
     {/if}
   </div>
 
-  <div class="cardio-slot"><WodCard wod={$todayLog?.wod ?? null} onSave={saveWod} /></div>
+  <div class="cardio-slot" data-tour="wod"><WodCard wod={$todayLog?.wod ?? null} onSave={saveWod} /></div>
 
   <!-- Cardio sessions for the current date. Opt-in per user (see
        settings.cardioEnabled — off by default for pure lifters).
@@ -2270,7 +2270,7 @@
     <!-- Gym Tools — utilities inline (plate calc, converter).
          Not status data so it stays as-is (no summary view to
          port from NT — NT doesn't have gym tools). -->
-    <GymTools embed />
+    <div data-tour="gym-tools"><GymTools embed /></div>
     <!-- Workout Actions widget — desktop rail gets the actions
          inline as a card instead of the tiny hamburger launcher
          (which read as "half a widget" next to the full cards
@@ -2308,7 +2308,7 @@
   {#if exercises.length > 0}
     <div class="fab-group" class:positioned={!!addFabPos} style={addFabStyle}>
       <button
-        class="fab fab-primary"
+        class="fab fab-primary" data-tour="add"
         on:pointerdown={startAddFabDrag}
         data-no-pull-sync
         on:click={handleAddFabClick}

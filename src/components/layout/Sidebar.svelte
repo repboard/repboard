@@ -102,7 +102,7 @@
     <nav class="sidebar-nav">
       {#each NAV as item}
         <button
-          class="sidebar-item"
+          class="sidebar-item" data-tour={`nav-${item.path}`}
           class:active={activePath === item.path || (item.path !== '/' && activePath.startsWith(item.path))}
           on:click={() => go(item.path)}
         >

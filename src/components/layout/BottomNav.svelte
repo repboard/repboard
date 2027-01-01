@@ -42,7 +42,7 @@
 
   {#each TABS as tab, i}
     <button
-      class="nav-tab"
+      class="nav-tab" data-tour={`nav-${tab.path}`}
       class:active={i === activeIdx}
       on:click={() => go(tab.path)}
       aria-label={tab.label}

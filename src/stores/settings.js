@@ -36,6 +36,7 @@ const SERVER_SETTINGS = new Set([
   'notifWorkoutComplete',
   'notifWeeklySummary', 'weeklySummaryDay', 'weeklySummaryTime',
   'bodyStatsVisible', 'exerciseLoadTypes', 'exerciseSetTypes', 'exerciseDistanceUnits',
+  'tourSeen', // the welcome tour, so a second device doesn't show it again
   'updateCheckInterval', // hours between checks: 1, 4, 12, 24, or 0 for manual only
 ]);
 
