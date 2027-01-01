@@ -125,18 +125,18 @@
       {/if}
 
       <div class="form-group">
-        <label class="form-label">{$_('accept_invite.username_label')}</label>
-        <input class="input" type="text" autocomplete="username"
+        <label for="accept-invite-username" class="form-label">{$_('accept_invite.username_label')}</label>
+        <input id="accept-invite-username" class="input" type="text" autocomplete="username"
           bind:value={username} placeholder={$_('accept_invite.username_placeholder')} autofocus />
       </div>
       <div class="form-group">
-        <label class="form-label">{$_('accept_invite.full_name_label')}</label>
-        <input class="input" type="text" autocomplete="name"
+        <label for="accept-invite-full-name" class="form-label">{$_('accept_invite.full_name_label')}</label>
+        <input id="accept-invite-full-name" class="input" type="text" autocomplete="name"
           bind:value={fullName} placeholder={$_('accept_invite.full_name_placeholder')} />
       </div>
       <div class="form-group">
-        <label class="form-label">{$_('accept_invite.password_label')}</label>
-        <input class="input" type="password" autocomplete="new-password"
+        <label for="accept-invite-password" class="form-label">{$_('accept_invite.password_label')}</label>
+        <input id="accept-invite-password" class="input" type="password" autocomplete="new-password"
           passwordrules="minlength: 8; required: upper; required: lower; required: digit; required: special;"
           bind:value={password} placeholder={$_('reset_password.password_placeholder')} />
         {#if password}
@@ -147,8 +147,8 @@
         {/if}
       </div>
       <div class="form-group">
-        <label class="form-label">{$_('accept_invite.confirm_label')}</label>
-        <input class="input" type="password" autocomplete="new-password"
+        <label for="accept-invite-confirm" class="form-label">{$_('accept_invite.confirm_label')}</label>
+        <input id="accept-invite-confirm" class="input" type="password" autocomplete="new-password"
           passwordrules="minlength: 8; required: upper; required: lower; required: digit; required: special;"
           bind:value={confirm} on:keydown={e => e.key === 'Enter' && submit()} />
       </div>

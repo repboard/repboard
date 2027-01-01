@@ -4,7 +4,7 @@
    * Receives the expanded flag + a toggle callback and a section-visibility
    * check from the parent so it slots into the existing collapsible layout.
    */
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import { _ } from 'svelte-i18n';
   import { APP_VERSION } from '../../lib/version.js';
   import { resolveAssetUrl, iconUrl, isNative } from '../../lib/platform.js';

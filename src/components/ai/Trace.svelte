@@ -3,7 +3,7 @@
   import AttachImageButton from './AttachImageButton.svelte';
   import { closeOnBack } from '../../lib/back-stack.js';
   import { onMount, onDestroy, tick } from 'svelte';
-  import { fly, fade } from 'svelte/transition';
+  import { fly, fade } from '../../lib/motion.js';
   import { cubicOut } from 'svelte/easing';
   import { _ } from 'svelte-i18n';
   import { portal } from '../../lib/portal.js';
@@ -789,7 +789,7 @@ To act, call the tool. Never write a tool call or tool syntax into your reply as
             {#each pendingImages as img, i}
               <div class="lb-preview-thumb">
                 <img src={img.dataUrl} alt="" />
-                <button class="lb-img-remove" on:click={() => removeImage(i)}>
+                <button class="lb-img-remove" aria-label={$_('common.remove')} on:click={() => removeImage(i)}>
                   <span class="material-symbols-rounded" style="font-size:14px">close</span>
                 </button>
               </div>
@@ -811,6 +811,7 @@ To act, call the tool. Never write a tool call or tool syntax into your reply as
           ></textarea>
           <button
             class="lb-send-btn"
+            aria-label={$_('common.send')}
             on:click={send}
             disabled={sending || (!input.trim() && pendingImages.length === 0)}
           >

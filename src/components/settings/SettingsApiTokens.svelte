@@ -11,7 +11,7 @@
    * that the server only stores a SHA-256 hash. Ported from
    * NutriTrace's SettingsApiTokens.svelte (issue #103).
    */
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import { _ } from 'svelte-i18n';
   import { apiUrl } from '../../lib/platform.js';
   import { showSuccess, showError } from '../../stores/toast.js';
@@ -249,8 +249,8 @@
           {:else}
             <div class="create-form" transition:slide={{ duration: 160 }}>
               <div class="form-group">
-                <label class="form-label">{$_('settings_api_tokens.form.name')}</label>
-                <input class="input" type="text" placeholder={$_('settings_api_tokens.form.name_ph')} bind:value={newName} />
+                <label for="settings-api-tokens-new-name" class="form-label">{$_('settings_api_tokens.form.name')}</label>
+                <input id="settings-api-tokens-new-name" class="input" type="text" placeholder={$_('settings_api_tokens.form.name_ph')} bind:value={newName} />
               </div>
               <div class="form-group">
                 <label class="form-label">{$_('settings_api_tokens.form.scopes')}</label>

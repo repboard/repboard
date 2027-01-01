@@ -360,7 +360,7 @@
 <div class="page" class:profile-embedded={_embedded}>
   {#if !_embedded}
     <header class="page-header">
-      <button class="btn-icon back-btn" on:click={() => push('/settings')}>
+      <button class="btn-icon back-btn" aria-label={$_('common.back')} on:click={() => push('/settings')}>
         <span class="material-symbols-rounded">arrow_back</span>
       </button>
       <h1>{$_('routes.profile.title')}</h1>
@@ -402,26 +402,26 @@
     <div class="section-label">{$_('profile.personal_info')}</div>
     <div class="card">
       <div class="form-group">
-        <label class="form-label">{$_('profile.full_name')}</label>
-        <input class="form-input" type="text" bind:value={fullName} placeholder={$_('profile.full_name_placeholder')} />
+        <label for="profile-full-name" class="form-label">{$_('profile.full_name')}</label>
+        <input id="profile-full-name" class="form-input" type="text" bind:value={fullName} placeholder={$_('profile.full_name_placeholder')} />
       </div>
       {#if !_isLocal}
       <div class="form-group">
-        <label class="form-label">{$_('forgot_password.email_label')}</label>
-        <input class="form-input" type="email" bind:value={email} placeholder="you@example.com" />
+        <label for="profile-email" class="form-label">{$_('forgot_password.email_label')}</label>
+        <input id="profile-email" class="form-input" type="email" bind:value={email} placeholder="you@example.com" />
       </div>
       {/if}
       <div class="form-group">
-        <label class="form-label">{$_('profile.nickname')}</label>
-        <input class="form-input" type="text" bind:value={nickname} placeholder={$_('profile.nickname_placeholder')} />
+        <label for="profile-nickname" class="form-label">{$_('profile.nickname')}</label>
+        <input id="profile-nickname" class="form-input" type="text" bind:value={nickname} placeholder={$_('profile.nickname_placeholder')} />
       </div>
       <div class="form-group">
         <label class="form-label">{$_('profile.birthday')}</label>
         <DateInput bind:value={birthday} max={localDateStr()} />
       </div>
       <div class="form-group">
-        <label class="form-label">{$_('profile.gender.label')}</label>
-        <select class="form-select" bind:value={gender}>
+        <label for="profile-gender" class="form-label">{$_('profile.gender.label')}</label>
+        <select id="profile-gender" class="form-select" bind:value={gender}>
           <option value="">{$_('profile.gender.unset')}</option>
           <option value="male">{$_('profile.gender.male')}</option>
           <option value="female">{$_('profile.gender.female')}</option>
@@ -450,9 +450,9 @@
         {/if}
       </div>
       <div class="form-group">
-        <label class="form-label">{$_('wizard.profile.weight')}</label>
+        <label for="profile-weight-input" class="form-label">{$_('wizard.profile.weight')}</label>
         <div class="height-row">
-          <input class="form-input" type="number" inputmode="decimal"
+          <input id="profile-weight-input" class="form-input" type="number" inputmode="decimal"
             step="0.1" min="20" max="500"
             placeholder={$weightUnit === 'kg' ? 'kg' : 'lbs'}
             bind:value={weightInput} />
@@ -510,24 +510,24 @@
     <div class="section-label">{$_('profile.security')}</div>
     <div class="card">
       <div class="form-group">
-        <label class="form-label">{$_('profile.current_password')}</label>
+        <label for="profile-current-password" class="form-label">{$_('profile.current_password')}</label>
         <div class="pw-wrap">
           {#if showPw}
-            <input class="form-input" type="text" bind:value={currentPassword} placeholder={$_('profile.current_password_ph')} />
+            <input id="profile-current-password" class="form-input" type="text" bind:value={currentPassword} placeholder={$_('profile.current_password_ph')} />
           {:else}
-            <input class="form-input" type="password" bind:value={currentPassword} placeholder={$_('profile.current_password_ph')} />
+            <input id="profile-current-password" class="form-input" type="password" bind:value={currentPassword} placeholder={$_('profile.current_password_ph')} />
           {/if}
-          <button class="pw-toggle" on:click={() => showPw = !showPw} type="button">
+          <button class="pw-toggle" on:click={() => showPw = !showPw} type="button" aria-label={$_(showPw ? 'common.hide_password' : 'common.show_password')}>
             <span class="material-symbols-rounded">{showPw ? 'visibility_off' : 'visibility'}</span>
           </button>
         </div>
       </div>
       <div class="form-group">
-        <label class="form-label">{$_('reset_password.new_password')}</label>
+        <label for="profile-new-password" class="form-label">{$_('reset_password.new_password')}</label>
         {#if showPw}
-          <input class="form-input" type="text" autocomplete="new-password" passwordrules="minlength: 8; required: upper; required: lower; required: digit; required: special;" bind:value={newPassword} placeholder={$_('reset_password.password_placeholder')} />
+          <input id="profile-new-password" class="form-input" type="text" autocomplete="new-password" passwordrules="minlength: 8; required: upper; required: lower; required: digit; required: special;" bind:value={newPassword} placeholder={$_('reset_password.password_placeholder')} />
         {:else}
-          <input class="form-input" type="password" autocomplete="new-password" passwordrules="minlength: 8; required: upper; required: lower; required: digit; required: special;" bind:value={newPassword} placeholder={$_('reset_password.password_placeholder')} />
+          <input id="profile-new-password" class="form-input" type="password" autocomplete="new-password" passwordrules="minlength: 8; required: upper; required: lower; required: digit; required: special;" bind:value={newPassword} placeholder={$_('reset_password.password_placeholder')} />
         {/if}
         {#if newPassword}
           <div class="pw-strength" class:s-0={pwScore.score === 0} class:s-1={pwScore.score === 1} class:s-2={pwScore.score === 2} class:s-3={pwScore.score === 3} class:s-4={pwScore.score === 4}>
@@ -538,11 +538,11 @@
         {#if pwError}<span class="form-error">{pwError}</span>{/if}
       </div>
       <div class="form-group">
-        <label class="form-label">{$_('profile.confirm_new_password')}</label>
+        <label for="profile-confirm-password" class="form-label">{$_('profile.confirm_new_password')}</label>
         {#if showPw}
-          <input class="form-input" type="text" autocomplete="new-password" passwordrules="minlength: 8; required: upper; required: lower; required: digit; required: special;" bind:value={confirmPassword} placeholder={$_('profile.confirm_password_ph')} />
+          <input id="profile-confirm-password" class="form-input" type="text" autocomplete="new-password" passwordrules="minlength: 8; required: upper; required: lower; required: digit; required: special;" bind:value={confirmPassword} placeholder={$_('profile.confirm_password_ph')} />
         {:else}
-          <input class="form-input" type="password" autocomplete="new-password" passwordrules="minlength: 8; required: upper; required: lower; required: digit; required: special;" bind:value={confirmPassword} placeholder={$_('profile.confirm_password_ph')} />
+          <input id="profile-confirm-password" class="form-input" type="password" autocomplete="new-password" passwordrules="minlength: 8; required: upper; required: lower; required: digit; required: special;" bind:value={confirmPassword} placeholder={$_('profile.confirm_password_ph')} />
         {/if}
         {#if pwMatch}<span class="form-error">{pwMatch}</span>{/if}
       </div>

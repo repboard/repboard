@@ -1,6 +1,6 @@
 <script>
   import { selectSecret } from '../../lib/secret-set.js';
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import { _ } from 'svelte-i18n';
   import Toggle from './Toggle.svelte';
   import ConnectionStatus from './ConnectionStatus.svelte';
@@ -148,16 +148,16 @@
       {#if $notifPushService === 'gotify'}
         <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
           <div class="form-group">
-            <label class="form-label">{$_('settings_notifications.push.gotify_url')}</label>
-            <input class="form-input" type="text" bind:value={$gotifyUrl} placeholder={$_('settings_notifications.push.gotify_url_ph')} />
+            <label for="settings-notifications-gotify-url" class="form-label">{$_('settings_notifications.push.gotify_url')}</label>
+            <input id="settings-notifications-gotify-url" class="form-input" type="text" bind:value={$gotifyUrl} placeholder={$_('settings_notifications.push.gotify_url_ph')} />
           </div>
           <div class="form-group">
-            <label class="form-label">{$_('settings_notifications.push.gotify_token')}</label>
+            <label for="settings-notifications-gotify-token" class="form-label">{$_('settings_notifications.push.gotify_token')}</label>
             <div style="display:flex;gap:8px;align-items:center">
               {#if pushShowToken}
-                <input class="form-input" style="flex:1" type="text" bind:value={$gotifyToken} on:focus={selectSecret} placeholder={$_('settings_notifications.push.gotify_token_ph')} />
+                <input id="settings-notifications-gotify-token" class="form-input" style="flex:1" type="text" bind:value={$gotifyToken} on:focus={selectSecret} placeholder={$_('settings_notifications.push.gotify_token_ph')} />
               {:else}
-                <input class="form-input" style="flex:1" type="password" bind:value={$gotifyToken} on:focus={selectSecret} placeholder={$_('settings_notifications.push.gotify_token_ph')} />
+                <input id="settings-notifications-gotify-token" class="form-input" style="flex:1" type="password" bind:value={$gotifyToken} on:focus={selectSecret} placeholder={$_('settings_notifications.push.gotify_token_ph')} />
               {/if}
               <button class="btn-icon-toggle" on:click={() => pushShowToken = !pushShowToken} title={pushShowToken ? $_('settings_notifications.push.hide') : $_('settings_notifications.push.show')}>
                 <span class="material-symbols-rounded">{pushShowToken ? 'visibility_off' : 'visibility'}</span>
@@ -168,20 +168,20 @@
       {:else if $notifPushService === 'ntfy'}
         <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
           <div class="form-group">
-            <label class="form-label">{$_('settings_notifications.push.ntfy_url')}</label>
-            <input class="form-input" type="text" bind:value={$ntfyUrl} placeholder={$_('settings_notifications.push.ntfy_url_ph')} />
+            <label for="settings-notifications-ntfy-url" class="form-label">{$_('settings_notifications.push.ntfy_url')}</label>
+            <input id="settings-notifications-ntfy-url" class="form-input" type="text" bind:value={$ntfyUrl} placeholder={$_('settings_notifications.push.ntfy_url_ph')} />
           </div>
           <div class="form-group">
-            <label class="form-label">{$_('settings_notifications.push.ntfy_topic')}</label>
-            <input class="form-input" type="text" bind:value={$ntfyTopic} placeholder={$_('settings_notifications.push.ntfy_topic_ph')} />
+            <label for="settings-notifications-ntfy-topic" class="form-label">{$_('settings_notifications.push.ntfy_topic')}</label>
+            <input id="settings-notifications-ntfy-topic" class="form-input" type="text" bind:value={$ntfyTopic} placeholder={$_('settings_notifications.push.ntfy_topic_ph')} />
           </div>
           <div class="form-group">
-            <label class="form-label">{$_('settings_notifications.push.ntfy_token')}</label>
+            <label for="settings-notifications-ntfy-token" class="form-label">{$_('settings_notifications.push.ntfy_token')}</label>
             <div style="display:flex;gap:8px;align-items:center">
               {#if pushShowToken}
-                <input class="form-input" style="flex:1" type="text" bind:value={$ntfyToken} on:focus={selectSecret} placeholder={$_('settings_notifications.push.ntfy_token_ph')} />
+                <input id="settings-notifications-ntfy-token" class="form-input" style="flex:1" type="text" bind:value={$ntfyToken} on:focus={selectSecret} placeholder={$_('settings_notifications.push.ntfy_token_ph')} />
               {:else}
-                <input class="form-input" style="flex:1" type="password" bind:value={$ntfyToken} on:focus={selectSecret} placeholder={$_('settings_notifications.push.ntfy_token_ph')} />
+                <input id="settings-notifications-ntfy-token" class="form-input" style="flex:1" type="password" bind:value={$ntfyToken} on:focus={selectSecret} placeholder={$_('settings_notifications.push.ntfy_token_ph')} />
               {/if}
               <button class="btn-icon-toggle" on:click={() => pushShowToken = !pushShowToken} title={pushShowToken ? $_('settings_notifications.push.hide') : $_('settings_notifications.push.show')}>
                 <span class="material-symbols-rounded">{pushShowToken ? 'visibility_off' : 'visibility'}</span>
@@ -192,8 +192,8 @@
       {:else if $notifPushService === 'apprise'}
         <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px">
           <div class="form-group">
-            <label class="form-label">{$_('settings_notifications.push.apprise_url')}</label>
-            <input class="form-input" type="text" bind:value={$appriseUrl} placeholder={$_('settings_notifications.push.apprise_url_ph')} />
+            <label for="settings-notifications-apprise-url" class="form-label">{$_('settings_notifications.push.apprise_url')}</label>
+            <input id="settings-notifications-apprise-url" class="form-input" type="text" bind:value={$appriseUrl} placeholder={$_('settings_notifications.push.apprise_url_ph')} />
           </div>
           <div class="form-group">
             <label class="form-label">{$_('settings_notifications.push.apprise_tag')}</label>

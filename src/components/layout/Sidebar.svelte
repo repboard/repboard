@@ -1,5 +1,5 @@
 <script>
-  import { fly, fade } from 'svelte/transition';
+  import { fly, fade } from '../../lib/motion.js';
   import { cubicOut } from 'svelte/easing';
   import { location } from 'svelte-spa-router';
   import { goTab } from '../../lib/tab-nav.js';

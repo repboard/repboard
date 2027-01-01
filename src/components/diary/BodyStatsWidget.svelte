@@ -16,7 +16,7 @@
    */
   import { replaceOnType } from '../../lib/replaceOnType.js';
   import { onMount } from 'svelte';
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import { bodyStatsVisible, weightUnit } from '../../stores/settings.js';
   import { currentDate } from '../../stores/workout.js';
   import { showError } from '../../stores/toast.js';

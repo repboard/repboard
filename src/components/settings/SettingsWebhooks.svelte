@@ -14,7 +14,7 @@
    * plaintext to sign deliveries, so unlike a token this is decryptable
    * server-side, just never re-displayed to the browser.
    */
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import { _ } from 'svelte-i18n';
   import { apiUrl } from '../../lib/platform.js';
   import { showSuccess, showError } from '../../stores/toast.js';
@@ -268,8 +268,8 @@
           {:else}
             <div class="create-form" transition:slide={{ duration: 160 }}>
               <div class="form-group">
-                <label class="form-label">{$_('settings_webhooks.form.url')}</label>
-                <input class="input" type="url" placeholder={$_('settings_webhooks.form.url_ph')} bind:value={newUrl} />
+                <label for="settings-webhooks-new-url" class="form-label">{$_('settings_webhooks.form.url')}</label>
+                <input id="settings-webhooks-new-url" class="input" type="url" placeholder={$_('settings_webhooks.form.url_ph')} bind:value={newUrl} />
               </div>
               <div class="form-group">
                 <label class="form-label">{$_('settings_webhooks.form.events')}</label>
@@ -288,8 +288,8 @@
                 </div>
               </div>
               <div class="form-group">
-                <label class="form-label">{$_('settings_webhooks.form.secret_label')}</label>
-                <input class="input" type="text" placeholder={$_('settings_webhooks.form.secret_ph')} bind:value={newSecret} />
+                <label for="settings-webhooks-new-secret" class="form-label">{$_('settings_webhooks.form.secret_label')}</label>
+                <input id="settings-webhooks-new-secret" class="input" type="text" placeholder={$_('settings_webhooks.form.secret_ph')} bind:value={newSecret} />
               </div>
               <div style="display:flex;gap:8px;margin-top:8px">
                 <button class="btn btn-ghost" style="flex:1" on:click={() => { showCreateForm = false; newUrl = ''; }}>{$_('settings_webhooks.form.cancel')}</button>

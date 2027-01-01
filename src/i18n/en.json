@@ -99,6 +99,13 @@
     "edit":         "Edit",
     "done":         "Done",
     "close":        "Close",
+    "apply":        "Apply",
+    "remove":       "Remove",
+    "send":         "Send",
+    "show_password": "Show password",
+    "hide_password": "Hide password",
+    "previous_month": "Previous month",
+    "next_month":   "Next month",
     "loading":      "Loading…",
     "sign_out":     "Sign out",
     "log_out":      "Log Out",
@@ -653,6 +660,7 @@
   },
   "exercise_card": {
     "n_sets": "{count, plural, one {# set} other {# sets}}",
+    "best_set": "Best {set}",
     "planned": "Planned",
     "load_type":             "Load Type",
     "remember_for_exercise": "Remember for this exercise",
@@ -722,7 +730,9 @@
     "go_to_settings":        "Go to Settings",
     "custom":                "Custom",
     "density_compact":       "Compact",
-    "density_comfortable":   "Comfortable"
+    "density_comfortable":   "Comfortable",
+    "load_failed":           "Couldn't load your exercises. Check the connection, then try again.",
+    "try_again":             "Try Again"
   },
   "workout_frequency_chart": {
     "title":                 "Workouts per Week",

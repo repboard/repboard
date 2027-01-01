@@ -8,7 +8,7 @@
   import { loadServerSettings } from '../stores/settings.js';
   import { showError, showSuccess } from '../stores/toast.js';
   import { push } from 'svelte-spa-router';
-  import { slide } from 'svelte/transition';
+  import { slide } from '../lib/motion.js';
   import { _ } from 'svelte-i18n';
   import { setAuthToken, resolveAssetUrl, iconUrl, isNative, apiUrl, getServerUrl } from '../lib/platform.js';
   import { responseJson, discoverSignIn, checkPagesCanRead, leaveServer } from '../lib/server-signin.js';
@@ -405,15 +405,15 @@
     {:else if !recoveryDone}
       {#if passwordLoginEnabled}
       <div class="form-group">
-        <label class="form-label">{$_('login.username')}</label>
-        <input class="input" type="text" autocomplete="username"
+        <label for="login-username" class="form-label">{$_('login.username')}</label>
+        <input id="login-username" class="input" type="text" autocomplete="username"
           bind:value={username} on:keydown={onKey}
           placeholder={$_('login.username_placeholder')} autofocus />
       </div>
 
       <div class="form-group">
-        <label class="form-label">{$_('login.password')}</label>
-        <input class="input" type="password" autocomplete="current-password"
+        <label for="login-password" class="form-label">{$_('login.password')}</label>
+        <input id="login-password" class="input" type="password" autocomplete="current-password"
           bind:value={password} on:keydown={onKey}
           placeholder={$_('login.password_placeholder')} />
       </div>

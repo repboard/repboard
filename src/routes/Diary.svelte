@@ -1,4 +1,5 @@
 <script>
+  import { trapFocus } from '../lib/focus-trap.js';
   import { closeOnBack } from '../lib/back-stack.js';
   import { onMount, onDestroy, tick } from 'svelte';
   import { withFreshIds } from '../lib/workout-uuid.js';
@@ -42,7 +43,7 @@
   import Sheet from '../components/ui/Sheet.svelte';
   import { portal } from '../lib/portal.js';
   import { wideContent } from '../lib/wide.js';
-  import { fade, fly } from 'svelte/transition';
+  import { fade, fly } from '../lib/motion.js';
   import { cubicOut } from 'svelte/easing';
   import ActionSheet from '../components/ui/ActionSheet.svelte';
   import ExcuseDaySheet from '../components/diary/ExcuseDaySheet.svelte';
@@ -2436,13 +2437,13 @@
     <div use:portal class="dp-backdrop" use:closeOnBack={() => showDatePicker = false}
       in:fade={{ duration: 180 }} out:fade={{ duration: 140 }}
       on:click={() => showDatePicker = false}>
-      <div class="dp-sheet"
+      <div class="dp-sheet" use:trapFocus
         in:fly={{ y: 60, duration: 260, easing: cubicOut }}
         out:fly={{ y: 60, duration: 180 }}
         on:click|stopPropagation>
         <div class="dp-handle"></div>
         <div class="dp-nav">
-          <button class="btn-icon dp-nav-btn" on:click={calPrevMonth}>
+          <button class="btn-icon dp-nav-btn" on:click={calPrevMonth} aria-label={$_('common.previous_month')}>
             <span class="material-symbols-rounded">chevron_left</span>
           </button>
           <div class="dp-month-year">
@@ -2453,7 +2454,7 @@
               {calYear}<span class="material-symbols-rounded" style="font-size:14px;vertical-align:middle;margin-left:2px">{showYearPicker ? 'expand_less' : 'expand_more'}</span>
             </button>
           </div>
-          <button class="btn-icon dp-nav-btn" on:click={calNextMonth}>
+          <button class="btn-icon dp-nav-btn" on:click={calNextMonth} aria-label={$_('common.next_month')}>
             <span class="material-symbols-rounded">chevron_right</span>
           </button>
         </div>

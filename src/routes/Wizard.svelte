@@ -3,7 +3,7 @@
   import Toggle from '../components/settings/Toggle.svelte';
   import { onMount } from 'svelte';
   import { push } from 'svelte-spa-router';
-  import { fade, slide } from 'svelte/transition';
+  import { fade, slide } from '../lib/motion.js';
   import { _ } from 'svelte-i18n';
   import { DB } from '../lib/db.js';
   import { applyAppearance, applyAccentColor, loadServerSettings, bulkSet } from '../stores/settings.js';

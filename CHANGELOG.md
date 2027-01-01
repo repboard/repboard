@@ -33,6 +33,13 @@
 - **Removed: the NutriTrace connection and the donation links.** RepBoard no longer sends calories to a NutriTrace server, and Support no longer links to LiftTrace's Ko-fi and GitHub Sponsors pages. About still credits LiftTrace.
 - **Fixed: a workout deleted on another device stayed on the phone** if it had been edited there offline before the delete.
 - **Fixed: keyboard and screen reader gaps.** Set boxes say whether they hold weight or reps, exercise cards open and close from the keyboard, the profile photo and the setup library list can be reached with Tab, and the box you're typing in is outlined.
+- **Collapsed exercises show your best set**, such as "2 sets · Best 85×3".
+- **Fixed: a library that couldn't load looked empty.** Add Exercise said "No exercises matched" and offered to create one. It says what happened now, with a Try Again button.
+- **Small grey text is easier to read** in both themes.
+- **Fixed: tapping a field zoomed the page in on iPhone and iPad.**
+- **Escape closes the open sheet, dialog or menu**, and Tab stays inside it until it closes.
+- **Reduce Motion covers sheets and dialogs.** They still slid in with it on. The device's own Reduce Motion setting counts too.
+- **Form labels belong to their fields**, so tapping a label picks the field and a screen reader says its name.
 
 ---
 

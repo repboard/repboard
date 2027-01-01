@@ -6,7 +6,7 @@
    * who opens it has something to do. Same visible/expanded/onToggle prop
    * shape as SettingsAbout so it slots into the collapsible layout.
    */
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import { _ } from 'svelte-i18n';
 
   export let expanded = false;

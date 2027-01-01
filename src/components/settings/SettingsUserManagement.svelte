@@ -1,5 +1,5 @@
 <script>
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import { _ } from 'svelte-i18n';
   import { push } from 'svelte-spa-router';
   import { currentUser, userMgmtActive, loadAuthState } from '../../stores/auth.js';

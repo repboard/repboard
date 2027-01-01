@@ -16,8 +16,8 @@
   --border-strong: rgba(255, 255, 255, 0.14);
 
   --text-1:        #F0F2F8;
-  --text-2:        rgba(240, 242, 248, 0.60);
-  --text-3:        rgba(240, 242, 248, 0.35);
+  --text-2:        rgba(240, 242, 248, 0.72);
+  --text-3:        rgba(240, 242, 248, 0.54);
 
   /* Accent — iron orange */
   --accent:        #FF7433;
@@ -62,8 +62,8 @@
   --border-strong: rgba(0, 0, 0, 0.16);
 
   --text-1:        #0D0F14;
-  --text-2:        rgba(13, 15, 20, 0.60);
-  --text-3:        rgba(13, 15, 20, 0.35);
+  --text-2:        rgba(13, 15, 20, 0.74);
+  --text-3:        rgba(13, 15, 20, 0.60);
 
   --accent:        #E65100;
   --accent-2:      #EF6C00;

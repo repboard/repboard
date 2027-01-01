@@ -1,4 +1,5 @@
 <script>
+  import { trapFocus } from '../../lib/focus-trap.js';
   import PercentWork from './PercentWork.svelte';
   import { closeOnBack } from '../../lib/back-stack.js';
   import { _ } from 'svelte-i18n';
@@ -97,8 +98,8 @@
     {#if tab === 'plates'}
       <div class="gt-body gt-body-embed">
         <div class="gt-input-row">
-          <label class="form-label">{$_('gym_tools.target_weight')} <span class="unit">({$weightUnit})</span></label>
-          <input class="input" type="number" step="0.5" bind:value={targetWeight}
+          <label for="gym-tools-target-weight" class="form-label">{$_('gym_tools.target_weight')} <span class="unit">({$weightUnit})</span></label>
+          <input id="gym-tools-target-weight" class="input" type="number" step="0.5" bind:value={targetWeight}
                  placeholder={$weightUnit === 'kg' ? $_('gym_tools.weight_ph_kg') : $_('gym_tools.weight_ph_lb')} />
         </div>
         <div class="gt-bar-info">{$_('gym_tools.bar', { values: { weight: barWeight, unit: $weightUnit } })}</div>
@@ -140,8 +141,8 @@
           </select>
         </div>
         <div class="gt-input-row">
-          <label class="form-label">{convertDir === 'lbs_to_kg' ? $_('gym_tools.pounds') : $_('gym_tools.kilograms')} <span class="unit">({convertFromUnit})</span></label>
-          <input class="input" type="number" step="0.1" bind:value={convertInput} placeholder={$_('gym_tools.weight_ph')} />
+          <label for="gym-tools-convert-input" class="form-label">{convertDir === 'lbs_to_kg' ? $_('gym_tools.pounds') : $_('gym_tools.kilograms')} <span class="unit">({convertFromUnit})</span></label>
+          <input id="gym-tools-convert-input" class="input" type="number" step="0.1" bind:value={convertInput} placeholder={$_('gym_tools.weight_ph')} />
         </div>
         {#if convertInput}
           <div class="gt-convert-result">
@@ -156,7 +157,7 @@
   <!-- svelte-ignore a11y-click-events-have-key-events -->
   <!-- svelte-ignore a11y-no-static-element-interactions -->
   <div use:portal class="sheet-backdrop" on:click={() => open = false} use:closeOnBack={() => open = false}>
-    <div class="gt-sheet" on:click|stopPropagation on:keydown={() => {}}>
+    <div class="gt-sheet" use:trapFocus on:click|stopPropagation on:keydown={() => {}}>
       <div class="sheet-handle"></div>
       <button class="gt-close-btn" on:click={() => open = false}
               aria-label={$_('common.close')} title={$_('common.close')}>
@@ -177,8 +178,8 @@
       {#if tab === 'plates'}
         <div class="gt-body">
           <div class="gt-input-row">
-            <label class="form-label">{$_('gym_tools.target_weight')} <span class="unit">({$weightUnit})</span></label>
-            <input class="input" type="number" step="0.5" bind:value={targetWeight}
+            <label for="gym-tools-target-weight-2" class="form-label">{$_('gym_tools.target_weight')} <span class="unit">({$weightUnit})</span></label>
+            <input id="gym-tools-target-weight-2" class="input" type="number" step="0.5" bind:value={targetWeight}
                    placeholder={$weightUnit === 'kg' ? $_('gym_tools.weight_ph_kg') : $_('gym_tools.weight_ph_lb')} />
           </div>
           <div class="gt-bar-info">{$_('gym_tools.bar', { values: { weight: barWeight, unit: $weightUnit } })}</div>
@@ -222,8 +223,8 @@
             </select>
           </div>
           <div class="gt-input-row">
-            <label class="form-label">{convertDir === 'lbs_to_kg' ? $_('gym_tools.pounds') : $_('gym_tools.kilograms')} <span class="unit">({convertFromUnit})</span></label>
-            <input class="input" type="number" step="0.1" bind:value={convertInput} placeholder={$_('gym_tools.weight_ph')} />
+            <label for="gym-tools-convert-input-2" class="form-label">{convertDir === 'lbs_to_kg' ? $_('gym_tools.pounds') : $_('gym_tools.kilograms')} <span class="unit">({convertFromUnit})</span></label>
+            <input id="gym-tools-convert-input-2" class="input" type="number" step="0.1" bind:value={convertInput} placeholder={$_('gym_tools.weight_ph')} />
           </div>
           {#if convertInput}
             <div class="gt-convert-result">

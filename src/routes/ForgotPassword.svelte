@@ -51,8 +51,8 @@
       </p>
 
       <div class="form-group">
-        <label class="form-label">{$_('forgot_password.email_label')}</label>
-        <input class="input" type="email" autocomplete="email"
+        <label for="forgot-password-email" class="form-label">{$_('forgot_password.email_label')}</label>
+        <input id="forgot-password-email" class="input" type="email" autocomplete="email"
           bind:value={email}
           on:keydown={e => e.key === 'Enter' && submit()}
           placeholder="you@example.com" autofocus />

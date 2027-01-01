@@ -1,6 +1,7 @@
 <script>
+  import { trapFocus } from '../../lib/focus-trap.js';
   import { closeOnBack } from '../../lib/back-stack.js';
-  import { scale, fade } from 'svelte/transition';
+  import { scale, fade } from '../../lib/motion.js';
   import { cubicOut } from 'svelte/easing';
   import { createEventDispatcher } from 'svelte';
   import { portal } from '../../lib/portal.js';
@@ -38,7 +39,7 @@
   <div use:portal class="dialog-backdrop" on:click={cancel} use:closeOnBack={() => { open = false; dispatch('cancel'); }}
     in:fade={{ duration: 180 }} out:fade={{ duration: 140 }}>
     <div
-      class="dialog-box"
+      class="dialog-box" use:trapFocus
       in:scale={{ start: 0.88, duration: 220, easing: cubicOut }}
       out:scale={{ start: 0.88, duration: 160 }}
       on:click|stopPropagation

@@ -1,6 +1,7 @@
 <script>
+  import { trapFocus } from '../../lib/focus-trap.js';
   import { closeOnBack } from '../../lib/back-stack.js';
-  import { slide } from 'svelte/transition';
+  import { slide } from '../../lib/motion.js';
   import { tick } from 'svelte';
   import { _ } from 'svelte-i18n';
   import Toggle from './Toggle.svelte';
@@ -206,14 +207,14 @@
           retestLabel={$_('settings_email.send_test')}
         />
         <div class="form-group">
-          <label class="form-label">{$_('settings_email.smtp_host')}</label>
-          <input class="form-input" type="text" placeholder={$_('settings_email.smtp_host_ph')}
+          <label for="settings-email-smtp-host" class="form-label">{$_('settings_email.smtp_host')}</label>
+          <input id="settings-email-smtp-host" class="form-input" type="text" placeholder={$_('settings_email.smtp_host_ph')}
             bind:value={smtpHost} disabled={smtpLocked} />
         </div>
         <div style="display:flex;gap:10px">
           <div class="form-group" style="flex:1">
-            <label class="form-label">{$_('settings_email.port')}</label>
-            <input class="form-input" type="number" placeholder="587"
+            <label for="settings-email-smtp-port" class="form-label">{$_('settings_email.port')}</label>
+            <input id="settings-email-smtp-port" class="form-input" type="number" placeholder="587"
               bind:value={smtpPort} disabled={smtpLocked} />
           </div>
           <div class="form-group" style="display:flex;flex-direction:column;gap:6px;justify-content:flex-end;padding-bottom:2px">
@@ -222,12 +223,12 @@
           </div>
         </div>
         <div class="form-group">
-          <label class="form-label">{$_('settings_email.username')}</label>
-          <input class="form-input" type="text" autocomplete="off" placeholder={$_('settings_email.username_ph')}
+          <label for="settings-email-smtp-user" class="form-label">{$_('settings_email.username')}</label>
+          <input id="settings-email-smtp-user" class="form-input" type="text" autocomplete="off" placeholder={$_('settings_email.username_ph')}
             bind:value={smtpUser} disabled={smtpLocked} />
         </div>
         <div class="form-group">
-          <label class="form-label">{$_('settings_email.password')}</label>
+          <label for="settings-email-smtp-pass" class="form-label">{$_('settings_email.password')}</label>
           <div style="display:flex;gap:8px;align-items:center">
             <!-- Single input masked via CSS text-security instead of a
                  type-swap: on some Android WebView builds the swap left
@@ -235,7 +236,7 @@
                  the field is read-only + the toggle is replaced with a
                  Change button, because the server redacts the real value
                  and there's nothing meaningful to "reveal". -->
-            <input bind:this={smtpPassInputEl}
+            <input id="settings-email-smtp-pass" bind:this={smtpPassInputEl}
               class="form-input smtp-pass" class:masked={!smtpShowPass && !passIsStored}
               style="flex:1" type="text" autocomplete="new-password"
               placeholder={$_('settings_email.password_ph')}
@@ -283,7 +284,7 @@
 {#if showTestDialog}
   <div class="test-dialog-overlay" on:click={closeTestDialog} use:closeOnBack={closeTestDialog}
     on:keydown={(e) => e.key === 'Escape' && closeTestDialog()}>
-    <div class="test-dialog" role="dialog" aria-labelledby="test-dialog-title"
+    <div class="test-dialog" use:trapFocus role="dialog" aria-labelledby="test-dialog-title"
       on:click|stopPropagation>
       <h3 id="test-dialog-title">{$_('settings_email.send_test_email')}</h3>
       <p>{$_('settings_email.test_where')}</p>

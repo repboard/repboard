@@ -1,5 +1,5 @@
 <script>
-  import { fly, fade } from 'svelte/transition';
+  import { fly, fade } from '../../lib/motion.js';
   import { toasts } from '../../stores/toast.js';
 </script>
 

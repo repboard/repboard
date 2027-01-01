@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte';
-  import { fade } from 'svelte/transition';
+  import { fade } from './lib/motion.js';
   import Router, { location, replace } from 'svelte-spa-router';
   import { HOME_TAB, isHomeTab, trackTabDepth } from './lib/tab-nav.js';
 
@@ -16,9 +16,17 @@
   import { initFold } from './lib/fold.js';
   import { isPullSyncExempt } from './lib/pull-sync.js';
   import { handleBack } from './lib/back-stack.js';
+
+  // Escape closes what the back button would: the newest sheet, dialog or
+  // menu, then the slide-out sidebar. It never leaves the page.
+  function onEscape(e) {
+    if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing) return;
+    if (handleBack()) { e.preventDefault(); return; }
+    if (sidebarOpen && !sidebarPinned) { e.preventDefault(); sidebarOpen = false; }
+  }
   import { navStyle, applyAccentColor, accentColor, applyAppearance, appearance, disableAnimations, sidebarPersistent, language, pageBanners, bannerStyle, bannerAnimation, forceMobileLayout } from './stores/settings.js';
   import { _, locale } from 'svelte-i18n';
-  import { slide } from 'svelte/transition';
+  import { slide } from './lib/motion.js';
   import { portal } from './lib/portal.js';
   import { describeConnectionIssue } from './lib/connection-message.js';
 
@@ -309,8 +317,16 @@
   $: applyAccentColor($accentColor);
   $: applyAppearance($appearance);
 
+  // The device's own Reduce Motion counts as well as the app's.
+  const _motionQuery = typeof window !== 'undefined' ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : null;
+  let _deviceReducesMotion = !!_motionQuery?.matches;
+  onMount(() => {
+    const changed = (e) => { _deviceReducesMotion = e.matches; };
+    _motionQuery?.addEventListener?.('change', changed);
+    return () => _motionQuery?.removeEventListener?.('change', changed);
+  });
   $: if (typeof document !== 'undefined') {
-    document.documentElement.classList.toggle('no-animations', !!$disableAnimations);
+    document.documentElement.classList.toggle('no-animations', !!$disableAnimations || _deviceReducesMotion);
   }
   // Desktop opt-out — when the user turns on Force Mobile Layout in
   // Settings > Appearance, stamp html.force-mobile-layout so the
@@ -801,6 +817,7 @@
 </script>
 
 <svelte:window
+  on:keydown={onEscape}
   on:touchstart|capture={_startPullSync}
   on:touchmove|nonpassive|capture={_movePullSync}
   on:touchend|capture={_finishPullSync}

@@ -5,7 +5,7 @@
   import { LtApi } from '../../lib/api.js';
   import { onSyncChanges, newestRead } from '../../lib/sync-refresh.js';
   import { getCollapseState, setCollapsed } from '../../lib/cardCollapse.js';
-  import { generateWarmupSets, volumeDelta, resolveLoadType, resolveSetType, setKind, fmtSetLabel, rowShape, distanceUnitOf, fmtSetDuration, holdSides, parseDuration, lastCompletedSession, setReps } from '../../lib/workout.js';
+  import { generateWarmupSets, volumeDelta, resolveLoadType, resolveSetType, setKind, fmtSetLabel, bestSetLabel, rowShape, distanceUnitOf, fmtSetDuration, holdSides, parseDuration, lastCompletedSession, setReps } from '../../lib/workout.js';
   import { exerciseLoadTypes, exerciseSetTypes, exerciseDistanceUnits, trackRpe } from '../../stores/settings.js';
   import { currentUser } from '../../stores/auth.js';
   import LoadTypeMenu from '../ui/LoadTypeMenu.svelte';
@@ -40,6 +40,7 @@
   // PRs, or the "all done" auto-collapse signal.
   $: workingSets = sets.filter(s => !s.warmup);
   $: completedCount = workingSets.filter(s => s.completed).length;
+  $: bestSet = bestSetLabel({ ...exercise, set_type: setType }, sets, distanceUnit);
   $: inSuperset = exercise.superset_id != null && exercise.superset_size > 1;
 
   // "Last time" ghost row — previous completed session for this exercise.
@@ -361,6 +362,7 @@
       </div>
       <div class="ex-meta-row">
         <span class="ex-meta">{$_('exercise_card.n_sets', { values: { count: workingSets.length } })}</span>
+        {#if !expanded && bestSet}<span class="ex-meta ex-best">· {$_('exercise_card.best_set', { values: { set: bestSet } })}</span>{/if}
         {#if exercise.planned}<span class="planned-chip">{$_('exercise_card.planned')}</span>{/if}
         {#if exerciseMedia.length}
           <button type="button" class="ex-clip" on:click|stopPropagation={() => dispatch('openMedia', exerciseMedia[0])}
@@ -532,6 +534,7 @@
     overflow-wrap: anywhere;
   }
   .ex-meta { font-size: 12px; color: var(--text-3); }
+  .ex-best { color: var(--text-2); font-weight: 600; }
 
   /* Load-type chip — tiny pill next to the exercise name. Quiet (dashed
      border, muted color) when bilateral (the default); accent-styled
