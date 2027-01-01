@@ -224,6 +224,7 @@ export function logWodCore(userId, { name, format, description, time_cap, scalin
           cap_sec: capSec ?? existing.cap_sec ?? extra.cap_sec,
           scaling: scalingSent ?? existing.scaling,
           score: score ?? existing.score,
+          splits: existing.splits,
         });
       }
       // The same WOD again is the same WOD once.

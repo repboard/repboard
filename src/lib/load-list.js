@@ -136,11 +136,12 @@ export function ownWorkouts(rows) {
 }
 
 /**
- * The WOD to do again: cleaned, with its score and scaling cleared, so
+ * The WOD to do again: cleaned, with its score, scaling and times cleared, so
  * doing it again starts fresh. Null when there is no readable WOD.
  */
 export function plannedCopy(wod) {
   const cleaned = cleanWod(wod);
   if (!cleaned) return null;
-  return { ...cleaned, scaling: null, score: null };
+  const { splits, ...rest } = cleaned;
+  return { ...rest, scaling: null, score: null };
 }

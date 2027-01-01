@@ -33,6 +33,9 @@
 - **Removed: the NutriTrace connection and the donation links.** RepBoard no longer sends calories to a NutriTrace server, and Support no longer links to LiftTrace's Ko-fi and GitHub Sponsors pages. About still credits LiftTrace.
 - **Fixed: a workout deleted on another device stayed on the phone** if it had been edited there offline before the delete.
 - **Fixed: keyboard and screen reader gaps.** Set boxes say whether they hold weight or reps, exercise cards open and close from the keyboard, the profile photo and the setup library list can be reached with Tab, and the box you're typing in is outlined.
+- **A Hyrox lists its runs and stations, each with an optional time**: fill in as many as you like, or only the total. When every part has a time, one tap uses their sum as the score. Other WODs keep one score.
+- **Hyrox Race and Hyrox Half Race** join the sims in Load Workout, with their own history and a time for the Roxzone.
+- **Times can be typed without the colon**, which the phone's number pad doesn't have: 432 is 4:32.
 - **A welcome tour for new people**: five short cards on the Diary that point at the real buttons, shown once to an account with nothing logged yet. Skip it at any point, or play it again from Settings > About.
 - **Collapsed exercises show your best set**, such as "2 sets · Best 85×3".
 - **Fixed: a library that couldn't load looked empty.** Add Exercise said "No exercises matched" and offered to create one. It says what happened now, with a Try Again button.
